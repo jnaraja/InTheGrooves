@@ -1,6 +1,14 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: lab/cardcal.py: finds card v1's AprilTags (OpenCV, SUBPIX corners) and fits pixels -> card mm.
+  lab/test_cardcal.py draws the card through known homographies with blur, noise and JPEG. Rules set before the
+  first run (at >= 1.0 px/mm: 4 tags; on-card error <= 0.5 mm; 300 mm beyond the card <= 1.5 mm).
+  Result: tags found in every case down to 0.5 px/mm; on-card 0.32-0.35 mm at 1.0-1.36 px/mm (PASS); 300 mm beyond
+  the card 0.8-2.1 mm, FAILS once (2.11 mm, rotated 90 deg + tilt). Other corner refinements compared (none,
+  contour, apriltag): none passes all rules. Extrapolating from one small card magnifies corner error; kept as an
+  expected failure until lens intrinsics + card pose (PnP) or a larger reference. Synthetic frames have no lens
+  distortion; real footage will.
 - 2026-12-19: Milestone 3 started. Decision (approved): AprilTag 36h11. calibration/make_card.py writes card-v1.pdf
   (vector, US Letter; tags 0-3, 50.0 mm, centres 140 x 190 mm; 100 mm and 4 in rulers) and card-v1.json (geometry
   in metres). Check: PDF rendered at 300 dpi by Apple's PDF renderer, read with OpenCV: all 4 tags found, sides
