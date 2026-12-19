@@ -33,9 +33,12 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   OBSBOT 1080p60 (pick with --device obsbot; numbers shift): 60.08-60.09 fps, 0 missed frames, 0 drops in three 30 s runs
   (room, dim, bright; light not measured). Timestamps wobble up to ~8 ms off an even grid; cause unknown, matters for ball speed.
   First frame arrives ~2.2 s after start. Details in CHANGELOG.md.
-- Next: 1B live preview and recording app, Milestone 2 stationary ball finder, Milestone 3 calibration card.
+- Milestone 1B, Groove Lab app (apps/GrooveLab, `swift run GrooveLab`) on packages/GrooveCore. Status: Tested (2026-12-19).
+  Hand test: 853/853 frames written, 0 missed, 60.08 fps, ~5 MB/s HEVC, manifest row written. Use .frames.csv for timing.
+  GrooveCore tests: `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test` (CLI tools lack XCTest).
+- Next: Milestone 2 stationary ball finder, Milestone 3 calibration card.
 
 ## Repo layout
-tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips are git-ignored), lab/ (Python, later),
-packages/GrooveCore (Swift core, later), apps/ (Mac lab app, iOS later), docs/.
+tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
+packages/GrooveCore (Swift core), apps/GrooveLab (Mac lab app; iOS later), docs/.
 Brand terms (Groove Vision, Dance Floor Putting Lab, Groove Lab, Sound Check, Jam Session, Tracklist, SLAP!) apply to user-facing text.

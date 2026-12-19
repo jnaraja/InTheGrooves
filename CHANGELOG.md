@@ -1,6 +1,21 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Milestone 1B, Tested. Decisions (approved): Swift package app run with `swift run`,
+  shared code in packages/GrooveCore, HEVC clips at 40 Mbit/s with a per-frame timestamp CSV beside each clip.
+  - packages/GrooveCore: CameraCatalog (find camera by name or id), CameraSession (format held through start,
+    live fps and jitter), ClipRecorder (HEVC .mov + .frames.csv + .json summary with sha256), ClipManifest
+    (appends to data/manifest.csv; refuses if the header changed). 4 unit tests pass (synthetic 1080p60 frames:
+    120 written, 120 decoded back in order, HEVC, 1920x1080).
+  - apps/GrooveLab: Groove Lab window (live preview, live fps/jitter/drops, record button, dev/validation set picker).
+    Tried by hand 2026-12-19 (below).
+  - apps/GrooveLab grooverec-check: headless 10 s recording from the OBSBOT through GrooveCore: 600 received,
+    600 written, 0 skipped, 0 drops, 60.08 fps, 50.3 MB (40.3 Mbit/s). avmediainfo confirms 1920x1080, 9.987 s.
+    The .mov stores time in 1/600 s steps; use the .frames.csv timestamps for timing work.
+  - 2026-12-19 hand test of the window: Tested. Live 60.08 fps, interval std 2.54 ms, 12,990 frames with 0 driver drops.
+    Clip 2026-12-19T063215Z_ball-at-rest: 853 frames received and written, 0 skipped, 0 missed, 60.08 fps, 14.2 s,
+    71.5 MB HEVC (hvc1, checked with avmediainfo); CSV 853 rows; manifest row added, sha256 matches the file.
+  - Tests need Xcode's toolchain: `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test`.
 - Added Sound Check probe (tools/soundcheck): camera and format listing, frame timing measurement.
 - 2026-12-18: soundcheck builds on macOS Tahoe 26.7.3 and `list` runs. OBSBOT Meet 2 (device number varies) advertises
   1920x1080 420v at up to 60 fps (format 3) and 3840x2160 at up to 30 fps. Locked focus and exposure are supported.
