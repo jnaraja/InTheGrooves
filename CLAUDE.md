@@ -59,6 +59,9 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   First real attempt 2026-12-19 (clips 171620Z/171917Z): no profile saved; board covered only the mat strip at one
   height and real corner noise is ~0.4 px, so no model was steady. Re-record per calibration/README.md.
   lab/cardstops.py is the real-footage check (card clip 172250Z: spacing swings 27.5 mm with no lens profile).
+  BLOCKER found 2026-12-19: the OBSBOT changes picture size by 0.4-0.8% by itself when something comes near it
+  (autofocus or auto framing; lab/camstable.py, rule 0.05%). Calm ball clips pass. Settings must be locked in
+  OBSBOT Center and confirmed with camstable.py before any calibration. macOS shows focus "locked" regardless.
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),

@@ -1,6 +1,16 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Second lens attempt (174759Z dev, 175118Z validation): whole picture covered (94%), heights and
+  tilts present, 0 missed frames, but still no steady model (focal length moves 2-27% across halves; floor-level
+  views alone 3.7-15%). Cause found: THE CAMERA CHANGES ITS OWN PICTURE. lab/camstable.py tracks fixed patches at
+  the mat's ends: the mat appears 0.4-0.8% larger while the board is held up near the camera, back near 0 when it
+  is lowered (correlation with board distance -0.59). Every board and card clip FAILS the 0.05% rule (up to
+  0.44-0.84%); the calm ball clips 065739Z and 072245Z PASS (max 0.02-0.05%), so the measurement is sound.
+  Likely autofocus refocusing or automatic framing/zoom; not told apart. macOS reports the OBSBOT focus as
+  "locked" and offers no zoom control, so the camera adjusts itself internally. Matters for all measuring:
+  0.8% is 8 mm per metre. Next: switch the camera's automatic focus, framing and zoom off in OBSBOT Center,
+  then check with camstable.py before re-recording the board.
 - 2026-12-19: First real lens calibration attempt: NOT successful, no profile saved. Clips 171620Z (dev) and
   171917Z (validation) recorded fine (0 missed frames), but the board only moved along the mat (48% of the
   picture), at one height. Findings:
