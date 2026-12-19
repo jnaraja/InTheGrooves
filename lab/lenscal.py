@@ -3,7 +3,7 @@
 Measures a camera's focal length, centre and lens bending (distortion) from a clip of the board moved around under
 the camera, and saves a lens profile (one per camera and resolution). Later steps undistort points with it.
 
-    lab/.venv/bin/python -I lab/lenscal.py data/clips/<clip>.mov --camera "OBSBOT Meet 2" [--every 6] [--max-views 60]
+    lab/.venv/bin/python -I lab/lenscal.py data/clips/<clip>.mov --camera "OBSBOT Meet 2" [--every 6] [--max-views 300]
 
 Writes calibration/profiles/<camera>_<width>x<height>.json and prints the fit quality.
 
@@ -244,7 +244,7 @@ def main():
     ap.add_argument("clip")
     ap.add_argument("--camera", required=True)
     ap.add_argument("--every", type=int, default=6, help="look at every Nth frame (default 6 = 10 per second)")
-    ap.add_argument("--max-views", type=int, default=60)
+    ap.add_argument("--max-views", type=int, default=300, help="views per fit (60 was too few for real corner noise, 2026-12-19)")
     ap.add_argument("--force", action="store_true", help="save even when a check fails (not recommended)")
     a = ap.parse_args()
 

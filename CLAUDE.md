@@ -65,6 +65,8 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   Fixed 2026-12-19: autofocus, auto-framing etc. off, manual focus, zoom 1x widest (clip 182534Z): no hunting;
   ~0.07% size change remains while a person stands in view (cause unknown; camstable still FAILs its 0.05% rule).
   Clips before 182534Z were taken with the automatic features on.
+  Lens profile from 183225Z (300 views, square model) FAILED both validation rules (card stops, mat lines) and
+  was rejected. Board and mat disagree on lens bending; unresolved. No lens profile in use.
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),

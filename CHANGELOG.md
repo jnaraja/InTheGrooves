@@ -1,6 +1,17 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Third lens attempt, camera settings fixed (183225Z dev, 183627Z validation, 184003Z card; all 0
+  missed frames; camstable on the board clip: max 0.073%). 60 views per fit was too few: synthetic full coverage
+  at the real 0.5 px corner noise moves focal length 1.1% with 60 views. lenscal default raised to 300 views.
+  With 300: square-pixel model steady (focal 0.7%, k1 0.011): f 1612.7, centre (946, 543), k1 +0.183,
+  k2 -0.169, rms 0.51 px, 88 tilted views, 90% coverage. Validation rules set before running:
+  - card stops (184003Z): worst gap swing must at least halve: 25.3 -> 20.6 mm, FAIL (first two gaps improve,
+    13.9 -> 8.6 and 15.1 -> 7.3 mm; the right-edge gap is overcorrected, 284-305 mm).
+  - mat lines: bow difference must shrink: -2.53 -> +5.14 px, FAIL (flipped).
+  Profile REJECTED and not kept in calibration/profiles. The board says strong bending (k1 ~+0.18..0.26 with
+  k2 ~-0.17..-0.23, also from floor-level views alone); the mat says mild. Not resolved. Open suspects: a print
+  stretched more in one direction (only the width was measured), the mat's lines or flatness, the board model.
 - 2026-12-19: Camera settings (Jonathan, in OBSBOT Center): autofocus, AI tracking/auto-framing and the other
   automatic options were all on; switched off, focus manual, zoom 1x widest. Checked with test clips:
   - 181300Z (first try): still hunting, +0.30-0.40% while kneeling, overshoot on leaving. 182319Z: autofocus off
