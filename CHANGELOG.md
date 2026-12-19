@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Two new clips (0 missed frames, 60.08-60.09 fps), neither usable for its plan. 192309Z (card_val)
+  shows the lens board, not the 4-tag card, so matcal finds no card stops; mat calibration still Tested, not
+  Validated. 192645Z (string) has no string: board flat on floor, rug and a dark mat (green mat removed).
 - 2026-12-19: Mat-wide calibration (lab/matcal.py, lab/matcal_check.py, lab/test_matcal.py). All card stops are
   fitted together: lens bending (k1, k2; centre at the picture's middle, focal fixed at 1640 px) + one homography
   onto the mat + each stop's position and turn (unknown, solved). No lens profile needed.
