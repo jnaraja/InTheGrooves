@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Card v1 and board v1 printed (US Letter, 100%). Jonathan measured with a ruler: card 100 mm line,
+  tag 0 width and board width (175.0 mm) all "as expected" (exact readings not recorded; ruler, ~0.5 mm).
 - 2026-12-19: Lens calibration, synthetic only (Tested, not on real footage). calibration/make_board.py writes
   board-v1.pdf: ChArUco 5x7, 35.0 mm squares, AprilTag 36h11 markers 26.0 mm, ids 10-26 (clear of the card's 0-3),
   layout read from OpenCV's own board. PDF rendered at 300 dpi: 17/17 markers, 24/24 corners, within 0.01 mm.
