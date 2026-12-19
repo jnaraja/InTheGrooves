@@ -5,6 +5,15 @@ import CoreMedia
 import CryptoKit
 import Foundation
 
+/// The mat area in full-resolution pixels (origin top-left), drawn by hand in Groove Lab.
+public struct PixelRect: Codable, Equatable {
+    public var x: Int
+    public var y: Int
+    public var width: Int
+    public var height: Int
+    public init(x: Int, y: Int, width: Int, height: Int) { self.x = x; self.y = y; self.width = width; self.height = height }
+}
+
 public struct ClipSummary: Codable {
     public var clipID: String
     public var startedAt: String
@@ -25,6 +34,9 @@ public struct ClipSummary: Codable {
     public var missedFramesByCount: Int
     public var fileBytes: Int
     public var sha256: String
+    /// Optional context, set by the app before recording.
+    public var matRegion: PixelRect?
+    public var matMeanLumaAtStart: Double?
 }
 
 public final class ClipRecorder {
@@ -43,6 +55,9 @@ public final class ClipRecorder {
     private let deviceUniqueID: String
     private let realTime: Bool
     private let startedAt = ISO8601DateFormatter().string(from: Date())
+    /// Set before frames arrive; written into the summary.
+    public var matRegion: PixelRect?
+    public var matMeanLumaAtStart: Double?
 
     // Touched only from the thread that calls append (the camera's frame queue).
     private var firstPTS: Double?
@@ -135,7 +150,8 @@ public final class ClipRecorder {
             framesReceived: received, framesWritten: written, framesSkippedByWriter: skipped, driverDrops: driverDrops,
             durationSeconds: span, meanFPS: span > 0 ? Double(received - 1) / span : 0,
             missedFramesByCount: max(0, expected - received),
-            fileBytes: bytes, sha256: try sha256Hex(of: movieURL))
+            fileBytes: bytes, sha256: try sha256Hex(of: movieURL),
+            matRegion: matRegion, matMeanLumaAtStart: matMeanLumaAtStart)
         try csv.write(to: csvURL, atomically: true, encoding: .utf8)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

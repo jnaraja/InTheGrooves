@@ -38,7 +38,8 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   GrooveCore tests: `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test` (CLI tools lack XCTest).
 - Milestone 2 stationary ball finder v1 (lab/, Python bench). Status: In development (Tested on dev; fails validation).
   Dev (room): 4/4 spots. Validation (dim): 3/4 spots, ~48% of still time. Causes: off-mat clutter (laptop sticker),
-  dim-light jitter vs 4 px stillness tolerance. Validation clip 064014Z is now used; score fixes on a fresh one.
+  dim-light jitter vs 4 px stillness tolerance. Decided: require room light (min mat light 25, provisional), mat area
+  drawn in Groove Lab. Dim clip 064014Z is now excluded (below minimum). Needs a fresh room-light validation clip.
 - Then: Milestone 3 calibration card.
 
 ## Repo layout

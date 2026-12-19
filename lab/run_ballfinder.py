@@ -32,7 +32,18 @@ def main():
     ap.add_argument("clip")
     ap.add_argument("--out", default="lab/out")
     ap.add_argument("--every", type=int, default=1, help="analyse every Nth frame")
+    ap.add_argument("--roi", help="mat area x,y,w,h in full-res pixels; default: matRegion from the clip's .json")
     args = ap.parse_args()
+
+    roi = None
+    if args.roi:
+        roi = tuple(int(v) for v in args.roi.split(","))
+    else:
+        with open(args.clip[:-4] + ".json") as f:
+            m = json.load(f).get("matRegion")
+        if m:
+            roi = (m["x"], m["y"], m["width"], m["height"])
+    print("mat area:", roi if roi else "none (searching the whole frame)")
 
     p = Params()
     times = load_frame_times(args.clip)
@@ -53,7 +64,7 @@ def main():
         if i % args.every == 0:
             if i >= len(times):
                 sys.exit(f"video has more frames than {name}.frames.csv; stopping")
-            dets = find_balls(frame, p)
+            dets = find_balls(frame, p, roi)
             d = dets[0] if dets else None
             used_t.append(times[i])
             best.append(d)
@@ -73,7 +84,7 @@ def main():
 
     segs = rest_segments(used_t, best, p)
     with open(os.path.join(out_dir, "segments.json"), "w") as f:
-        json.dump({"clip": name, "params": asdict(p), "frames_analysed": len(used_t),
+        json.dump({"clip": name, "params": asdict(p), "roi": roi, "frames_analysed": len(used_t),
                    "frames_with_detection": sum(d is not None for d in best),
                    "segments": [asdict(s) for s in segs]}, f, indent=2)
 
@@ -90,7 +101,9 @@ def main():
             break
         if i in targets:
             n = targets.pop(i)
-            for j, d in enumerate(find_balls(frame, p)):
+            if roi:
+                cv2.rectangle(frame, (roi[0], roi[1]), (roi[0] + roi[2], roi[1] + roi[3]), (0, 255, 0), 3)
+            for j, d in enumerate(find_balls(frame, p, roi)):
                 color = (0, 0, 255) if j == 0 else (0, 255, 255)
                 cv2.circle(frame, (int(d.x), int(d.y)), int(d.diameter / 2) + 6, color, 3)
             cv2.putText(frame, f"segment {n + 1}: {segs[n].start_s:.2f}-{segs[n].end_s:.2f} s", (30, 60),

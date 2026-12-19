@@ -59,8 +59,25 @@ def background_tophat(gray: np.ndarray, max_diameter_scaled: float) -> np.ndarra
     return cv2.subtract(gray, bg).astype(np.float32)
 
 
-def find_balls(frame_bgr: np.ndarray, p: Params) -> list:
-    """Candidate balls in one frame, best first."""
+def find_balls(frame_bgr: np.ndarray, p: Params, roi=None) -> list:
+    """Candidate balls in one frame, best first.
+
+    roi: optional (x, y, w, h) in full-resolution pixels, the mat area drawn in Groove Lab. Only balls whose
+    centre lies inside it are returned; a margin of half the largest ball is kept around it so a ball on the
+    edge is still seen whole.
+    """
+    if roi is not None:
+        x, y, w, h = roi
+        m = int(p.max_diameter_px / 2)
+        H, W = frame_bgr.shape[:2]
+        cx0, cy0 = max(0, x - m), max(0, y - m)
+        cx1, cy1 = min(W, x + w + m), min(H, y + h + m)
+        found = find_balls(frame_bgr[cy0:cy1, cx0:cx1], p)
+        for d in found:
+            d.x += cx0
+            d.y += cy0
+        return [d for d in found if x <= d.x <= x + w and y <= d.y <= y + h]
+
     gray = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2GRAY)
     if p.scale != 1.0:
         gray = cv2.resize(gray, None, fx=p.scale, fy=p.scale, interpolation=cv2.INTER_AREA)

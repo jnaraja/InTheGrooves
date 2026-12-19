@@ -1,6 +1,16 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Decisions: Groove Vision requires normal room light; the mat area is drawn by hand in Groove Lab
+  until the calibration card (Milestone 3) replaces it.
+  - GrooveCore: light meter (mean luma 0-255 over the mat area, video range rescaled), LightCheck minimum 25
+    (PROVISIONAL, from two clips: room 73-81, very dim ~2). Clip summary now stores matRegion and mat light at start.
+    5 unit tests pass.
+  - Groove Lab: drag a rectangle over the mat (saved per camera), live mat light with a "too dark" warning,
+    Lighting and Set must be filled for every clip and are cleared after each one. Builds; not yet tried by hand.
+  - Ball finder: searches only inside the mat area (from the clip .json, or --roi for older clips).
+    Dev clip with --roi 30,265,1890,420: still 4 of 4 spots.
+  - Dim clip 064014Z moved from validation to excluded as a below-minimum-light example.
 - 2026-12-19: Milestone 2 stationary ball finder v1 (lab/ballfinder.py), In development. Python 3.9.6, OpenCV 5.1.0, NumPy 2.0.2.
   - Dev clip 063722Z (room light): 4 of 4 rest spots, ball marked in all four overlays, 0 false rests. Tuned here only.
   - Frozen at commit d34edb8, then ONE run on validation clip 064014Z (dim light, ball with alignment line):

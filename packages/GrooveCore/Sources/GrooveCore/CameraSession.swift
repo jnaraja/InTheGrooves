@@ -12,6 +12,8 @@ public struct LiveStats {
     /// Standard deviation of frame intervals over the same window, in ms.
     public var recentIntervalStdMs = 0.0
     public var lastFrameHostTime = 0.0
+    /// Mean luma (0-255) inside the meter region, sampled every 15th frame. See LightCheck.
+    public var meanLuma = 0.0
 
     public init() {}
 }
@@ -39,6 +41,13 @@ public final class CameraSession: NSObject, AVCaptureVideoDataOutputSampleBuffer
     private var recorder: ClipRecorder?
     private var stats = LiveStats()
     private var recentPTS: [Double] = []
+    private var meterRegion = CGRect(x: 0, y: 0, width: 1, height: 1)
+
+    /// Region (normalized 0-1, origin top-left) the light meter averages over, usually the mat.
+    public func setMeterRegion(_ region: CGRect?) {
+        let r = region ?? CGRect(x: 0, y: 0, width: 1, height: 1)
+        queue.async { self.meterRegion = r }
+    }
 
     public override init() {
         super.init()
@@ -140,6 +149,9 @@ public final class CameraSession: NSObject, AVCaptureVideoDataOutputSampleBuffer
         recentPTS.append(pts)
         if recentPTS.count > 121 { recentPTS.removeFirst(recentPTS.count - 121) }
         if stats.framesTotal % 15 == 0, recentPTS.count > 2 {
+            if let pb = CMSampleBufferGetImageBuffer(sampleBuffer) {
+                stats.meanLuma = meanLuma(of: pb, in: meterRegion)
+            }
             let span = recentPTS.last! - recentPTS.first!
             stats.recentFPS = span > 0 ? Double(recentPTS.count - 1) / span : 0
             let intervals = zip(recentPTS.dropFirst(), recentPTS).map { ($0 - $1) * 1000 }

@@ -39,9 +39,64 @@ struct CameraPreview: NSViewRepresentable {
     func updateNSView(_ nsView: NSView, context: Context) {}
 }
 
+/// Drag to draw the mat rectangle over the preview; shows the saved one.
+struct MatRegionOverlay: View {
+    @Binding var region: CGRect?
+    let drawing: Bool
+    let onDone: () -> Void
+    @State private var dragStart: CGPoint?
+    @State private var dragNow: CGPoint?
+
+    var body: some View {
+        GeometryReader { geo in
+            let size = geo.size
+            ZStack(alignment: .topLeading) {
+                Color.clear.contentShape(Rectangle())
+                if let r = liveRect(in: size) ?? region.map({ denorm($0, size) }) {
+                    Rectangle()
+                        .path(in: r)
+                        .stroke(drawing ? Color.yellow : Color.green, style: StrokeStyle(lineWidth: 2, dash: drawing ? [6, 4] : []))
+                    Text(drawing ? "Drag over the mat" : "Mat area")
+                        .font(.caption).padding(3).background(.black.opacity(0.6)).foregroundStyle(.white)
+                        .position(x: r.minX + 44, y: max(10, r.minY - 10))
+                } else if drawing {
+                    Text("Drag a rectangle over the mat").padding(6).background(.black.opacity(0.6)).foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .gesture(drawing ? DragGesture(minimumDistance: 2)
+                .onChanged { v in
+                    if dragStart == nil { dragStart = v.startLocation }
+                    dragNow = v.location
+                }
+                .onEnded { _ in
+                    if let r = liveRect(in: size), r.width > 20, r.height > 20 {
+                        region = CGRect(x: r.minX / size.width, y: r.minY / size.height,
+                                        width: r.width / size.width, height: r.height / size.height)
+                    }
+                    dragStart = nil
+                    dragNow = nil
+                    onDone()
+                } : nil)
+        }
+    }
+
+    private func liveRect(in size: CGSize) -> CGRect? {
+        guard let a = dragStart, let b = dragNow else { return nil }
+        let x0 = min(max(min(a.x, b.x), 0), size.width), x1 = min(max(max(a.x, b.x), 0), size.width)
+        let y0 = min(max(min(a.y, b.y), 0), size.height), y1 = min(max(max(a.y, b.y), 0), size.height)
+        return CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
+    }
+
+    private func denorm(_ r: CGRect, _ size: CGSize) -> CGRect {
+        CGRect(x: r.minX * size.width, y: r.minY * size.height, width: r.width * size.width, height: r.height * size.height)
+    }
+}
+
 struct LabView: View {
     @ObservedObject var model: LabModel
     @State private var now = Date()
+    @State private var drawingMat = false
     private let tick = Timer.publish(every: 0.25, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -49,6 +104,7 @@ struct LabView: View {
             VStack(alignment: .leading, spacing: 6) {
                 CameraPreview(session: model.camera.session)
                     .aspectRatio(16.0 / 9.0, contentMode: .fit)
+                    .overlay { MatRegionOverlay(region: $model.matRegion, drawing: drawingMat) { drawingMat = false } }
                     .overlay(alignment: .topLeading) {
                         if model.isRecording {
                             Label("REC \(elapsed)", systemImage: "record.circle.fill")
@@ -82,6 +138,11 @@ struct LabView: View {
             stat("Interval std", model.isRunning ? String(format: "%.2f ms", model.stats.recentIntervalStdMs) : "-")
             stat("Frames", "\(model.stats.framesTotal)")
             stat("Driver drops", "\(model.stats.driverDrops)")
+            stat(model.matRegion == nil ? "Light (whole frame)" : "Mat light",
+                 model.isRunning ? String(format: "%.0f / 255", model.stats.meanLuma) : "-")
+            if model.tooDark {
+                Text(String(format: "Too dark: needs at least %.0f", LightCheck.minimumMatLuma)).foregroundStyle(.red).bold()
+            }
             if stalled { Text("No frames for 0.5 s").foregroundStyle(.red).bold() }
         }
         .font(.callout.monospacedDigit())
@@ -113,11 +174,24 @@ struct LabView: View {
                     Button("Rescan") { model.refreshCameras() }.disabled(model.isRunning)
                 }
             }
+            Section("Mat area") {
+                HStack {
+                    Button(drawingMat ? "Cancel" : (model.matRegion == nil ? "Draw mat area" : "Redraw mat area")) {
+                        drawingMat.toggle()
+                    }
+                    .disabled(!model.isRunning || model.isRecording)
+                    Button("Clear") { model.matRegion = nil }.disabled(model.matRegion == nil || model.isRecording)
+                }
+                Text(model.matRegion == nil ? "Not set. The ball finder searches only inside this area."
+                                            : "Saved for this camera. Redraw if the camera or mat moves.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Section("Next clip") {
-                TextField("Lighting", text: $model.lighting)
+                TextField("Lighting", text: $model.lighting, prompt: Text("required, e.g. room"))
                 TextField("Ball", text: $model.ball)
                 TextField("Scene", text: $model.scene)
                 Picker("Set", selection: $model.set) {
+                    Text("Choose...").tag("")
                     Text("dev (build and tune)").tag("dev")
                     Text("validation (held back)").tag("validation")
                 }
@@ -131,7 +205,10 @@ struct LabView: View {
                 .controlSize(.large)
                 .tint(model.isRecording ? .gray : .red)
                 .buttonStyle(.borderedProminent)
-                .disabled(!model.isRunning || model.isFinishing)
+                .disabled(!model.isRecording && model.recordBlocker != nil)
+                if !model.isRecording, let why = model.recordBlocker {
+                    Text(why).font(.caption).foregroundStyle(.orange)
+                }
                 Text("Clips go to \(model.clipsFolder.path)").font(.caption).foregroundStyle(.secondary)
             }
             if let c = model.lastClip {

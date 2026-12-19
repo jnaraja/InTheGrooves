@@ -115,3 +115,21 @@ final class ClipManifestTests: XCTestCase {
         XCTAssertThrowsError(try ClipManifest.append(row, to: url))
     }
 }
+
+final class LightCheckTests: XCTestCase {
+    func testMeanLumaInsideRegion() throws {
+        var pb: CVPixelBuffer?
+        XCTAssertEqual(CVPixelBufferCreate(nil, 640, 360, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, nil, &pb), kCVReturnSuccess)
+        let buffer = try XCTUnwrap(pb)
+        CVPixelBufferLockBaseAddress(buffer, [])
+        let y = CVPixelBufferGetBaseAddressOfPlane(buffer, 0)!.assumingMemoryBound(to: UInt8.self)
+        let stride = CVPixelBufferGetBytesPerRowOfPlane(buffer, 0)
+        for row in 0..<360 { memset(y + row * stride, row < 180 ? 200 : 10, 640) }  // bright top half, dark bottom
+        CVPixelBufferUnlockBaseAddress(buffer, [])
+        // 420v is video range: raw 200 -> (200-16)*255/219 = 214.2; raw 10 is below black -> 0.
+        XCTAssertEqual(meanLuma(of: buffer, in: CGRect(x: 0, y: 0, width: 1, height: 0.5)), 214.2, accuracy: 0.1)
+        XCTAssertEqual(meanLuma(of: buffer, in: CGRect(x: 0, y: 0.5, width: 1, height: 0.5)), 0, accuracy: 0.01)
+        XCTAssertTrue(LightCheck.isTooDark(10))
+        XCTAssertFalse(LightCheck.isTooDark(73))
+    }
+}

@@ -18,7 +18,7 @@ final class LabModel: ObservableObject {
     let camera = CameraSession()
 
     @Published var cameras: [CameraChoice] = []
-    @Published var cameraID = "" { didSet { if oldValue != cameraID { loadFormats() } } }
+    @Published var cameraID = "" { didSet { if oldValue != cameraID { loadFormats(); loadMatRegion() } } }
     @Published var formats: [FormatChoice] = []
     @Published var formatID = 0
     @Published var fps = 60.0
@@ -34,12 +34,38 @@ final class LabModel: ObservableObject {
     @Published var lastClip: ClipSummary?
     @Published var isFinishing = false
 
-    // Manifest fields for the next clip
-    @Published var lighting = "room"
+    // Manifest fields for the next clip. Lighting and Set are cleared after every clip so a stale value
+    // cannot be saved by accident (it happened once: a dim clip saved as room/dev).
+    @Published var lighting = ""
     @Published var ball = "white"
     @Published var scene = "ball at rest"
-    @Published var set = "dev"
+    @Published var set = ""
     @Published var notes = ""
+
+    /// Mat area, normalized 0-1 with origin top-left, drawn over the preview. Saved per camera.
+    @Published var matRegion: CGRect? {
+        didSet {
+            camera.setMeterRegion(matRegion)
+            let key = "matRegion.\(cameraID)"
+            if let r = matRegion {
+                UserDefaults.standard.set([r.minX, r.minY, r.width, r.height].map { Double($0) }, forKey: key)
+            } else {
+                UserDefaults.standard.removeObject(forKey: key)
+            }
+        }
+    }
+
+    var tooDark: Bool { isRunning && stats.framesTotal > 30 && LightCheck.isTooDark(stats.meanLuma) }
+
+    /// Why Record is unavailable, or nil when it is.
+    var recordBlocker: String? {
+        if !isRunning { return "Start the camera first." }
+        if isFinishing { return "Finishing the last clip..." }
+        if matRegion == nil { return "Draw the mat area on the preview first." }
+        if lighting.trimmingCharacters(in: .whitespaces).isEmpty { return "Fill in Lighting." }
+        if set.isEmpty { return "Choose a Set." }
+        return nil
+    }
 
     let repoRoot: URL?
     let clipsFolder: URL
@@ -60,6 +86,14 @@ final class LabModel: ObservableObject {
         cameras = devices.map { CameraChoice(id: $0.uniqueID, name: $0.localizedName) }
         if !cameras.contains(where: { $0.id == cameraID }) {
             cameraID = (devices.first { $0.localizedName.lowercased().contains("obsbot") } ?? devices.first)?.uniqueID ?? ""
+        }
+    }
+
+    private func loadMatRegion() {
+        if let v = UserDefaults.standard.array(forKey: "matRegion.\(cameraID)") as? [Double], v.count == 4 {
+            matRegion = CGRect(x: v[0], y: v[1], width: v[2], height: v[3])
+        } else {
+            matRegion = nil
         }
     }
 
@@ -140,6 +174,11 @@ final class LabModel: ObservableObject {
         do {
             let r = try ClipRecorder(clipID: clipID, folder: clipsFolder, width: a.width, height: a.height, fps: a.fps.rounded(),
                                      deviceName: a.deviceName, deviceUniqueID: a.deviceUniqueID)
+            if let m = matRegion {
+                r.matRegion = PixelRect(x: Int(m.minX * CGFloat(a.width)), y: Int(m.minY * CGFloat(a.height)),
+                                        width: Int(m.width * CGFloat(a.width)), height: Int(m.height * CGFloat(a.height)))
+            }
+            r.matMeanLumaAtStart = stats.meanLuma
             recorder = r
             camera.attach(r)
             isRecording = true
@@ -174,7 +213,9 @@ final class LabModel: ObservableObject {
                     manifestNote = "added to data/manifest.csv"
                 }
                 self.lastClip = summary
-                self.status = "Saved \(r.movieURL.lastPathComponent); \(manifestNote)."
+                self.status = "Saved \(r.movieURL.lastPathComponent); \(manifestNote). Lighting and Set cleared for the next clip."
+                self.lighting = ""
+                self.set = ""
             } catch {
                 self.status = error.localizedDescription
             }
