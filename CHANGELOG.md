@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: The ~3 mm in the box test explained. Jonathan set the box on the line's edge (not its middle), no lid
+  or rim. The painted foot ticks are 7.0 mm wide (6.5-7.5 per line; half-max width across each tick away from where
+  it crosses the long line, 16 cuts per line, clean mat of 201853Z), so with the paint between box and ball the
+  contact point is 21.3 - 3.5 = 17.8 mm from the line's middle. Against 17.8: 8' -1.0, 7' +1.1, 6' +0.3, 5' +0.3 mm.
+  The rule as set (21.3 +/- 4) still FAILED at 8'; the corrected expectation was found after seeing the data, so
+  this is Tested, not Validated. Still untested with a box: the 9' end.
 - 2026-12-19: Milestone 4 box validation, clip 203439Z (0 missed frames; camera unmoved vs 195621Z within 2 px;
   camstable FAIL, 8 samples over 0.05% with a person in view). Rule set before running: 21.3 +/- 4 mm from the line.
   - Read from the clip's pictures: box placements at 8', 7', 6', 5', once each (asked: all five lines, twice). The
