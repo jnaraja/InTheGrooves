@@ -1,6 +1,17 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Mat calibration validation, clip 193350Z (card_val, validation set; 0 missed frames; camstable PASS,
+  max 0.038%). Method and rules unchanged from the dev run. 23 card stops, k1 +0.076, k2 -0.077, corners rms
+  0.49 mm. The mat sat ~85 px further left than in 184003Z, so 5 foot lines show (x 102-1871 px).
+  - Fresh fit on this clip: gaps 308.4, 305.1, 305.9, 303.9 mm (rule 304.8 +/- 3): FAIL on the first gap (+3.6 mm);
+    span 1223.2 vs 1219.2 mm (rule +/- 3): FAIL (+4.0 mm). The first gap's left line (x 102) lies just outside the
+    card stops' reach (x 124-1876).
+  - Info only: the dev calibration (184003Z, whose stops reached x 30) gives nearly the same: 308.7, 305.1,
+    305.7, 302.9 mm. So the long first gap is not just this fit's extrapolation: either the mat's 9'-8' gap is
+    printed long, or the lens model is off near the picture's left edge. Earlier (063722Z, other mount) the
+    leftmost gap also read long in pixels (457.8 vs ~438 px). A tape reading of that gap separates the two.
+  Status: mat calibration stays Tested; validation FAILED by 0.6 mm (gap) and 1 mm (span) over the rules.
 - 2026-12-19: Two new clips (0 missed frames, 60.08-60.09 fps), neither usable for its plan. 192309Z (card_val)
   shows the lens board, not the 4-tag card, so matcal finds no card stops; mat calibration still Tested, not
   Validated. 192645Z (string) has no string: board flat on floor, rug and a dark mat (green mat removed).

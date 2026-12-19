@@ -74,6 +74,8 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   Tested 2026-12-19 on dev card clip 184003Z: foot gaps 303.9/306.2/303.5 mm, span 913.6 vs 914.4 (rules +/-3 mm,
   PASS). Synthetic: wavy mat 2.8 mm worst; its +/-1.5 mm gap rule failed (1.8 mm). Not Validated: needs a fresh
   validation card clip. Accuracy is along the mat only (foot lines); across-mat scale comes from the card alone.
+  Validation clip 193350Z FAILED the same rules: gaps 308.4/305.1/305.9/303.9 mm, span +4.0 mm; the long gap is the
+  leftmost (9'-8'), at the picture's edge; dev calibration agrees (308.7). Next: tape-measure that gap on the mat.
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
