@@ -161,5 +161,35 @@ class LensCalibration(unittest.TestCase):
         self.assertLessEqual(self.bend.max(), 1.0)
 
 
+
+def strip_views(seed=7):
+    """Like the real 2026-12-19 board clip: board only along the mat strip, mostly flat, one distance."""
+    rng = np.random.default_rng(seed)
+    img_b = board_image()
+    poses = [((gx * W, gy * H), 920, rng.uniform(-0.08, 0.08, 2), rng.uniform(-0.2, 0.2))
+             for gy in (0.40, 0.48) for gx in np.linspace(0.1, 0.9, 12)]
+    poses += [((rng.uniform(0.15, 0.85) * W, rng.uniform(0.38, 0.5) * H), 880, rng.uniform(-0.5, 0.5, 2),
+               rng.uniform(-0.2, 0.2)) for _ in range(8)]
+    return [draw_view(img_b, *p, rng) for p in poses]
+
+
+class ModelChoice(unittest.TestCase):
+    """Rules set before the first run: full-picture views -> 'standard'; strip-only views -> not 'standard'.
+    First run: the strip rule FAILED, and rightly: with clean synthetic corners (0.03 px) a strip pins the lens down
+    fine (checked: f within 0.1%). The real clips' corners scatter ~0.4 px; with that noise added, the strip fit
+    moves 1.3% in focal length between halves. So the strip test now adds 0.4 px noise (changed after seeing it)."""
+
+    def test_full_picture_gets_standard(self):
+        views = [v for v in (lenscal.detect_board(f) for f in make_views()) if v is not None]
+        self.assertEqual(lenscal.choose_model(views, (W, H), max_views=30), "standard")
+
+    def test_strip_only_does_not_get_standard(self):
+        rng = np.random.default_rng(0)
+        views = [lenscal.View(v.obj, v.img + rng.normal(0, 0.4, v.img.shape), v.frame)
+                 for v in (lenscal.detect_board(f) for f in strip_views()) if v is not None]
+        print(f"\n  strip views found: {len(views)}, coverage {lenscal.coverage(views, (W, H)):.0%}")
+        self.assertNotEqual(lenscal.choose_model(views, (W, H), max_views=30), "standard")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

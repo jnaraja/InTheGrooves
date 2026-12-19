@@ -18,16 +18,18 @@ Write the measured numbers on the sheets and send them over: they show whether t
   focus, use it and leave it there. (Not checked yet whether the Meet 2 refocuses on its own.)
 - Room light, as for the ball clips.
 
-## Clip 1: lens board (about 60 s)
+## Clip 1: lens board (about 90 s)
 
-Scene `lens-board`. Move slowly; pause about one second at each spot.
+Scene `lens-board`. Hold each spot still for about one second.
 
-1. **Flat on the mat, all over the picture**: about 12 spots covering the middle, the four corners and the edges
-   of the camera's view. The corners matter most, because that's where the lens bends the most. It's fine if
-   part of the board is outside the view.
-2. **Tilted**: hold it up at 8 or more spots, tilted 20-35 degrees, in different directions (top toward the camera,
-   bottom toward the camera, left, right). The tests showed a flat-only board leaves up to 9 px of bending.
-3. Keep fingers off the black-and-white squares, and avoid fast moves: motion blur hides corners.
+1. **The whole picture, not just the mat.** Put the board flat on the floor above the mat, on the rug below it,
+   and in all four corners of the camera's view, as well as on the mat. Partly outside the view is fine.
+   (2026-12-19: the board only went along the mat, 48% of the picture, and the lens could not be pinned down.)
+2. **Different heights.** Hold it level at about half the way up to the camera, and at a quarter of the way,
+   at several spots across the picture. Different distances are what fix the focal length.
+3. **Tilted**: at 8 or more spots, tilt it 20-35 degrees in different directions (top toward the camera, bottom,
+   left, right).
+4. Keep fingers off the black-and-white squares.
 
 Then: `lab/.venv/bin/python -I lab/lenscal.py data/clips/<clip>.mov --camera "OBSBOT Meet 2"`. It warns if too
 few views were tilted or the edges were not covered.

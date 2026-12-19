@@ -1,6 +1,26 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: First real lens calibration attempt: NOT successful, no profile saved. Clips 171620Z (dev) and
+  171917Z (validation) recorded fine (0 missed frames), but the board only moved along the mat (48% of the
+  picture), at one height. Findings:
+  - The standard lens model fitted its own views well (0.38 px) but gave a centre ~90 px off and unequal x/y
+    focal lengths. Re-fitting on halves of the views: focal length moves 1.4-2.0% in every model.
+  - Real corners scatter ~0.27 mm (~0.4 px) per view even when the board is still (not motion); synthetic
+    corners scatter 0.03 px. A fixed board pattern of ~0.1 mm (print/flatness) repeats across clips (corr 0.9+).
+    In synthetic tests strip-only views are fine at 0.03 px noise and unsteady at 0.4 px: noise + strip is the
+    problem, so the next recording needs the whole picture and several heights.
+  - Independent real check (lab/cardstops.py, card clip 172250Z, 17 card stops): the foot-line spacings seen
+    from each stop change by up to 27.5 mm without a lens profile; with the most stable variant (square pixels,
+    centre fixed, k1 only) 11.1 mm, but that variant also differs ~4% in focal length between the two clips, and
+    synthetic tests show a too-simple model can be steady and still wrong (up to 21 px). Not adopted.
+  - Spacings near the card are 302-307 mm (nominal 304.8, not tape-measured). Mat lines bow ~3-6 px, mostly
+    together (the mat itself), lab/matlines.py.
+  lenscal.py changes: picks views by tilt as well as position (6 -> 26 tilted views picked from the same clip);
+  chooses the richest lens model that is steady on random halves (focal length <= 1%, k1 <= 0.02); refuses to
+  save when no model is steady or coverage < 80% (it now refuses on 171620Z). Tests: 6 pass + 1 expected
+  failure; the strip-only test's premise was wrong on first run (clean strip views are fine) and now adds the
+  measured 0.4 px noise. calibration/README.md: re-record steps (whole picture, several heights, tilts).
 - 2026-12-19: Card v1 and board v1 printed (US Letter, 100%). Jonathan measured with a ruler: card 100 mm line,
   tag 0 width and board width (175.0 mm) all "as expected" (exact readings not recorded; ruler, ~0.5 mm).
 - 2026-12-19: Lens calibration, synthetic only (Tested, not on real footage). calibration/make_board.py writes
