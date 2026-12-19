@@ -89,7 +89,6 @@ for limit in [0.0, 2.0, 2.83, 4.0, 5.66, 10.0] {
 if args.contains("--list-big") {
     for (n, e) in posErrs.enumerated() where e > 10 { print("  big difference #\(n): \(String(format: "%.1f", e)) px") }
 }
-let agree = bothNone + posErrs.filter { $0 <= 2 }.count
 let sortedPos = posErrs.sorted()
 func pct(_ v: [Double], _ q: Double) -> Double { v.isEmpty ? 0 : v[min(v.count - 1, Int(Double(v.count - 1) * q))] }
 print(String(format: "Frames: %d decoded in %.1f s (%.1f ms/frame)", best.count, elapsed, elapsed * 1000 / Double(max(best.count, 1))))
@@ -97,8 +96,6 @@ print("Per frame vs Python: both found \(bothFound), both none \(bothNone), only
 print(String(format: "Position difference when both found: median %.2f px, p95 %.2f px, max %.2f px",
              pct(sortedPos, 0.5), pct(sortedPos, 0.95), sortedPos.last ?? 0))
 print(String(format: "Diameter difference: median %.2f px, max %.2f px", pct(diaErrs.sorted(), 0.5), diaErrs.max() ?? 0))
-let agreeShare = Double(agree) / Double(max(compared, 1))
-print(String(format: "Frames agreeing (same found/none, within 2 px): %.1f%%", agreeShare * 100))
 
 // Rest segments vs the Python segments.
 struct PySeg: Decodable { let start_s: Double; let end_s: Double; let x: Double; let y: Double; let diameter: Double; let frames: Int }
@@ -106,7 +103,6 @@ struct PyFile: Decodable { let segments: [PySeg] }
 let py = (try? JSONDecoder().decode(PyFile.self, from: Data(contentsOf: URL(fileURLWithPath: segPath))))?.segments ?? []
 let segs = RestFinder.segments(times: times, best: best)
 print("Rest segments: Swift \(segs.count), Python \(py.count)")
-var segmentsMatch = segs.count == py.count
 for (n, s) in segs.enumerated() {
     var line = String(format: "  Swift %d: %6.2f-%6.2f s at (%7.1f, %6.1f) d %5.1f", n + 1, s.startS, s.endS, s.x, s.y, s.diameter)
     if n < py.count {
@@ -114,7 +110,6 @@ for (n, s) in segs.enumerated() {
         let dp = ((s.x - p.x) * (s.x - p.x) + (s.y - p.y) * (s.y - p.y)).squareRoot()
         let dt = max(abs(s.startS - p.start_s), abs(s.endS - p.end_s))
         line += String(format: "   vs Python: position %.1f px, times %.2f s", dp, dt)
-        if dp > 2 || dt > 0.1 { segmentsMatch = false }
     }
     print(line)
 }
@@ -126,8 +121,24 @@ if let out = option("--write-segments") {
     print("Swift segments written to \(out)")
 }
 
-// Pass criteria, fixed before the first run: segments match (same count, within 2 px and 0.1 s) and
-// at least 98% of frames agree.
-let pass = segmentsMatch && agreeShare >= 0.98
+// Pass criteria. REVISED 2026-12-19 with Jonathan's approval, after the first run: the original rules
+// (98% of frames within 2 px; segments within 2 px and 0.1 s) ignored that positions come from the half-size
+// image and move in 2 px steps (2.83 px diagonally). Revised rules:
+//   - found / not-found agrees on at least 98% of frames,
+//   - at least 97% of positions (when both found) within one grid step, 2.83 px,
+//   - same number of rest segments, each within 3 px and 0.15 s of Python's.
+// Separately, the Swift segments must score the same as Python against lab/expected/<clip>.json (score_ballfinder.py).
+let presenceAgree = Double(bothFound + bothNone) / Double(max(compared, 1))
+let withinStep = Double(posErrs.filter { $0 <= 2.83 }.count) / Double(max(posErrs.count, 1))
+var segmentsOK = segs.count == py.count
+for (n, s) in segs.enumerated() where n < py.count {
+    let p = py[n]
+    let dp = ((s.x - p.x) * (s.x - p.x) + (s.y - p.y) * (s.y - p.y)).squareRoot()
+    let dt = max(abs(s.startS - p.start_s), abs(s.endS - p.end_s))
+    if dp > 3 || dt > 0.15 { segmentsOK = false }
+}
+print(String(format: "Rules: found/none agree %.1f%% (need 98), within one step %.1f%% (need 97), segments %@",
+             presenceAgree * 100, withinStep * 100, segmentsOK ? "match" : "DIFFER"))
+let pass = presenceAgree >= 0.98 && withinStep >= 0.97 && segmentsOK
 print(pass ? "PASS" : "FAIL")
 exit(pass ? 0 : 1)

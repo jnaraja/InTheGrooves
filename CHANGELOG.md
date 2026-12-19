@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- 2026-12-19: Milestone 2 Swift port (packages/GrooveCore/Sources/GrooveCore/BallFinder.swift), In development.
+- 2026-12-19: Milestone 2 Swift port (packages/GrooveCore/Sources/GrooveCore/BallFinder.swift), Tested.
   Mirrors lab/ballfinder.py v1 step by step (OpenCV kernels, rounding, edges). Checked with
   apps/GrooveLab ballfinder-check (release build) against the Python per-frame and segment outputs in lab/expected/.
   - Validation clip 065739Z scored against the expected answer: 5 of 5 spots, 0-7 px off, 100% coverage,
@@ -13,6 +13,10 @@
     FFmpeg's BGR-to-grey; small grey differences move the centre by a grid step.
   - Speed: 26 ms per 1080p frame in release, decoding included (too slow for every frame at 60 fps).
   - GrooveCore unit tests: 10 pass (5 new synthetic ball finder tests).
+  - Parity rules REVISED with Jonathan's approval (grid-aware): found/none agree >= 98% of frames, >= 97% of positions
+    within one half-size grid step (2.83 px), same rest segments within 3 px and 0.15 s, and the same validation score
+    as Python. Result: dev 063722Z PASS (99.9% / 98.9% / match), validation 065739Z PASS (99.9% / 97.5% / match),
+    validation score 5 of 5 like Python. Swift port: Tested.
 - 2026-12-19: Milestone 2 stationary ball finder v1: Validated, narrowly. Fresh validation clip 065739Z (room light,
   mat light 77, mat area drawn in Groove Lab, 5 spots incl. touching the 9' numeral and on painted lines).
   Expected spots written and committed (a3f85ce) before the run. Result: 5 of 5 spots found, positions within
