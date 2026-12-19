@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Ramp clip 235505Z, first at shutter 1/500 s (0 missed frames; camera unmoved vs 233040Z within ~1 px):
+  far too dark. Median picture brightness 10 (card clip: 111); the mat reads 0 (crushed black), the ramp can't be
+  seen, the ball reads V ~130-150. The finder found the ball in 2204 of 3953 frames, but the outline fit failed in
+  most moving frames: rolls came out as 6-10 frame pieces. Not scoreable (rules need 3 clean rolls per height).
+  Fix: raise the camera's gain (or add light) so the picture is about as bright as before at 1/500 s.
 - 2026-12-19: Camera: exposure set to manual, shutter 1/500 s (Jonathan, OBSBOT Center). Ramp release heights of
   234325Z: 1, 2.5 and 4 in. For the next ramp clip the ramp's foot goes on the mat inside the picture, so the launch
   is seen. Rules set before that recording: 3 releases per height within 3% of each other (max-min over mean);
