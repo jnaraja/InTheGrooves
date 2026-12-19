@@ -21,5 +21,11 @@ let package = Package(
             dependencies: [.product(name: "GrooveCore", package: "GrooveCore")],
             path: "Sources/grooverec-check"
         ),
+        // Parity check: runs the Swift ball finder on a recorded clip and compares it with the Python reference.
+        .executableTarget(
+            name: "ballfinder-check",
+            dependencies: [.product(name: "GrooveCore", package: "GrooveCore")],
+            path: "Sources/ballfinder-check"
+        ),
     ]
 )

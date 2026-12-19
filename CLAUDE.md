@@ -39,7 +39,8 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
 - Milestone 2 stationary ball finder v1 (lab/ballfinder.py). Status: Validated, narrowly (2026-12-19).
   Fresh room-light validation clip 065739Z: 5/5 spots, within 2-7 px of hand-read spots, 0 false rests. One clip, one
   mount, one light level. Room light required (min mat light 25, provisional); mat area drawn in Groove Lab.
-  Swift port not started; its reference output is lab/expected/*.python-v1-segments.json.
+  Swift port (GrooveCore BallFinder.swift): In development. Validation score 5/5 like Python; parity vs Python passes on
+  dev, narrowly fails the pre-set criteria on validation (see CHANGELOG). Check: apps/GrooveLab `ballfinder-check`.
 - Then: Milestone 3 calibration card.
 
 ## Repo layout

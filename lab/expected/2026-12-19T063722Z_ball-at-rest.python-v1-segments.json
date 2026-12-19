@@ -1,0 +1,54 @@
+{
+  "clip": "2026-12-19T063722Z_ball-at-rest",
+  "params": {
+    "min_diameter_px": 36.0,
+    "max_diameter_px": 140.0,
+    "scale": 0.5,
+    "min_relative_contrast": 0.35,
+    "max_surround_cover": 0.72,
+    "still_tolerance_px": 4.0,
+    "still_min_seconds": 0.5
+  },
+  "roi": [
+    30,
+    265,
+    1890,
+    420
+  ],
+  "frames_analysed": 1340,
+  "frames_with_detection": 1334,
+  "segments": [
+    {
+      "start_s": 0.0,
+      "end_s": 4.726567,
+      "x": 132.0,
+      "y": 455.0,
+      "diameter": 58.3255615234375,
+      "frames": 285
+    },
+    {
+      "start_s": 6.3245,
+      "end_s": 11.4175,
+      "x": 470.0,
+      "y": 461.0,
+      "diameter": 55.137939453125,
+      "frames": 307
+    },
+    {
+      "start_s": 12.1673,
+      "end_s": 17.459733,
+      "x": 856.0,
+      "y": 459.0,
+      "diameter": 56.7255859375,
+      "frames": 319
+    },
+    {
+      "start_s": 18.4079,
+      "end_s": 22.285833,
+      "x": 1242.0,
+      "y": 475.0,
+      "diameter": 59.962646484375,
+      "frames": 234
+    }
+  ]
+}
