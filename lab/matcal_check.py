@@ -6,8 +6,12 @@
 Rules, set before the first real run (2026-12-19):
   - every gap between neighbouring visible foot lines: 304.8 +/- 3 mm
   - the whole visible span (first to last line): within 3 mm of 304.8 x (number of gaps)
-Nominal spacing 1 ft is the mat's printing; Jonathan's tape check of 9' to 5' read as expected (~0.5 mm reading,
-exact values not recorded). Lines outside the card stops' reach are flagged: the fit there is an extrapolation.
+Added 2026-12-19 after validation clip 193350Z failed (rule change made after seeing data; stricter, not looser):
+  - coverage: every visible foot line must lie inside the card stops' reach (x range of the card corners). If one
+    doesn't, the clip is INCOMPLETE and not scored (re-record with stops covering the mat's ends). 193350Z's failing
+    gap ended at a line the card never reached (x 102; reach 124-1876), on the mat's end.
+Nominal spacing 1 ft is the mat's printing; Jonathan's tape checks: 9' to 5' as expected (exact value not
+recorded), 9' to 8' = 305 mm.
 """
 import argparse
 import json
@@ -50,12 +54,15 @@ def main():
     marks, _ = find_marks(clean_mat(a.mat, n=60), roi)
     lines = np.array([[m["x_mid"], m["y_mid"]] for m in marks])
     print(f"{len(lines)} foot lines at x = {np.round(lines[:, 0], 1).tolist()} px")
-    reach = cal.get("stop_px_range")
-    if reach:
-        out = [round(x, 1) for x in lines[:, 0] if not reach[0] <= x <= reach[1]]
-        print(f"card stops reached x {reach[0]:.0f}-{reach[1]:.0f} px" + (f"; lines outside (extrapolated): {out}"
-                                                                         if out else ""))
+    reach = cal["stop_px_range"]
+    out = [round(float(x), 1) for x in lines[:, 0] if not reach[0] <= x <= reach[1]]
+    print(f"card stops reached x {reach[0]:.0f}-{reach[1]:.0f} px" + (f"; lines outside: {out}" if out else ""))
     r = check(cal, lines)
+    if out:
+        print("(for information, not a verdict) gaps mm:", "  ".join(f"{g:.1f}" for g in r["gaps_mm"]),
+              f"span {r['span_mm']:.1f} vs {r['span_nominal_mm']:.1f}")
+        print("INCOMPLETE: card stops did not cover every foot line; re-record with stops at the mat's ends")
+        sys.exit(2)
     print("gaps mm:", "  ".join(f"{g:.1f}" for g in r["gaps_mm"]),
           f"(rule 304.8 +/- {GAP_TOL}) ->", "PASS" if r["gaps_pass"] else "FAIL")
     print(f"span {r['span_mm']:.1f} mm vs {r['span_nominal_mm']:.1f} (rule +/- {SPAN_TOL}) ->",

@@ -75,7 +75,9 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   PASS). Synthetic: wavy mat 2.8 mm worst; its +/-1.5 mm gap rule failed (1.8 mm). Not Validated: needs a fresh
   validation card clip. Accuracy is along the mat only (foot lines); across-mat scale comes from the card alone.
   Validation clip 193350Z FAILED the same rules: gaps 308.4/305.1/305.9/303.9 mm, span +4.0 mm; the long gap is the
-  leftmost (9'-8'), at the picture's edge; dev calibration agrees (308.7). Next: tape-measure that gap on the mat.
+  leftmost (9'-8'), at the picture's edge; tape says 305 mm, so the fit is off there. That line lay beyond the card
+  stops' reach, at the mat's end (lens model variants don't fix it). 193350Z moved to dev. matcal_check now says
+  INCOMPLETE if any foot line is outside the stops' reach. Next: fresh validation card clip with stops at both ends.
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),

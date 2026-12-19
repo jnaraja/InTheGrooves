@@ -39,10 +39,14 @@ few views were tilted or the edges were not covered.
 Do the same again in a fresh recording, with different spots. Mark it `validation` in the manifest. It checks the
 profile from clip 1 on views that weren't used to make it.
 
-## Clip 3: floor card (about 10 s)
+## Clip 3: mat calibration card clip (about 90 s)
 
-Scene `card`. Card flat on the mat in the middle of the view, tags up, no ball on it; then the same after
-nudging the card to another spot. The card reader uses the lens profile from clip 1.
+Scene `card_dev` or `card_val`. The small card (card-v1.pdf, four tags), not the board, flat on the green mat, tags
+up. Start with the card at one END of the mat, so its edge is at the mat's end and the end foot line is under or
+beside the card; hold still 3-4 s with your hand out of view. Slide it about a hand's width along the mat, hold
+still again, and so on to the other END (15-20 still spots). Read by `lab/matcal.py`; checked by
+`lab/matcal_check.py`, which marks the clip INCOMPLETE if any foot line in view lies beyond the card's reach.
+No lens profile is needed.
 
 ## Also useful
 

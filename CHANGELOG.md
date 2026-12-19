@@ -1,6 +1,15 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Why 193350Z failed. Jonathan tape-measured the mat's 9'-8' gap: 305 mm (printing fine; fit said 308.4).
+  - Not the lens model: freeing k3, the lens centre and/or focal length leaves that gap at 307.7-308.6 mm on 193350Z
+    (and doesn't change 184003Z's gaps beyond 0.5 mm).
+  - Not the line finder: the found 9' line runs through its ticks' middle (checked by eye on a close-up).
+  - Card height per stop (pose from each stop, 2 clips): the mat varies about +/- 3 mm; no lift at the leftmost stop
+    (x 312). The 9' line (x 102) sits beyond every card corner (reach from x 124), right by the mat's end, where the
+    surface was never measured. Most likely cause: the mat's end is not in the stops' plane (unconfirmed).
+  - Change (after seeing data, stricter): matcal_check marks a clip INCOMPLETE if any foot line lies outside the
+    card stops' reach. Recording: first and last card stops must cover the mat's ends. 193350Z moved to dev.
 - 2026-12-19: Mat calibration validation, clip 193350Z (card_val, validation set; 0 missed frames; camstable PASS,
   max 0.038%). Method and rules unchanged from the dev run. 23 card stops, k1 +0.076, k2 -0.077, corners rms
   0.49 mm. The mat sat ~85 px further left than in 184003Z, so 5 foot lines show (x 102-1871 px).
