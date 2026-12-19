@@ -17,8 +17,9 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
 - Python and OpenCV only as an offline lab bench on recorded clips, never on the live camera.
   A Python algorithm is ported to Swift only after it works on recorded clips; its output becomes the expected test result.
 - Calibration: printed card with four AprilTag or ArUco markers laid flat on the mat gives the ground-plane
-  homography; one-time lens calibration per camera and resolution; saved profiles. Tag family is decided
-  in Milestone 3 (ArUco if OpenCV is linked, AprilTag if its C library is compiled in) and needs his approval.
+  homography; one-time lens calibration per camera and resolution; saved profiles. Tag family: AprilTag 36h11
+  (approved 2026-12-19). Python reads it with OpenCV's aruco module (verified); Swift will use the AprilTag C library
+  (license to be shown to him before adding). Card v1: calibration/card-v1.pdf, geometry in calibration/card-v1.json.
 - Internal units: meters, seconds, radians. Every shot field is tagged measured, estimated, or unavailable.
 - Process locally; no paid services or cloud dependencies for now.
 
@@ -44,7 +45,9 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   in apps/GrooveLab. 26 ms/frame in release. Live marker in Groove Lab: Tested (run with `swift run -c release GrooveLab`).
   Second validation clip 072245Z (a putt): 2/2 rests, 0 false rests, Python and Swift identical.
 - Milestone 2 is complete within its limits: room light, one mount, hand-drawn mat area, pixels only.
-- Then: Milestone 3 calibration card.
+- Milestone 3 calibration card: In development. Card v1 generated (US Letter, four 50 mm tags, centres 140 x 190 mm,
+  100 mm and 4 in rulers); PDF render measured: tags 49.93 mm, spacing 139.98 x 190.06 mm (within a 300 dpi pixel).
+  Next: he prints it at 100% and reports the measured 100 mm line and tag width.
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),

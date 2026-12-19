@@ -1,0 +1,26 @@
+{
+  "name": "InTheGrooves calibration card v1",
+  "tag_family": "AprilTag 36h11",
+  "tag_size_m": 0.05,
+  "units": "metres; card frame origin at tag 0 centre, x toward tag 1, y toward tag 2, z out of the card",
+  "tag_centres_m": {
+    "0": [
+      0.0,
+      0.0
+    ],
+    "1": [
+      0.14,
+      0.0
+    ],
+    "2": [
+      0.0,
+      0.19
+    ],
+    "3": [
+      0.14,
+      0.19
+    ]
+  },
+  "corner_order": "OpenCV ArucoDetector order: top-left, top-right, bottom-right, bottom-left of the printed tag",
+  "page": "US Letter, printed at 100%"
+}

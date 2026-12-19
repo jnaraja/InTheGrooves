@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Milestone 3 started. Decision (approved): AprilTag 36h11. calibration/make_card.py writes card-v1.pdf
+  (vector, US Letter; tags 0-3, 50.0 mm, centres 140 x 190 mm; 100 mm and 4 in rulers) and card-v1.json (geometry
+  in metres). Check: PDF rendered at 300 dpi by Apple's PDF renderer, read with OpenCV: all 4 tags found, sides
+  49.93 mm, spacing 139.98 x 190.06 mm. Not yet printed.
 - 2026-12-19: Live ball marker: Tested by hand (smooth, as described). Clip 072245Z recorded with it running:
   692/692 frames written, 0 skipped, 0 missed, 60.12 fps, so the finder does not disturb capture.
 - 2026-12-19: Second validation clip 072245Z (a putt: empty mat, ball placed, putter beside it, roll, stop).
