@@ -87,7 +87,13 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   Validation clip 194923Z (all lines covered): gaps 307.7/305.0/305.7/304.0 PASS, span +3.2 mm FAIL. The 9'-8'
   gap reads 2.7-3.7 mm long in every fit (tape 305); other gaps within 1 mm. Cause unknown. Status: Tested.
 
-- Milestone 4 ball positions in mm: In development. lab/ballmm.py (ball-height correction; synthetic 0.45-1.11 mm
+- Milestone 4 ball positions in mm: Tested, closed with measured limits (2026-12-19; Jonathan chose to move on).
+  Use: run_ballfinder.py, then ballmm.py --clip (outline cone fit + ball-height correction) with a matcal.json from
+  the same camera position. Measured (box clips): 8' to 5' within 2.5 mm (14/15 rests). Limits: 9' end not
+  confirmed; partly hidden balls are NOT rejected (box/putter beside the ball); a ball held still in a hand counts as
+  a rest; the finder can lock onto printed objects; one mount, room light; validation rules failed (14/17).
+  History of milestone 4 below.
+- Milestone 4 history: lab/ballmm.py (ball-height correction; synthetic 0.45-1.11 mm
   for focal error 0-5%). Real baseline on dev clip 195847Z FAILED (offsets up to 8.5 mm): ball finder centre bias
   near white lines/shade, 1 false rest, 1 missed rest. lab/ballrefine.py (outline cone fit, ballmm.py --clip) fixes
   most: 13/15 rests within 4 mm of their line; still FAILS at the 9' end (+9.7, +6.0 mm). Synthetic cone fit:

@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Milestone 4 closed at Tested with measured limits (Jonathan's choice, over fixing the hidden-ball
+  check and recording another box clip). Limits: 8'-5' within 2.5 mm; 9' end unconfirmed; partly hidden balls not
+  rejected; ball held in a hand counts as a rest; finder can lock onto printed objects. Hidden-ball rejection is the
+  first task of the next milestone (a putter will hide part of the ball).
 - 2026-12-19: Milestone 4 validation, box clip 204358Z (0 missed frames; camera unmoved within 2 px; camstable FAIL,
   71 samples, person in view). Fixed before scoring: expectation 17.8 +/- 4 mm (box on the paint's edge), and which
   rests count, picked from the pictures (box beside the ball, no hand): 17 of 31; excluded: 8 hand/arm, 1 no box,
