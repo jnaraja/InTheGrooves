@@ -1,0 +1,41 @@
+# InTheGrooves: project context for Claude
+
+Music-inspired golf simulator for iPhone. Slogan: "Any setup. Same groove." Owner: Jonathan,
+a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer vision, and golf physics.
+
+## How to work with him
+- One meaningful milestone at a time. For each: what we build, why, files touched, exact commands,
+  how to test, what success looks like, known limits, next step.
+- Never fabricate test results. Never claim hardware compatibility or accuracy that has not been measured.
+- Status words: Planned, In development, Implemented, Tested, Validated, Blocked. Compiling is not done.
+- Ask before major architecture changes or anything paid. Explain tradeoffs first.
+- Keep a changelog. Tag stable milestones in Git. Preserve working versions before experiments.
+- Do not overfit algorithms to his small set of test clips. Keep calibration/dev data separate from validation data.
+
+## Decisions already approved
+- Swift core package (no UI) for everything that ships; shared by a Mac lab app and the future iPhone app.
+- Python and OpenCV only as an offline lab bench on recorded clips, never on the live camera.
+  A Python algorithm is ported to Swift only after it works on recorded clips; its output becomes the expected test result.
+- Calibration: printed card with four AprilTag or ArUco markers laid flat on the mat gives the ground-plane
+  homography; one-time lens calibration per camera and resolution; saved profiles. Tag family is decided
+  in Milestone 3 (ArUco if OpenCV is linked, AprilTag if its C library is compiled in) and needs his approval.
+- Internal units: meters, seconds, radians. Every shot field is tagged measured, estimated, or unavailable.
+- Process locally; no paid services or cloud dependencies for now.
+
+## Hardware (facts to verify, not assume)
+- OBSBOT Meet 2 webcam (published: 4K30, 1080p60, 720p60, 79.4 deg diagonal FOV, USB 2.0 link; NOT measured on his unit).
+- MacBook Pro on macOS Tahoe 26.7.3. iPhone 17 Pro Max for later testing (formats unchecked).
+- Mat: green, 9 ft x 1 ft. Camera mounted above, looking down. Plain white balls, some with alignment lines.
+- Voice Caddie SC4 Pro: no public SDK found. CSV import first; live Bluetooth unconfirmed.
+
+## Current state
+- Milestone 1A, Sound Check probe: tools/soundcheck (0.2.0). Status: Tested (2026-12-19).
+  OBSBOT 1080p60 (pick with --device obsbot; numbers shift): 60.08-60.09 fps, 0 missed frames, 0 drops in three 30 s runs
+  (room, dim, bright; light not measured). Timestamps wobble up to ~8 ms off an even grid; cause unknown, matters for ball speed.
+  First frame arrives ~2.2 s after start. Details in CHANGELOG.md.
+- Next: 1B live preview and recording app, Milestone 2 stationary ball finder, Milestone 3 calibration card.
+
+## Repo layout
+tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips are git-ignored), lab/ (Python, later),
+packages/GrooveCore (Swift core, later), apps/ (Mac lab app, iOS later), docs/.
+Brand terms (Groove Vision, Dance Floor Putting Lab, Groove Lab, Sound Check, Jam Session, Tracklist, SLAP!) apply to user-facing text.

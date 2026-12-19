@@ -1,0 +1,11 @@
+.DS_Store
+.build/
+.swiftpm/
+xcuserdata/
+DerivedData/
+lab/.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+data/clips/
+tools/soundcheck/probe-output/
