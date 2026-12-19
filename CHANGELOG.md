@@ -1,6 +1,18 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Milestone 5 (rolling ball speed) started.
+  - Exposure, measured roughly on the old putt clip 072245Z (automatic camera settings then): at 14-22 px per
+    frame the ball is only 1-4 px longer along its path than across it, so the shutter is open ~3 ms (~1/300-1/400
+    s), not most of the frame. Profiles crossing painted lines or the putter were unusable. To redo with the
+    current settings.
+  - lab/balltrack.py: per frame outline fit (ballrefine) -> contact point (ballmm) -> steady frame times
+    (frametiming) -> launch speed and direction from a steady-slowing fit over the first 0.25 s of a roll.
+  - lab/test_balltrack.py (synthetic, rendered rolling ball with 3 ms blur, measured stamp wobble), rules set
+    before running: speed within 1%, direction within 0.5 deg at 1/2/3 m/s. Result 0.02-0.06%, <= 0.013 deg: PASS.
+    Raw stamps instead of steady times: up to 3.6%. Caveat: the synthetic ball slows exactly as the model assumes
+    (no skid phase), so this checks the code, not the model.
+  - test_ballrefine.render can now draw motion blur (blur_path); its own test unchanged (0.16 mm).
 - 2026-12-19: CORRECTION to the 204358Z entry below: the 9' failures were NOT caused by the box hiding the ball.
   Drawn on the picture, the outline fit follows the visible ~2/3 of the ball and continues correctly behind the box,
   and its size matches the size expected from the calibration (0.99 and 1.01). The 9' misses (4.4, 9.1 vs 17.8 mm)

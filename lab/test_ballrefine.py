@@ -43,8 +43,12 @@ def _rays(xs, ys):
     return d / np.linalg.norm(d, axis=1, keepdims=True)
 
 
-def render(ground, line=False, seed=0, half=60):
-    """Full frame (BGR) with a ball resting at mat point ground (mm); returns frame, true centre px."""
+def render(ground, line=False, seed=0, half=60, blur_path=None):
+    """Full frame (BGR) with a ball resting at mat point ground (mm); returns frame, true centre px.
+
+    blur_path: optional list of mat points the ball passes during the exposure (motion blur: the ball is drawn at
+    each and averaged); ground is then their middle, and the true centre is the image of the ball there.
+    """
     R, t = TM.camera()
     C = R @ np.array([ground[0], ground[1], -R_MM]) + t
     cpx, _ = cv2.projectPoints(C.reshape(1, 3), np.zeros(3), np.zeros(3), TL.K_TRUE, TL.D_TRUE)
@@ -64,19 +68,25 @@ def render(ground, line=False, seed=0, half=60):
     rz = d @ Rt[2]
     s_plane = (Rt[2] @ t) / rz
     hit = (s_plane[:, None] * d - t) @ Rt.T  # mat coordinates
-    col = np.tile(np.array([60, 125, 50], np.float32), (len(d), 1))
+    base = np.tile(np.array([60, 125, 50], np.float32), (len(d), 1))
     if line:
         side = 1.0 if ground[0] >= 0 else -1.0  # far side from the camera, so it touches the ball's outline
         on_line = np.abs(hit[:, 0] - (ground[0] + side * (R_MM - 4))) < 6  # 12 mm line, partly under the ball
-        col[on_line] = (235, 240, 240)
-    b = d @ C
-    disc = b * b - (C @ C - R_MM ** 2)
-    ball = disc > 0
-    s = b[ball] - np.sqrt(disc[ball])
-    nrm = (s[:, None] * d[ball] - C) / R_MM
-    shade = 0.6 + 0.4 * np.clip(nrm @ LIGHT, 0, 1)  # LIGHT points from the ball toward the light
-    col[ball] = np.column_stack([255 * shade, 245 * shade, 240 * shade])  # slightly bluish white
-    patch = col.reshape(gy.shape + (3,))
+        base[on_line] = (235, 240, 240)
+    acc = np.zeros_like(base)
+    path = blur_path if blur_path is not None else [ground]
+    for g in path:
+        Cg = R @ np.array([g[0], g[1], -R_MM]) + t
+        col = base.copy()
+        b = d @ Cg
+        disc = b * b - (Cg @ Cg - R_MM ** 2)
+        ball = disc > 0
+        s = b[ball] - np.sqrt(disc[ball])
+        nrm = (s[:, None] * d[ball] - Cg) / R_MM
+        shade = 0.6 + 0.4 * np.clip(nrm @ LIGHT, 0, 1)  # LIGHT points from the ball toward the light
+        col[ball] = np.column_stack([255 * shade, 245 * shade, 240 * shade])  # slightly bluish white
+        acc += col
+    patch = (acc / len(path)).reshape(gy.shape + (3,))
     patch = cv2.resize(patch, (x1c - x0c, y1c - y0c), interpolation=cv2.INTER_AREA)
     frame[y0c:y1c, x0c:x1c] = patch + rng.normal(0, 4, patch.shape)
     frame = cv2.GaussianBlur(frame, (0, 0), 0.7)

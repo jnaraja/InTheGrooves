@@ -107,6 +107,10 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   17.8 mm; all four within 1.1 mm of that. Box validation 204358Z: FAIL 14/17; 8'-5' 14/15 within 2.5 mm; 9'
   failed, cause unknown (not the box hiding the ball: the fit was right there).
 
+- Milestone 5 rolling ball speed: In development. lab/balltrack.py (launch speed/direction); synthetic PASS
+  (0.06%, lab/test_balltrack.py; no skid phase in the synthetic). Exposure ~3 ms (rough, old clip). Truth for real
+  putts: ramp (repeatability) and iPhone slow motion; no real speed check yet.
+
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
 packages/GrooveCore (Swift core), apps/GrooveLab (Mac lab app; iOS later), docs/.
