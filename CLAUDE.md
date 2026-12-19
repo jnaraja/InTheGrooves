@@ -27,7 +27,8 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
 - OBSBOT Meet 2 webcam (published: 4K30, 1080p60, 720p60, 79.4 deg diagonal FOV, USB 2.0 link; NOT measured on his unit).
 - MacBook Pro on macOS Tahoe 26.7.3. iPhone 17 Pro Max for later testing (formats unchecked).
 - Mat: green, 9 ft x 1 ft. Camera mounted above, looking down. Plain white balls, some with alignment lines.
-- Voice Caddie SC4 Pro: no public SDK found. CSV import first; live Bluetooth unconfirmed.
+- Voice Caddie SC4 Pro: no public SDK found. CSV import first; live Bluetooth unconfirmed. Not usable for putt speed
+  (Jonathan, 2026-12-19). For speed checks he has a ramp and the iPhone (slow-motion video).
 
 ## Current state
 - Milestone 1A, Sound Check probe: tools/soundcheck (0.2.0). Status: Tested (2026-12-19).
@@ -90,7 +91,7 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
 - Milestone 4 ball positions in mm: Tested, closed with measured limits (2026-12-19; Jonathan chose to move on).
   Use: run_ballfinder.py, then ballmm.py --clip (outline cone fit + ball-height correction) with a matcal.json from
   the same camera position. Measured (box clips): 8' to 5' within 2.5 mm (14/15 rests). Limits: 9' end not
-  confirmed; partly hidden balls are NOT rejected (box/putter beside the ball); a ball held still in a hand counts as
+  confirmed (box misses there unexplained); a ball ~1/3 hidden still fits right (checked by eye); a ball held still in a hand counts as
   a rest; the finder can lock onto printed objects; one mount, room light; validation rules failed (14/17).
   History of milestone 4 below.
 - Milestone 4 history: lab/ballmm.py (ball-height correction; synthetic 0.45-1.11 mm
@@ -104,7 +105,7 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   Check: lab/ballmm_check.py. Box validation 203439Z: 8'/7'/6'/5' at 16.8/18.9/18.1/18.1 mm vs 21.3 (rule +/-4;
   8' fails by 0.5; no 9' box): explained after the fact: box on the paint's edge, paint 7.0 mm wide, so expected
   17.8 mm; all four within 1.1 mm of that. Box validation 204358Z: FAIL 14/17; 8'-5' 14/15 within 2.5 mm; 9'
-  failed because the box hid part of the ball (outline fit doesn't reject partly hidden balls yet).
+  failed, cause unknown (not the box hiding the ball: the fit was right there).
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),

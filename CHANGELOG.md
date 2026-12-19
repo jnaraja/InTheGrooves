@@ -1,6 +1,17 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: CORRECTION to the 204358Z entry below: the 9' failures were NOT caused by the box hiding the ball.
+  Drawn on the picture, the outline fit follows the visible ~2/3 of the ball and continues correctly behind the box,
+  and its size matches the size expected from the calibration (0.99 and 1.01). The 9' misses (4.4, 9.1 vs 17.8 mm)
+  are unexplained; there the ball sat between the 9' line and the mat's down-curled end, partly over the mat's
+  border. Together with the calibration's long 9'-8' gap, the 9' end stays unconfirmed.
+  Milestone 5 step 1 (reject partly hidden balls), measured on rests from 5 clips (204358Z now dev): per-slice
+  visibility can't tell a covered slice from a ball in a dark box's shadow (both dark and colourless: 0.25-0.35 for
+  shaded balls that measured fine), and size doesn't flag the partly hidden balls (fit right). No change made: the
+  existing rule (outline inliers must cover >= 180 deg) is the guard. To recheck with a putter.
+  Also measured: fitted size / expected size grows across the frame, 1.00 at the left to ~1.08 at the right edge
+  (all clips) - unexplained, possibly the lens model at the right edge or the outline colour edge; noted only.
 - 2026-12-19: Milestone 4 closed at Tested with measured limits (Jonathan's choice, over fixing the hidden-ball
   check and recording another box clip). Limits: 8'-5' within 2.5 mm; 9' end unconfirmed; partly hidden balls not
   rejected; ball held in a hand counts as a rest; finder can lock onto printed objects. Hidden-ball rejection is the
@@ -14,7 +25,7 @@
   - Seen in the pictures afterwards: the 42.3 rest has the box past the line (the tick shows fully beside it). At 9'
     the tall box, seen steeply at the frame's end, hides part of the ball in the picture, and the outline fit
     accepted the partial ball (a method weakness: partly hidden balls must be rejected; relevant for a putter
-    later). In 203102Z, ball on the other side of the box at 9': 22.4 vs 21.3 expected.
+    later). [Corrected above: the fit was right; cause unknown.] In 203102Z, ball on the other side of the box at 9': 22.4 vs 21.3 expected.
   - Five finder detections locked onto the box's printed panel (Milestone 2 finder); the outline fit rejected none
     of them in this clip's check because they weren't counted.
 - 2026-12-19: The ~3 mm in the box test explained. Jonathan set the box on the line's edge (not its middle), no lid
