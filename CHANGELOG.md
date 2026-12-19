@@ -1,6 +1,16 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Camera settings (Jonathan, in OBSBOT Center): autofocus, AI tracking/auto-framing and the other
+  automatic options were all on; switched off, focus manual, zoom 1x widest. Checked with test clips:
+  - 181300Z (first try): still hunting, +0.30-0.40% while kneeling, overshoot on leaving. 182319Z: autofocus off
+    but zoomed in ~2x by mistake. 182534Z (final settings): no hunting; +0.06-0.10% while a person stands in view,
+    back to -0.02% after; smooth, with a 0.3 px slide, so perhaps the floor/stand flexing (not shown).
+  - camstable.py revised after 182534Z (method changed after seeing data, noted in the file): patches moved from
+    the mat's edges (which move when someone kneels on the mat) to the picture's corners, and only samples where
+    width and height change together count as a zoom. Re-run on all clips: autofocus clip 181300Z FAIL (0.34%),
+    182319Z PASS (0.025%), 182534Z FAIL (0.098%, rule 0.05%: kept). Older clips have few usable corners.
+  Status: autofocus problem fixed; a ~0.07% effect with a person nearby remains, unexplained.
 - 2026-12-19: Second lens attempt (174759Z dev, 175118Z validation): whole picture covered (94%), heights and
   tilts present, 0 missed frames, but still no steady model (focal length moves 2-27% across halves; floor-level
   views alone 3.7-15%). Cause found: THE CAMERA CHANGES ITS OWN PICTURE. lab/camstable.py tracks fixed patches at

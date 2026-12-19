@@ -62,6 +62,9 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   BLOCKER found 2026-12-19: the OBSBOT changes picture size by 0.4-0.8% by itself when something comes near it
   (autofocus or auto framing; lab/camstable.py, rule 0.05%). Calm ball clips pass. Settings must be locked in
   OBSBOT Center and confirmed with camstable.py before any calibration. macOS shows focus "locked" regardless.
+  Fixed 2026-12-19: autofocus, auto-framing etc. off, manual focus, zoom 1x widest (clip 182534Z): no hunting;
+  ~0.07% size change remains while a person stands in view (cause unknown; camstable still FAILs its 0.05% rule).
+  Clips before 182534Z were taken with the automatic features on.
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),

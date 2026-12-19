@@ -1,7 +1,11 @@
 """Does the camera hold its picture still? (lab bench, offline)
 
-Tracks four fixed patches at the ends of the mat (from the clip's saved mat area) against the first frame. If the
-camera refocuses, zooms or reframes by itself, the mat grows, shrinks or slides in the picture.
+Tracks four fixed patches in the corners of the picture (floor and rug around the mat) against the first frame.
+If the camera refocuses, zooms or reframes by itself, everything grows, shrinks or slides together: a zoom changes
+width and height by the same amount. Samples where width and height disagree by more than 0.05% are not a zoom
+(something in a patch moved: a person, a shadow) and are counted apart.
+Revised 2026-12-19 after clip 182534Z: the first version tracked the mat's own edges, and kneeling on the mat
+moved them (height -0.2% while width +0.1%). Re-run on all clips after the change (see CHANGELOG).
 
     lab/.venv/bin/python -I lab/camstable.py data/clips/<clip>.mov
 
@@ -22,16 +26,14 @@ LIMIT_PCT = 0.05
 PATCH = (260, 60)
 
 
-def patches(clip):
-    r = json.load(open(os.path.splitext(clip)[0] + ".json"))["matRegion"]
-    x0, y0, w, h = r["x"], r["y"], r["width"], r["height"]
+def patches(clip, size=(1920, 1080), margin=30):
+    w, h = size
     pw, ph = PATCH
-    # centred on the mat's top and bottom borders, near each end
-    return {"left top": (x0 + 50, y0 - ph // 2), "right top": (x0 + w - pw - 50, y0 - ph // 2),
-            "left bottom": (x0 + 50, y0 + h - ph // 2), "right bottom": (x0 + w - pw - 50, y0 + h - ph // 2)}
+    return {"left top": (margin, margin), "right top": (w - pw - margin, margin),
+            "left bottom": (margin, h - ph - margin), "right bottom": (w - pw - margin, h - ph - margin)}
 
 
-def track(clip, every=30, min_response=0.2):
+def track(clip, every=30, min_response=0.3):
     P = patches(clip)
     win = cv2.createHanningWindow(PATCH, cv2.CV_64F)
     cap = cv2.VideoCapture(clip)
@@ -66,16 +68,17 @@ def main():
     rows = track(sys.argv[1])
     ok = [r for r in rows if r[5]]
     if not ok:
-        sys.exit("No confident samples: are the mat's ends visible?")
-    zx = np.array([r[1] for r in ok])
-    zy = np.array([r[2] for r in ok])
+        sys.exit("No confident samples: are the picture's corners covered?")
+    zoomlike = [r for r in ok if abs(r[1] - r[2]) <= LIMIT_PCT]
+    odd = [r for r in ok if abs(r[1] - r[2]) > LIMIT_PCT]
+    z = np.array([(r[1] + r[2]) / 2 for r in zoomlike]) if zoomlike else np.zeros(0)
     sl = np.array([[r[3], r[4]] for r in ok])
-    worst = np.maximum(np.abs(zx), np.abs(zy))
-    print(f"{len(ok)} of {len(rows)} samples confident (patches uncovered)")
-    print(f"size change x: median {np.median(zx):+.3f}%, max |{np.abs(zx).max():.3f}|%;  "
-          f"y: median {np.median(zy):+.3f}%, max |{np.abs(zy).max():.3f}|%")
+    print(f"{len(ok)} of {len(rows)} samples confident; {len(zoomlike)} zoom-like (width and height agree), "
+          f"{len(odd)} not (something moved in a patch)")
+    if len(z):
+        print(f"zoom-like size change: median {np.median(z):+.3f}%, max |{np.abs(z).max():.3f}|%")
     print(f"slide: max |{np.abs(sl).max():.2f}| px")
-    bad = [r for r, w in zip(ok, worst) if w > LIMIT_PCT]
+    bad = [r for r in zoomlike if abs((r[1] + r[2]) / 2) > LIMIT_PCT]
     for r in bad[:10]:
         print(f"  at {r[0] / 60:6.1f} s: size {r[1]:+.2f}% x, {r[2]:+.2f}% y")
     print("PASS: picture size held within 0.05%" if not bad else
