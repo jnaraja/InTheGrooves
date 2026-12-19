@@ -1,6 +1,22 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Mat-wide calibration (lab/matcal.py, lab/matcal_check.py, lab/test_matcal.py). All card stops are
+  fitted together: lens bending (k1, k2; centre at the picture's middle, focal fixed at 1640 px) + one homography
+  onto the mat + each stop's position and turn (unknown, solved). No lens profile needed.
+  - Synthetic (made-up lens, mat waves tilting up to 2.5 deg, 14 stops), rules set before running: flat mat
+    0.36 mm worst (rule 1 mm, pass); wavy mat 2.82 mm worst (rule 3 mm, pass); foot gaps 303.1-306.6 mm, FAIL of
+    the +/- 1.5 mm rule (worst 1.8 mm off; the waves' height isn't modelled). Kept as an expected failure, not
+    loosened. Without lens bending: 9-13 mm worst.
+  - Real, card clip 184003Z (18 stops, dev set) + foot lines from 183627Z: k1 +0.059, k2 -0.021, card corners
+    rms 0.43 mm. Validation on the foot lines (never used by the fit), rules set before running: gaps 303.9,
+    306.2, 303.5 mm (rule 304.8 +/- 3, PASS); span 913.6 vs 914.4 mm (rule +/- 3, PASS). Single-card baseline
+    for comparison: gaps swung 25 mm between stops.
+  - Not used for the verdict: fits on even / odd stops alone also pass (gaps within 303.1-306.1 mm); the
+    same fit without bending FAILS (307.3 mm gap).
+  - Limits: one card clip, in the dev set (a fresh validation card clip is still needed); foot lines check only
+    the along-mat direction, near the centre line; the k1 found may hold mat shape as well as lens, so it is not
+    a lens profile and doesn't settle the board-vs-seams disagreement.
 - 2026-12-19: Lens bending still undetermined; the references disagree, and the mat-based checks are confounded.
   - Clip 185848Z (scene "string"; no string in it: mat removed, board flat on the wood floor). Its floor plank
     seams, traced across the picture, bow +8.8 px (top, y 118), +3.4 (y 278), +3.0 (y 608): mild barrel. A plumb-

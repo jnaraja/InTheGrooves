@@ -70,6 +70,10 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   Floor plank seams say mild barrel (k1 ~-0.06), board says strong pincushion; both fail the mat checks, but those
   are confounded: the mat is wavy (card tilt varies up to 2.5 deg along it). A taut string is still the needed
   lens test. A single small card cannot calibrate the whole (wavy) mat.
+  Mat-wide calibration (lab/matcal.py, all card stops fitted together with lens bending; check lab/matcal_check.py):
+  Tested 2026-12-19 on dev card clip 184003Z: foot gaps 303.9/306.2/303.5 mm, span 913.6 vs 914.4 (rules +/-3 mm,
+  PASS). Synthetic: wavy mat 2.8 mm worst; its +/-1.5 mm gap rule failed (1.8 mm). Not Validated: needs a fresh
+  validation card clip. Accuracy is along the mat only (foot lines); across-mat scale comes from the card alone.
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
