@@ -1,0 +1,13 @@
+{
+  "clip": "2026-12-19T065739Z_ball-at-rest",
+  "set": "validation",
+  "how_made": "Still periods from frame-to-frame motion sampled every 0.5 s; positions read by eye from one mid-period frame at half size (about +/-10 px at full res). Written before the ball finder was run on this clip.",
+  "position_tolerance_px": 25,
+  "spots": [
+    {"from_s": 1.0,  "to_s": 3.0,  "x": 160,  "y": 460, "where": "~9 ft, middle, touching the 9' numeral"},
+    {"from_s": 5.5,  "to_s": 7.5,  "x": 470,  "y": 544, "where": "~8 ft, on the lower painted line"},
+    {"from_s": 10.0, "to_s": 12.5, "x": 780,  "y": 400, "where": "~7.5 ft, touching the upper painted line"},
+    {"from_s": 14.5, "to_s": 17.0, "x": 1144, "y": 554, "where": "~6.4 ft, on the lower painted line"},
+    {"from_s": 19.5, "to_s": 22.5, "x": 1776, "y": 410, "where": "~5.2 ft, near the upper line at the 5 ft end"}
+  ]
+}
