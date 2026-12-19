@@ -32,7 +32,8 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
 ## Current state
 - Milestone 1A, Sound Check probe: tools/soundcheck (0.2.0). Status: Tested (2026-12-19).
   OBSBOT 1080p60 (pick with --device obsbot; numbers shift): 60.08-60.09 fps, 0 missed frames, 0 drops in three 30 s runs
-  (room, dim, bright; light not measured). Timestamps wobble up to ~8 ms off an even grid; cause unknown, matters for ball speed.
+  (room, dim, bright; light not measured). Timestamps wobble up to ~9 ms: explained 2026-12-19 as late-only USB/host delivery
+  (lab/frametiming.py; use steady_times for any speed). Shutter steadiness not yet measured (known-speed test).
   First frame arrives ~2.2 s after start. Details in CHANGELOG.md.
 - Milestone 1B, Groove Lab app (apps/GrooveLab, `swift run GrooveLab`) on packages/GrooveCore. Status: Tested (2026-12-19).
   Hand test: 853/853 frames written, 0 missed, 60.08 fps, ~5 MB/s HEVC, manifest row written. Use .frames.csv for timing.

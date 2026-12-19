@@ -1,6 +1,17 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Timing wobble explained (lab/frametiming.py), from the .frames.csv of all five clips. Frame stamps
+  are late, never early: ~half within 0.2 ms of a steady beat, none over 0.3 ms early, ~10% late by 3-9.4 ms.
+  Lateness tracks arrival at the Mac (corr 0.70-0.90) and bunches at exactly 5.000 Hz of Mac time. The beat is
+  steady: 16.6438 ms (60.082-60.083 fps) in every clip, to 0.001 ms per 5 s window. So: USB/host delivery, not
+  the shutter. Cost if ignored: a 2-frame (33 ms) interval is off by sd ~7%, worst 29%, >10% in 13-17% of cases.
+  frametiming.steady_times gives each frame its slot on a locally fitted beat (missed frames leave gaps).
+  Tests (rules set first): 6/6 pass. Unseen seeds: measured noise shape 200/200 (error sd ~0.007 ms); harsher
+  two-sided shape 188/200 (fails: two drops within ~12 frames). Real clips: 0 missed frames, as in 1A.
+  Getting there: three versions failed first (single-step rounding invented gaps; a running fit drifted; split
+  jumps); each was fixed with a general rule, and the last checked on seeds it was not tuned on.
+  NOT measured: that the shutter itself is steady. Needs the known-speed test.
 - 2026-12-19: lab/matmarks.py: finds the mat's painted foot-mark lines (median of 40 frames, top-hat, vertical
   strokes kept if short and thin, upper/lower ticks paired one to one). Dev clip 063722Z only, pixels only.
   First run counted the mat's dark left edge as a tick (false line); fixed with a size rule (tick at most 0.35 of
