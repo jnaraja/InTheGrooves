@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Jonathan measured the board's height and width and the mat's 9' to 5' distance: all as expected
+  (ruler/tape, ~0.5 mm; exact readings not recorded). Synthetic check: a board printed 0.1-0.4% taller than designed
+  leaves k1/k2 unchanged (-0.120/+0.080 true) and adds 0.5-2 px of leftover bending at most, so print stretch does
+  not explain the board-vs-mat disagreement (board k1 ~+0.2, k2 ~-0.2). Next arbiter: a taut string across the
+  picture (straight in space, so straight in a correct picture; it does not depend on the mat or the board).
 - 2026-12-19: Third lens attempt, camera settings fixed (183225Z dev, 183627Z validation, 184003Z card; all 0
   missed frames; camstable on the board clip: max 0.073%). 60 views per fit was too few: synthetic full coverage
   at the real 0.5 px corner noise moves focal length 1.1% with 60 views. lenscal default raised to 300 views.
