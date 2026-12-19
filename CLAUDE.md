@@ -77,7 +77,9 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   Validation clip 193350Z FAILED the same rules: gaps 308.4/305.1/305.9/303.9 mm, span +4.0 mm; the long gap is the
   leftmost (9'-8'), at the picture's edge; tape says 305 mm, so the fit is off there. That line lay beyond the card
   stops' reach, at the mat's end (lens model variants don't fix it). 193350Z moved to dev. matcal_check now says
-  INCOMPLETE if any foot line is outside the stops' reach. Next: fresh validation card clip with stops at both ends.
+  INCOMPLETE if any foot line is outside the stops' reach. Mat end curls down (would read short, not long).
+  Validation clip 194923Z (all lines covered): gaps 307.7/305.0/305.7/304.0 PASS, span +3.2 mm FAIL. The 9'-8'
+  gap reads 2.7-3.7 mm long in every fit (tape 305); other gaps within 1 mm. Cause unknown. Status: Tested.
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),

@@ -1,6 +1,16 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Mat calibration validation, clip 194923Z (card_val; 0 missed frames). Method and rules unchanged.
+  11 still card stops (fewer than asked: the card moved ~150 px between spots), reaching x 72-1882 px: all 5 foot
+  lines covered. k1 +0.081, k2 -0.096, corners rms 0.51 mm.
+  - Gaps 307.7, 305.0, 305.7, 304.0 mm (rule 304.8 +/- 3): PASS (first gap by 0.1 mm).
+  - Span 1222.4 vs 1219.2 mm (rule +/- 3): FAIL (+3.2 mm). Validation FAILED, narrowly.
+  - camstable FAIL: picture ~0.06% larger for most of the clip (max 0.092%; the known person-in-view effect).
+    Worth ~0.3 mm at the mat's ends; doesn't explain the result.
+  - Card height per stop: within +/- 1.7 mm, no lift at the 9' end.
+  - The 9'-8' gap reads long in every fit, covered or not: 308.7 (184003Z fit), 308.4 (193350Z), 307.7
+    (194923Z); tape 305. The other gaps are within 1.0 mm of 304.8. Cause still unknown.
 - 2026-12-19: Jonathan: the mat's 9' end curls DOWN slightly. From the 193350Z card poses, the point straight below
   the camera is at pixel (938, 592), 1149 mm up. A 9' line 3 / 6 mm below the stops' plane would read the 9'-8'
   gap 1.5 / 3.0 mm SHORT, but it read 3.4 mm long. So the curl doesn't explain the failure (it would partly hide it).
