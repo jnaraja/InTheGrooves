@@ -87,6 +87,10 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   Validation clip 194923Z (all lines covered): gaps 307.7/305.0/305.7/304.0 PASS, span +3.2 mm FAIL. The 9'-8'
   gap reads 2.7-3.7 mm long in every fit (tape 305); other gaps within 1 mm. Cause unknown. Status: Tested.
 
+- Milestone 4 ball positions in mm: In development. lab/ballmm.py (ball-height correction; synthetic 0.45-1.11 mm
+  for focal error 0-5%). Real baseline on dev clip 195847Z FAILED (offsets up to 8.5 mm): ball finder centre bias
+  near white lines/shade, 1 false rest, 1 missed rest. Next: refine the ball centre from its outline (dev only).
+
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
 packages/GrooveCore (Swift core), apps/GrooveLab (Mac lab app; iOS later), docs/.

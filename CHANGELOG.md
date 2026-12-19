@@ -1,6 +1,21 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Milestone 4 (ball positions in mm) started. lab/ballmm.py corrects for the ball's middle being 21 mm
+  above the mat, using the camera's height and the point below it (matcal.camera_over_mat, saved in matcal.json).
+  matcal.fit takes the focal length as an input (f_px, default 1640).
+  - Synthetic (lab/test_ballmm.py), rule set before running: every ball within 1 mm. First run FAIL, 3.10 mm: the
+    fixed 1640 px focal was 24% off the made-up camera. With a focal 5% off (the real camera's known spread):
+    1.11 mm, still FAIL (kept as expected failure). Sweep: -5% 0.55, true 0.45, +2% 0.72, +5% 1.11 mm. Without the
+    height correction: 15.2 mm.
+  - Bug found and fixed on 195621Z: the mat plane was fitted through card centres that lie nearly on a line, so it
+    could tip about the mat's axis (gave 861 mm, below-camera point off the picture). Now the tilt comes from the
+    cards' own orientation: 1128 / 1129 mm on 194923Z / 195621Z, below-camera pixel ~(927, 806).
+  - Real baseline, ball clip 195847Z (dev) with calibration 195621Z: rule (each ball within 4 mm of its foot line;
+    the mat has no centre line, so only the along-mat distance has a painted reference): FAIL. Along-mat offsets
+    -2.1..+8.5 mm; 9 of 14 real rests within 4 mm. Found: the finder's centre is biased up to ~10 px where the ball
+    touches a white line or has a shaded underside (its circle shrinks to ~44 px instead of ~60); 1 false rest at
+    the frame edge; the 5' centre rest not found. Hand placement accuracy unknown.
 - 2026-12-19: Milestone 3 closed at Tested with measured limits (Jonathan's choice, over modelling the mat's height
   or digging into the 9' end first). Limits: middle feet within 1.0 mm; 9'-8' ~3 mm long (~1%); validation span
   rule failed by 0.2 mm; across-mat scale not independently checked; one mount, room light. Revisit if ball-speed

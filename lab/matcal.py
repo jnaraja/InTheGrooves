@@ -25,7 +25,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cardcal import detect_tags, load_card  # noqa: E402
 
-F_PX = 1640.0  # rough focal length (board estimates 1612-1718 px); only the bending terms' scale depends on it
+F_PX = 1640.0  # OBSBOT 1080p focal guess (board fits 1612-1718 px); mat mapping barely depends on it, camera height does
 
 
 def collect_stops(clip, every=15, still_px=2.0, min_samples=6):
@@ -64,9 +64,9 @@ def collect_stops(clip, every=15, still_px=2.0, min_samples=6):
     return stops, size
 
 
-def _undistort(pts, k1, k2, size):
+def _undistort(pts, k1, k2, size, f=F_PX):
     w, h = size
-    K = np.array([[F_PX, 0, (w - 1) / 2], [0, F_PX, (h - 1) / 2], [0, 0, 1.0]])
+    K = np.array([[f, 0, (w - 1) / 2], [0, f, (h - 1) / 2], [0, 0, 1.0]])
     return cv2.undistortPoints(np.asarray(pts, np.float64).reshape(-1, 1, 2), K, np.array([k1, k2, 0, 0, 0]),
                                P=K).reshape(-1, 2)
 
@@ -83,19 +83,23 @@ def _unpack(p, n_stops):
     return k1, k2, H, poses
 
 
-def _residuals(p, stops, card, size):
+def _residuals(p, stops, card, size, f=F_PX):
     k1, k2, H, poses = _unpack(p, len(stops))
     out = []
     for (fr, ids, px), (x, y, a) in zip(stops, poses):
-        mat = _apply_h(H, _undistort(px, k1, k2, size))
+        mat = _apply_h(H, _undistort(px, k1, k2, size, f))
         c, s = np.cos(a), np.sin(a)
         model = np.vstack([card[k] for k in ids]) @ np.array([[c, s], [-s, c]]) + [x, y]
         out.append((mat - model).ravel())
     return np.concatenate(out)
 
 
-def fit(stops, size, iters=50, bend=True):
-    """Levenberg-Marquardt with a numeric Jacobian (no scipy). bend=False fits H and poses only (k1=k2=0)."""
+def fit(stops, size, iters=50, bend=True, f_px=F_PX):
+    """Levenberg-Marquardt with a numeric Jacobian (no scipy). bend=False fits H and poses only (k1=k2=0).
+
+    f_px: assumed focal length. The mat mapping barely depends on it (k1, k2 adapt); the camera height
+    (camera_over_mat) scales with it.
+    """
     _, card = load_card()
     # start: H from the first stop alone, poses from each stop's own homography relative to the first
     ids0, px0 = stops[0][1], stops[0][2]
@@ -116,13 +120,13 @@ def fit(stops, size, iters=50, bend=True):
     scale[2:10] = np.abs(p[2:10]) * 1e-4 + 1e-9
     scale[10:] = 1e-3
     lam = 1e-3
-    r = _residuals(p, stops, card, size)
+    r = _residuals(p, stops, card, size, f_px)
     for _ in range(iters):
         J = np.zeros((len(r), free.sum()))
         for j, idx in enumerate(np.where(free)[0]):
             q = p.copy()
             q[idx] += scale[idx]
-            J[:, j] = (_residuals(q, stops, card, size) - r) / scale[idx]
+            J[:, j] = (_residuals(q, stops, card, size, f_px) - r) / scale[idx]
         A = J.T @ J
         g = J.T @ r
         improved = False
@@ -130,7 +134,7 @@ def fit(stops, size, iters=50, bend=True):
             step = np.linalg.solve(A + lam * np.diag(np.diag(A) + 1e-12), -g)
             q = p.copy()
             q[free] += step
-            rq = _residuals(q, stops, card, size)
+            rq = _residuals(q, stops, card, size, f_px)
             if rq @ rq < r @ r:
                 p, r, lam, improved = q, rq, lam * 0.3, True
                 break
@@ -138,14 +142,47 @@ def fit(stops, size, iters=50, bend=True):
         if not improved or np.abs(step).max() < 1e-10:
             break
     k1, k2, H, poses = _unpack(p, len(stops))
-    return {"k1": float(k1), "k2": float(k2), "H": H.tolist(), "f_px": F_PX, "size": list(size),
+    return {"k1": float(k1), "k2": float(k2), "H": H.tolist(), "f_px": float(f_px), "size": list(size),
             "rms_mm": float(np.sqrt(np.mean(r ** 2))), "max_mm": float(np.abs(r).max()),
             "stops": len(stops), "poses": poses.tolist()}
 
 
+def camera_over_mat(stops, cal):
+    """Camera height above the mat (mm) and the mat point straight below it (mat mm), from each stop's card pose.
+
+    Each stop's card is placed in 3D with solvePnP (lens from this fit, focal f_px); the mat's average surface is
+    the plane through the card centres' mean, facing along the cards' mean orientation. Heights scale with the assumed focal length (F_PX): a 5% focal error
+    gives a 5% height error, which moves a ball's ground point by ~0.5 mm at the frame's ends (test_ballmm).
+    """
+    _, card = load_card()
+    w, h = cal["size"]
+    f = cal["f_px"]
+    K = np.array([[f, 0, (w - 1) / 2], [0, f, (h - 1) / 2], [0, 0, 1.0]])
+    D = np.array([cal["k1"], cal["k2"], 0, 0, 0])
+    mid = np.mean(np.vstack(list(card.values())), axis=0)
+    centres, normals = [], []
+    for fr, ids, px in stops:
+        obj = np.column_stack([np.vstack([card[k] for k in ids]), np.zeros(4 * len(ids))])
+        ok, rv, tv = cv2.solvePnP(obj, px, K, D, flags=cv2.SOLVEPNP_IPPE)
+        rv, tv = cv2.solvePnPRefineLM(obj, px, K, D, rv, tv)
+        R = cv2.Rodrigues(rv)[0]
+        centres.append(R @ np.array([mid[0], mid[1], 0.0]) + tv.ravel())
+        normals.append(R[:, 2] if R[2, 2] > 0 else -R[:, 2])
+    # The stops lie nearly on a line along the mat, so a plane fitted through their centres can tip freely about
+    # that line (found 2026-12-19 on 195621Z: 861 mm, below-camera point off the picture). Tilt comes from the
+    # cards' own orientation instead; the plane passes through the centres' mean.
+    c = np.mean(centres, axis=0)
+    n = np.mean(normals, axis=0)
+    n /= np.linalg.norm(n)
+    d = float(n @ c)
+    below_px, _ = cv2.projectPoints((d * n).reshape(1, 3), np.zeros(3), np.zeros(3), K, D)
+    below_px = below_px.reshape(1, 2)
+    return abs(d), pixels_to_mat_mm(cal, below_px)[0].tolist(), below_px[0].tolist()
+
+
 def pixels_to_mat_mm(cal, pts):
     """Pixels -> mat millimetres in the fit's frame (origin and axes of the first card stop)."""
-    und = _undistort(pts, cal["k1"], cal["k2"], cal["size"])
+    und = _undistort(pts, cal["k1"], cal["k2"], cal["size"], cal.get("f_px", F_PX))
     return _apply_h(np.array(cal["H"]), und)
 
 
@@ -163,6 +200,9 @@ def main():
     out = a.out or os.path.join("lab", "out", os.path.splitext(os.path.basename(a.clip))[0], "matcal.json")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     cal["source_clip"] = os.path.basename(a.clip)
+    cal["camera_height_mm"], cal["below_camera_mm"], cal["below_camera_px"] = camera_over_mat(stops, cal)
+    print(f"camera {cal['camera_height_mm']:.0f} mm above the mat, straight above pixel "
+          f"({cal['below_camera_px'][0]:.0f}, {cal['below_camera_px'][1]:.0f})")
     allx = np.concatenate([s[2][:, 0] for s in stops])
     cal["stop_px_range"] = [float(allx.min()), float(allx.max())]  # card corners' x reach; beyond is extrapolation
     with open(out, "w") as f:
