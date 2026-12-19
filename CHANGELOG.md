@@ -1,6 +1,15 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: First real rolls, ramp clip 234325Z with calibration 233040Z (0 missed frames; camera and mat unmoved
+  between them, floor and mat within 1 px; card check as before: 9'-8' 308.2, others within 0.4 mm). Rules set
+  before running: 3 rolls per height within 3% of each other; speed ratios within 5% of sqrt(height ratios).
+  - Not scoreable: the 9 rolls came out as 19 pieces with 2.5-4 mm fit scatter. Cause: with the current camera
+    settings the rolling ball is smeared about as far as it moves in one frame (~80 x 62 px at ~18 px/frame), so
+    the exposure is ~1/60 s, not the ~3 ms estimated from the old clip (automatic settings then). The outline
+    fit, built for a round ball, locks onto one end of the smear or the other: +/- 3-4 mm per frame, and some
+    frames fail, splitting rolls. The ball finder itself found the ball in every frame.
+  - Also: the ramp sits beyond the picture's left edge, so "launch" is the speed on entering the picture.
 - 2026-12-19: Milestone 5 (rolling ball speed) started.
   - Exposure, measured roughly on the old putt clip 072245Z (automatic camera settings then): at 14-22 px per
     frame the ball is only 1-4 px longer along its path than across it, so the shutter is open ~3 ms (~1/300-1/400

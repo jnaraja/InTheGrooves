@@ -108,8 +108,9 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   failed, cause unknown (not the box hiding the ball: the fit was right there).
 
 - Milestone 5 rolling ball speed: In development. lab/balltrack.py (launch speed/direction); synthetic PASS
-  (0.06%, lab/test_balltrack.py; no skid phase in the synthetic). Exposure ~3 ms (rough, old clip). Truth for real
-  putts: ramp (repeatability) and iPhone slow motion; no real speed check yet.
+  (0.06%, lab/test_balltrack.py; no skid phase in the synthetic). Real ramp clip 234325Z: exposure ~1/60 s with
+  current settings, ball smeared one frame long, outline fit jitters 3-4 mm: not scoreable. Truth for real putts:
+  ramp (repeatability) and iPhone slow motion.
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
