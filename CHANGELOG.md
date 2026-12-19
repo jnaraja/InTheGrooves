@@ -1,6 +1,22 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Lens calibration, synthetic only (Tested, not on real footage). calibration/make_board.py writes
+  board-v1.pdf: ChArUco 5x7, 35.0 mm squares, AprilTag 36h11 markers 26.0 mm, ids 10-26 (clear of the card's 0-3),
+  layout read from OpenCV's own board. PDF rendered at 300 dpi: 17/17 markers, 24/24 corners, within 0.01 mm.
+  lab/lenscal.py: finds the board in a clip, spreads views over the picture, fits OpenCV's lens model (k3 fixed),
+  drops corners over 4x the median error and refits, warns on few tilted views or poor coverage, saves
+  calibration/profiles/<camera>_<w>x<h>.json. lab/test_lenscal.py (made-up OBSBOT-like lens, rules set first):
+  board found 36/36, rms 0.05 px, focal length +0.04% (PASS); whole-picture pixel rule FAILS (median 0.47 px: centre
+  ~0.45 px off; over other seeds 0.3-1.6 px), kept as expected failure. What matters for the mat, bending left after
+  the best perspective fit: 0.04 px median, 0.24 px max (rule added after that failure, same numbers: PASS).
+  5 seeds each: no correction 6.6/16.3 px; flat + tilted views <= 0.05/0.25 px; flat-only board up to 9 px, so the
+  recording must include tilted views. Without dropping bad corners, steep tilts gave up to 9 px.
+  lab/cardcal.py: optional lens profile; then undistorts tag corners and solves the card's pose (PnP).
+  lab/test_card_lens.py (rules set first, same as test_cardcal): card on the mat through the bending lens, profile
+  measured from the board: on card 0.12-0.19 mm, ~300 mm beyond 0.26-0.66 mm: PASS (without the profile 3.7-5.9 mm).
+  Frame edge (650-850 mm away): 0.57-1.55 mm with, 25-54 mm without. The card's no-lens 300 mm test still fails.
+  calibration/README.md: what to print and how to record the board and card clips.
 - 2026-12-19: Timing wobble explained (lab/frametiming.py), from the .frames.csv of all five clips. Frame stamps
   are late, never early: ~half within 0.2 ms of a steady beat, none over 0.3 ms early, ~10% late by 3-9.4 ms.
   Lateness tracks arrival at the Mac (corr 0.70-0.90) and bunches at exactly 5.000 Hz of Mac time. The beat is

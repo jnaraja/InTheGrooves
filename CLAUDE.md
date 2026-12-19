@@ -52,6 +52,9 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   lab/cardcal.py reads the card (synthetic test: ~0.3 mm on card, up to 2.1 mm 300 mm away; needs lens intrinsics).
   lab/matmarks.py finds the mat's painted foot lines (dev clip: 5 lines, gaps 457.8/438.8/438.1/437.4 px), an
   independent scale check for the card; foot spacing not tape-measured yet.
+  Lens calibration: calibration/board-v1.pdf (ChArUco, ids 10-26) + lab/lenscal.py; card fit takes the lens
+  profile and solves the card pose. Synthetic only: ~300 mm beyond the card 0.26-0.66 mm (no profile: 3.7-5.9 mm).
+  Recording steps in calibration/README.md (flat AND tilted board views are required).
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),

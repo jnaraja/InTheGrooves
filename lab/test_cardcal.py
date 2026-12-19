@@ -103,6 +103,8 @@ class CardCalTests(unittest.TestCase):
     # First run: the 300 mm rule FAILED (2.11 mm, card rotated 90 deg and tilted). Extrapolating a homography from
     # a small card magnifies corner error. Kept as a known limit (expectedFailure) until lens intrinsics + card pose
     # (PnP) or a larger reference is in; an unexpected pass will be reported by unittest.
+    # Update: with a lens profile the card's pose is solved instead (lab/test_card_lens.py): ~300 mm beyond the
+    # card 0.26-0.66 mm (PASS) in synthetic frames. This test keeps the no-lens path, which still fails.
 
     @classmethod
     def setUpClass(cls):
