@@ -1,1 +1,2 @@
 clip_id,date,camera,resolution,fps,mounting,lighting,ball,scene,set,sha256,notes
+2026-12-19T063215Z_ball-at-rest,2026-12-19,OBSBOT Meet 2 StreamCamera,1920x1080,60,overhead,room,none in view,app test,excluded,3f1c1da5e3845fcfa102b30b2496e946991d139d9a68f64b14393dd7df57760a,Milestone 1B hand test of Groove Lab; no ball in view (file name says ball-at-rest); not for algorithm work
