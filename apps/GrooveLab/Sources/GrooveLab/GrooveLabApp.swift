@@ -93,6 +93,29 @@ struct MatRegionOverlay: View {
     }
 }
 
+/// Circle on the ball found by GrooveCore's BallFinder: yellow while moving or just placed, green once at rest.
+struct BallOverlay: View {
+    let state: LiveBallState?
+
+    var body: some View {
+        GeometryReader { geo in
+            if let s = state, let c = s.candidate, s.frameWidth > 0 {
+                let k = geo.size.width / CGFloat(s.frameWidth)
+                let d = CGFloat(c.diameter) * k + 12
+                let color: Color = s.atRest ? .green : .yellow
+                Circle().stroke(color, lineWidth: 3)
+                    .frame(width: d, height: d)
+                    .position(x: CGFloat(c.x) * k, y: CGFloat(c.y) * k)
+                Text(s.atRest ? String(format: "at rest %.1f s", s.restSeconds) : "ball")
+                    .font(.caption.bold()).padding(3)
+                    .background(.black.opacity(0.6)).foregroundStyle(color)
+                    .position(x: CGFloat(c.x) * k, y: max(10, CGFloat(c.y) * k - d / 2 - 12))
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
 struct LabView: View {
     @ObservedObject var model: LabModel
     @State private var now = Date()
@@ -105,6 +128,7 @@ struct LabView: View {
                 CameraPreview(session: model.camera.session)
                     .aspectRatio(16.0 / 9.0, contentMode: .fit)
                     .overlay { MatRegionOverlay(region: $model.matRegion, drawing: drawingMat) { drawingMat = false } }
+                    .overlay { if model.showBall { BallOverlay(state: model.liveBall) } }
                     .overlay(alignment: .topLeading) {
                         if model.isRecording {
                             Label("REC \(elapsed)", systemImage: "record.circle.fill")
@@ -140,6 +164,9 @@ struct LabView: View {
             stat("Driver drops", "\(model.stats.driverDrops)")
             stat(model.matRegion == nil ? "Light (whole frame)" : "Mat light",
                  model.isRunning ? String(format: "%.0f / 255", model.stats.meanLuma) : "-")
+            if model.showBall {
+                stat("Ball finder", model.liveBall.map { String(format: "%.0f fps, %.0f ms", $0.analysedFPS, $0.lastAnalysisMs) } ?? "-")
+            }
             if model.tooDark {
                 Text(String(format: "Too dark: needs at least %.0f", LightCheck.minimumMatLuma)).foregroundStyle(.red).bold()
             }
@@ -173,6 +200,11 @@ struct LabView: View {
                     Button("Stop") { model.stopCamera() }.disabled(!model.isRunning)
                     Button("Rescan") { model.refreshCameras() }.disabled(model.isRunning)
                 }
+            }
+            Section("Ball finder") {
+                Toggle("Show ball live", isOn: $model.showBall)
+                Text("Checks some frames, not all (about 26 ms each in a release build). Run with `swift run -c release GrooveLab`; a debug build is much slower.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Section("Mat area") {
                 HStack {

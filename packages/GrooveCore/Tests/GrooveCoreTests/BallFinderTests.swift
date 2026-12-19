@@ -45,6 +45,17 @@ final class BallFinderTests: XCTestCase {
         XCTAssertTrue(BallFinder.find(in: frame, roi: PixelRect(x: 100, y: 300, width: 1700, height: 400)).isEmpty)
     }
 
+    func testRestTrackerMatchesOfflineRule() {
+        var tracker = RestTracker()
+        let a = BallCandidate(x: 100, y: 100, diameter: 60, surroundCover: 0.5, contrast: 1)
+        XCTAssertFalse(tracker.update(time: 0, best: a).atRest)
+        XCTAssertFalse(tracker.update(time: 0.4, best: a).atRest)
+        XCTAssertTrue(tracker.update(time: 0.5, best: a).atRest)
+        let moved = BallCandidate(x: 120, y: 100, diameter: 60, surroundCover: 0.5, contrast: 1)
+        XCTAssertFalse(tracker.update(time: 0.6, best: moved).atRest, "a move restarts the clock")
+        XCTAssertFalse(tracker.update(time: 0.7, best: nil).atRest)
+    }
+
     func testRestSegmentsSplitOnMoveAndMergeBlips() {
         let a = BallCandidate(x: 100, y: 100, diameter: 60, surroundCover: 0.5, contrast: 1)
         let b = BallCandidate(x: 400, y: 100, diameter: 60, surroundCover: 0.5, contrast: 1)

@@ -34,6 +34,9 @@ public final class CameraSession: NSObject, AVCaptureVideoDataOutputSampleBuffer
     /// Called on the frame queue about 4 times a second. Hop to the main thread before touching UI.
     public var onStats: ((LiveStats) -> Void)?
 
+    /// Optional live ball finder, offered every frame (it skips frames while busy).
+    public var ballTracker: LiveBallTracker?
+
     private let output = AVCaptureVideoDataOutput()
     private let queue = DispatchQueue(label: "groovecore.camera.frames")
     private var input: AVCaptureDeviceInput?
@@ -143,6 +146,7 @@ public final class CameraSession: NSObject, AVCaptureVideoDataOutputSampleBuffer
         let arrival = hostSeconds()
         let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds
         recorder?.append(sampleBuffer, arrival: arrival)
+        ballTracker?.offer(sampleBuffer)
 
         stats.framesTotal += 1
         stats.lastFrameHostTime = arrival

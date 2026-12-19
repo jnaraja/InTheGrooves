@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Groove Lab live ball marker (In development). GrooveCore LiveBallTracker runs BallFinder on its own queue,
+  skipping frames while busy so capture and recording never wait; RestTracker gives "at rest" live with the same rule
+  as the offline segments. Groove Lab draws a circle (yellow, green once at rest) and shows the finder's rate.
+  Builds in release and debug; 11 GrooveCore tests pass. Not yet tried by hand. Run with `swift run -c release GrooveLab`.
 - 2026-12-19: Milestone 2 Swift port (packages/GrooveCore/Sources/GrooveCore/BallFinder.swift), Tested.
   Mirrors lab/ballfinder.py v1 step by step (OpenCV kernels, rounding, edges). Checked with
   apps/GrooveLab ballfinder-check (release build) against the Python per-frame and segment outputs in lab/expected/.

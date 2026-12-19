@@ -16,6 +16,9 @@ final class LabModel: ObservableObject {
     }
 
     let camera = CameraSession()
+    let ballTracker = LiveBallTracker()
+    @Published var liveBall: LiveBallState?
+    @Published var showBall = true { didSet { ballTracker.setEnabled(showBall); if !showBall { liveBall = nil } } }
 
     @Published var cameras: [CameraChoice] = []
     @Published var cameraID = "" { didSet { if oldValue != cameraID { loadFormats(); loadMatRegion() } } }
@@ -46,6 +49,7 @@ final class LabModel: ObservableObject {
     @Published var matRegion: CGRect? {
         didSet {
             camera.setMeterRegion(matRegion)
+            updateTrackerROI()
             let key = "matRegion.\(cameraID)"
             if let r = matRegion {
                 UserDefaults.standard.set([r.minX, r.minY, r.width, r.height].map { Double($0) }, forKey: key)
@@ -78,6 +82,10 @@ final class LabModel: ObservableObject {
         camera.onStats = { [weak self] s in
             DispatchQueue.main.async { self?.stats = s }
         }
+        camera.ballTracker = ballTracker
+        ballTracker.onUpdate = { [weak self] state in
+            DispatchQueue.main.async { if self?.showBall == true { self?.liveBall = state } }
+        }
         refreshCameras()
     }
 
@@ -87,6 +95,14 @@ final class LabModel: ObservableObject {
         if !cameras.contains(where: { $0.id == cameraID }) {
             cameraID = (devices.first { $0.localizedName.lowercased().contains("obsbot") } ?? devices.first)?.uniqueID ?? ""
         }
+    }
+
+    /// The finder searches only the mat area, in the camera's full-resolution pixels.
+    private func updateTrackerROI() {
+        guard let m = matRegion, let a = camera.active else { ballTracker.setROI(nil); return }
+        ballTracker.setROI(PixelRect(x: Int(m.minX * CGFloat(a.width)), y: Int(m.minY * CGFloat(a.height)),
+                                     width: Int(m.width * CGFloat(a.width)), height: Int(m.height * CGFloat(a.height))))
+        ballTracker.reset()
     }
 
     private func loadMatRegion() {
@@ -150,6 +166,7 @@ final class LabModel: ObservableObject {
                 }
                 self.isRunning = true
                 self.status = ""
+                self.updateTrackerROI()
                 if let a = active {
                     self.activeText = String(format: "%@: %dx%d %@ at %.2f fps (read back from camera)",
                                              a.deviceName, a.width, a.height, a.pixelFormat, a.fps)
@@ -161,6 +178,7 @@ final class LabModel: ObservableObject {
     func stopCamera() {
         if isRecording { stopRecording() }
         camera.stop()
+        liveBall = nil
         isRunning = false
         activeText = "Camera off"
     }
