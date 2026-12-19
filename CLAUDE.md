@@ -72,6 +72,8 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   Fixed 2026-12-19: autofocus, auto-framing etc. off, manual focus, zoom 1x widest (clip 182534Z): no hunting;
   ~0.07% size change remains while a person stands in view (cause unknown; camstable still FAILs its 0.05% rule).
   Clips before 182534Z were taken with the automatic features on.
+  2026-12-19 (after 234325Z): exposure set to manual, shutter 1/500 s in OBSBOT Center (Jonathan). Clips before
+  that have ~1/60 s exposure (rolling balls smeared ~one frame long).
   Lens profile from 183225Z (300 views, square model) FAILED both validation rules (card stops, mat lines) and
   was rejected. Board and mat disagree on lens bending; unresolved. No lens profile in use.
   Floor plank seams say mild barrel (k1 ~-0.06), board says strong pincushion; both fail the mat checks, but those

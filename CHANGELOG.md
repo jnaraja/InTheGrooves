@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Camera: exposure set to manual, shutter 1/500 s (Jonathan, OBSBOT Center). Ramp release heights of
+  234325Z: 1, 2.5 and 4 in. For the next ramp clip the ramp's foot goes on the mat inside the picture, so the launch
+  is seen. Rules set before that recording: 3 releases per height within 3% of each other (max-min over mean);
+  launch speed ratios v(2.5 in)/v(1 in) = 1.58 and v(4 in)/v(1 in) = 2.00, each within 5% (v^2 grows with height on a
+  fixed ramp, losses included, if released from points along the same ramp).
 - 2026-12-19: First real rolls, ramp clip 234325Z with calibration 233040Z (0 missed frames; camera and mat unmoved
   between them, floor and mat within 1 px; card check as before: 9'-8' 308.2, others within 0.4 mm). Rules set
   before running: 3 rolls per height within 3% of each other; speed ratios within 5% of sqrt(height ratios).
