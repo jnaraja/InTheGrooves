@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Jonathan: the mat's 9' end curls DOWN slightly. From the 193350Z card poses, the point straight below
+  the camera is at pixel (938, 592), 1149 mm up. A 9' line 3 / 6 mm below the stops' plane would read the 9'-8'
+  gap 1.5 / 3.0 mm SHORT, but it read 3.4 mm long. So the curl doesn't explain the failure (it would partly hide it).
+  Left: the lens bending beyond the card's reach (x < 124 px), where no fit has data. The coverage rule and a
+  card stop at the very end test this directly.
 - 2026-12-19: Why 193350Z failed. Jonathan tape-measured the mat's 9'-8' gap: 305 mm (printing fine; fit said 308.4).
   - Not the lens model: freeing k3, the lens centre and/or focal length leaves that gap at 307.7-308.6 mm on 193350Z
     (and doesn't change 184003Z's gaps beyond 0.5 mm).
