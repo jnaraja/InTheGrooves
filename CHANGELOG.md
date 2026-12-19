@@ -1,6 +1,15 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Milestone 2 stationary ball finder v1 (lab/ballfinder.py), In development. Python 3.9.6, OpenCV 5.1.0, NumPy 2.0.2.
+  - Dev clip 063722Z (room light): 4 of 4 rest spots, ball marked in all four overlays, 0 false rests. Tuned here only.
+  - Frozen at commit d34edb8, then ONE run on validation clip 064014Z (dim light, ball with alignment line):
+    3 of 4 spots found, all three on the ball, 0 false rests. Still time covered roughly 6.5 of 13.5 s (~48%,
+    against hand-read still periods at 0.5 s resolution).
+    Misses: spot 1 (9 ft, 0-4.5 s) lost to the laptop sticker off the mat; spot 2 found only 1.25 of ~3.5 s because
+    the dim-light position jitters past the 4 px stillness tolerance. Ball measures 44-48 px in dim light vs 55-60 px
+    in room light: only its lit side passes the threshold, so the centre is likely biased toward the light.
+  - This validation clip has now been looked at for failures; any fix needs a fresh validation clip to be scored.
 - 2026-12-19: Milestone 1B, Tested. Decisions (approved): Swift package app run with `swift run`,
   shared code in packages/GrooveCore, HEVC clips at 40 Mbit/s with a per-frame timestamp CSV beside each clip.
   - packages/GrooveCore: CameraCatalog (find camera by name or id), CameraSession (format held through start,

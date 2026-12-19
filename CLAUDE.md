@@ -36,7 +36,10 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
 - Milestone 1B, Groove Lab app (apps/GrooveLab, `swift run GrooveLab`) on packages/GrooveCore. Status: Tested (2026-12-19).
   Hand test: 853/853 frames written, 0 missed, 60.08 fps, ~5 MB/s HEVC, manifest row written. Use .frames.csv for timing.
   GrooveCore tests: `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test` (CLI tools lack XCTest).
-- Next: Milestone 2 stationary ball finder, Milestone 3 calibration card.
+- Milestone 2 stationary ball finder v1 (lab/, Python bench). Status: In development (Tested on dev; fails validation).
+  Dev (room): 4/4 spots. Validation (dim): 3/4 spots, ~48% of still time. Causes: off-mat clutter (laptop sticker),
+  dim-light jitter vs 4 px stillness tolerance. Validation clip 064014Z is now used; score fixes on a fresh one.
+- Then: Milestone 3 calibration card.
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
