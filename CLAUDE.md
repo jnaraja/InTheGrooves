@@ -48,6 +48,9 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
 - Milestone 3 calibration card: In development. Card v1 generated (US Letter, four 50 mm tags, centres 140 x 190 mm,
   100 mm and 4 in rulers); PDF render measured: tags 49.93 mm, spacing 139.98 x 190.06 mm (within a 300 dpi pixel).
   Next: he prints it at 100% and reports the measured 100 mm line and tag width.
+  lab/cardcal.py reads the card (synthetic test: ~0.3 mm on card, up to 2.1 mm 300 mm away; needs lens intrinsics).
+  lab/matmarks.py finds the mat's painted foot lines (dev clip: 5 lines, gaps 457.8/438.8/438.1/437.4 px), an
+  independent scale check for the card; foot spacing not tape-measured yet.
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
