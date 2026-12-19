@@ -1,6 +1,19 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Lens bending still undetermined; the references disagree, and the mat-based checks are confounded.
+  - Clip 185848Z (scene "string"; no string in it: mat removed, board flat on the wood floor). Its floor plank
+    seams, traced across the picture, bow +8.8 px (top, y 118), +3.4 (y 278), +3.0 (y 608): mild barrel. A plumb-
+    line fit (centre fixed, f 1640) gives k1 -0.06 (seam rms 2.16 -> 1.49 px). The board profiles bend the other
+    way and double the top seam's bow.
+  - The seam profile, scored with the same pre-set rules, FAILS too and worse: card-stop swing 25.3 -> 49.9 mm,
+    mat-line bow difference -2.53 -> -6.53 px.
+  - Why the mat checks can't judge the lens: the card's tilt changes along the mat by up to 2.5 deg (sd 0.8 deg)
+    across the 18 stops of 184003Z (no lens profile). The mat has waves; a 1-2 deg local tilt stretched across a
+    metre gives 2-4% (25-50 mm) errors whatever the lens. Mat lines and plank seams also bow in opposite
+    directions, so both mostly show their own shape.
+  - Also measured: camera ~1.11-1.14 m above the card, looking ~10 deg off straight down.
+  Consequence for the design: one small card on a wavy mat is not a good enough reference for the whole mat.
 - 2026-12-19: Jonathan measured the board's height and width and the mat's 9' to 5' distance: all as expected
   (ruler/tape, ~0.5 mm; exact readings not recorded). Synthetic check: a board printed 0.1-0.4% taller than designed
   leaves k1/k2 unchanged (-0.120/+0.080 true) and adds 0.5-2 px of leftover bending at most, so print stretch does

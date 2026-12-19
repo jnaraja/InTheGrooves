@@ -67,6 +67,9 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   Clips before 182534Z were taken with the automatic features on.
   Lens profile from 183225Z (300 views, square model) FAILED both validation rules (card stops, mat lines) and
   was rejected. Board and mat disagree on lens bending; unresolved. No lens profile in use.
+  Floor plank seams say mild barrel (k1 ~-0.06), board says strong pincushion; both fail the mat checks, but those
+  are confounded: the mat is wavy (card tilt varies up to 2.5 deg along it). A taut string is still the needed
+  lens test. A single small card cannot calibrate the whole (wavy) mat.
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
