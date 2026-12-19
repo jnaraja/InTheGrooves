@@ -46,7 +46,13 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   in apps/GrooveLab. 26 ms/frame in release. Live marker in Groove Lab: Tested (run with `swift run -c release GrooveLab`).
   Second validation clip 072245Z (a putt): 2/2 rests, 0 false rests, Python and Swift identical.
 - Milestone 2 is complete within its limits: room light, one mount, hand-drawn mat area, pixels only.
-- Milestone 3 calibration card: In development. Card v1 generated (US Letter, four 50 mm tags, centres 140 x 190 mm,
+- Milestone 3 calibration: Tested, closed with measured limits (2026-12-19; Jonathan chose to move on). Use
+  lab/matcal.py (card slid end to end along the mat; no lens profile). Measured accuracy along the mat, validation
+  clip 194923Z: middle three feet within 1.0 mm of 304.8 each; the 9'-8' foot reads ~3 mm long (tape 305 mm),
+  so ~1% scale error at the 9' end; 4 ft span +3.2 mm (rule 3 mm: FAILED narrowly). Across-mat scale: card only,
+  not checked independently. Mat must not move between the card clip and the clips it calibrates.
+  History of milestone 3 below.
+- Milestone 3 history: Card v1 generated (US Letter, four 50 mm tags, centres 140 x 190 mm,
   100 mm and 4 in rulers); PDF render measured: tags 49.93 mm, spacing 139.98 x 190.06 mm (within a 300 dpi pixel).
   Printed 2026-12-19 with the board; ruler checks as expected. Next: record the board and card clips
   (calibration/README.md).

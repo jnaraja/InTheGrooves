@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Milestone 3 closed at Tested with measured limits (Jonathan's choice, over modelling the mat's height
+  or digging into the 9' end first). Limits: middle feet within 1.0 mm; 9'-8' ~3 mm long (~1%); validation span
+  rule failed by 0.2 mm; across-mat scale not independently checked; one mount, room light. Revisit if ball-speed
+  checks show the 9' end matters.
 - 2026-12-19: Mat calibration validation, clip 194923Z (card_val; 0 missed frames). Method and rules unchanged.
   11 still card stops (fewer than asked: the card moved ~150 px between spots), reaching x 72-1882 px: all 5 foot
   lines covered. k1 +0.081, k2 -0.096, corners rms 0.51 mm.
