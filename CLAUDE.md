@@ -93,7 +93,9 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   most: 13/15 rests within 4 mm of their line; still FAILS at the 9' end (+9.7, +6.0 mm). Synthetic cone fit:
   0.24 px, 0.16 mm (lab/test_ballrefine.py). Validation clip 201853Z FAILED: middle feet 12/12 within 1.7 mm,
   ends off by up to 11.6 mm toward the centre (= size of the ball-height correction; correction error or by-eye
-  placement parallax, unresolved). Check: lab/ballmm_check.py. Next: placement against a physical stop.
+  placement parallax). Box test 203102Z (ball against a box set on the line): ends within 1.1-2.8 mm of the
+  expected 21.3 mm, so the correction holds; by-eye placement was the likely cause. 7' failed (box off the line).
+  Check: lab/ballmm_check.py. Next: validation with box placement at every line.
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),

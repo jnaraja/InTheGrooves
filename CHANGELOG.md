@@ -1,6 +1,15 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Box test of the ball-height correction, clip 203102Z (Jonathan set a box's bottom edge on a foot line
+  and pushed the ball against it, so the contact point is one radius, 21.3 mm, from the line whatever the view).
+  Rule set before running: 21.3 +/- 4 mm. 0 missed frames; camstable FAIL (9 samples over 0.05%, person in view).
+  - 9': 22.4 mm (PASS). 5': 18.5, 18.7 mm (PASS). 7': 14.5, 14.6 mm (FAIL).
+  - At 7' the box didn't sit on the line: read by eye from the picture (camera nearly straight above there), its
+    edge is ~12 px (~8 mm) past the line, which predicts ~13 mm; consistent with 14.5, but read after the result.
+  - Conclusion: at both ends, where the eye-placed balls of 201853Z missed by 8-12 mm, the box-placed balls land
+    within 1.1-2.8 mm. The correction holds on real footage; the earlier misses were most likely placement by eye
+    (lining up the ball's middle, not its contact point). Hand-by-eye placements can't serve as truth at the ends.
 - 2026-12-19: Milestone 4 validation, ball clip 201853Z (validation; 0 missed frames; camstable PASS 0.000%), with
   calibration 195621Z. No new card clip: the mat slid ~19 px but the camera didn't (floor/rug within 1-2 px), so
   the calibration applies. Method frozen before the run (lab/ballmm_check.py reproduces the dev numbers exactly).
