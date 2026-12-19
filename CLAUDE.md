@@ -95,7 +95,8 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   ends off by up to 11.6 mm toward the centre (= size of the ball-height correction; correction error or by-eye
   placement parallax). Box test 203102Z (ball against a box set on the line): ends within 1.1-2.8 mm of the
   expected 21.3 mm, so the correction holds; by-eye placement was the likely cause. 7' failed (box off the line).
-  Check: lab/ballmm_check.py. Next: validation with box placement at every line.
+  Check: lab/ballmm_check.py. Box validation 203439Z: 8'/7'/6'/5' at 16.8/18.9/18.1/18.1 mm vs 21.3 (rule +/-4;
+  8' fails by 0.5; no 9' box): consistent ~3 mm short, cause unconfirmed (box/paint edge?). Not yet Validated.
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),

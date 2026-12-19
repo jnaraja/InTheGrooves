@@ -1,6 +1,15 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Milestone 4 box validation, clip 203439Z (0 missed frames; camera unmoved vs 195621Z within 2 px;
+  camstable FAIL, 8 samples over 0.05% with a person in view). Rule set before running: 21.3 +/- 4 mm from the line.
+  - Read from the clip's pictures: box placements at 8', 7', 6', 5', once each (asked: all five lines, twice). The
+    9' rest is the ball alone at the mat's end (no box): excluded, not a test. One false rest: the ball held still
+    in a hand (the outline fit accepted it; a finder limit to fix later).
+  - 8' 16.8 (FAIL by 0.5 mm), 7' 18.9, 6' 18.1, 5' 18.1 mm (PASS). Rule result: FAIL (and no 9' test).
+  - The four agree within 2.1 mm across the mat but sit ~3 mm short of 21.3 (mean 18.0). A constant offset like
+    this fits the reference (box edge set on the paint's edge rather than its middle, or a box face/lid that
+    isn't flush with its bottom edge) better than the method, which differs by end; unconfirmed.
 - 2026-12-19: Box test of the ball-height correction, clip 203102Z (Jonathan set a box's bottom edge on a foot line
   and pushed the ball against it, so the contact point is one radius, 21.3 mm, from the line whatever the view).
   Rule set before running: 21.3 +/- 4 mm. 0 missed frames; camstable FAIL (9 samples over 0.05%, person in view).
