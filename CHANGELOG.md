@@ -1,7 +1,13 @@
 # Changelog
 
 ## Unreleased
-- 2026-12-19: Groove Lab live ball marker (In development). GrooveCore LiveBallTracker runs BallFinder on its own queue,
+- 2026-12-19: Live ball marker: Tested by hand (smooth, as described). Clip 072245Z recorded with it running:
+  692/692 frames written, 0 skipped, 0 missed, 60.12 fps, so the finder does not disturb capture.
+- 2026-12-19: Second validation clip 072245Z (a putt: empty mat, ball placed, putter beside it, roll, stop).
+  Expected answer committed (0ac4f1b) before running. Python and Swift both: 2 of 2 rests found (9 px and 0 px off),
+  100% coverage, 0 false rests (nothing reported on the empty mat, next to the putter head, or while rolling).
+  Swift vs Python parity PASS (99.9% / 99.2% / segments identical).
+- 2026-12-19: Groove Lab live ball marker (Tested, see above). GrooveCore LiveBallTracker runs BallFinder on its own queue,
   skipping frames while busy so capture and recording never wait; RestTracker gives "at rest" live with the same rule
   as the offline segments. Groove Lab draws a circle (yellow, green once at rest) and shows the finder's rate.
   Builds in release and debug; 11 GrooveCore tests pass. Not yet tried by hand. Run with `swift run -c release GrooveLab`.

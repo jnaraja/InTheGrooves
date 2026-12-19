@@ -41,7 +41,9 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   mount, one light level. Room light required (min mat light 25, provisional); mat area drawn in Groove Lab.
   Swift port (GrooveCore BallFinder.swift): Tested. Validation score 5/5 like Python; parity passes the approved
   grid-aware rules on both clips. Check: `swift run -c release ballfinder-check <clip> --reference ... --segments ...`
-  in apps/GrooveLab. 26 ms/frame in release. Not yet shown live in Groove Lab.
+  in apps/GrooveLab. 26 ms/frame in release. Live marker in Groove Lab: Tested (run with `swift run -c release GrooveLab`).
+  Second validation clip 072245Z (a putt): 2/2 rests, 0 false rests, Python and Swift identical.
+- Milestone 2 is complete within its limits: room light, one mount, hand-drawn mat area, pixels only.
 - Then: Milestone 3 calibration card.
 
 ## Repo layout
