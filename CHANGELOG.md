@@ -1,6 +1,21 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Ball centre from its outline (lab/ballrefine.py; ballfinder.py untouched, so Milestone 2 and the
+  Swift port are unchanged). Built and tuned on dev clip 195847Z only.
+  - Rays from the finder's centre stop where the colour stops being ball-like; RANSAC fit. A plain circle failed
+    at the frame's ends (a ball 29 deg off-axis images ~14% longer toward the edge), so the fit is a cone of
+    viewing directions (needs the mat calibration's lens); its axis is the ball's middle.
+  - Colour: saturation failed on a bluish ball rim (S ~55 vs dark mat S ~64); "green" (G - max(R, B)), "warm"
+    (R - B) and brightness, each edge halfway between ball and surroundings measured on 11 well-fitted rests.
+  - Balls cut by the picture's border are rejected. Result: the false rest (4) and the cut-off rest (15) are
+    rejected; the rest hold steady to <= 0.9 px between frames; sizes match the geometry (~61 px mid-frame, 54-56
+    at the 9' end).
+  - Rules (dev clip, same as the baseline): along-mat offset from the foot line within 4 mm: 13 of 15 (was 9 of
+    14): 9' +9.7, +6.0, +3.1; 8' -3.7, -1.8, +1.8; 7' +0.3, -0.2, +0.4, -0.1; 6' -2.2, +1.3, +1.1, +1.6; 5' -1.9.
+    Centre rests 9'-8'-7'-6' spacing within 304.8 +/- 5: 294.8 (FAIL), 309.0, 303.2. FAIL, all misses at the 9' end,
+    mostly the 9' centre ball. Unknown how much is hand placement. The 5' centre rest is still not found by the
+    finder (Milestone 2 code). No synthetic test of the cone fit yet.
 - 2026-12-19: Milestone 4 (ball positions in mm) started. lab/ballmm.py corrects for the ball's middle being 21 mm
   above the mat, using the camera's height and the point below it (matcal.camera_over_mat, saved in matcal.json).
   matcal.fit takes the focal length as an input (f_px, default 1640).
