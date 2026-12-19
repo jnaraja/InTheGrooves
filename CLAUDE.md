@@ -90,8 +90,10 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
 - Milestone 4 ball positions in mm: In development. lab/ballmm.py (ball-height correction; synthetic 0.45-1.11 mm
   for focal error 0-5%). Real baseline on dev clip 195847Z FAILED (offsets up to 8.5 mm): ball finder centre bias
   near white lines/shade, 1 false rest, 1 missed rest. lab/ballrefine.py (outline cone fit, ballmm.py --clip) fixes
-  most: 13/15 rests within 4 mm of their line; still FAILS at the 9' end (+9.7, +6.0 mm). Next: fresh validation
-  ball clip with repeated placements to measure hand-placement scatter.
+  most: 13/15 rests within 4 mm of their line; still FAILS at the 9' end (+9.7, +6.0 mm). Synthetic cone fit:
+  0.24 px, 0.16 mm (lab/test_ballrefine.py). Validation clip 201853Z FAILED: middle feet 12/12 within 1.7 mm,
+  ends off by up to 11.6 mm toward the centre (= size of the ball-height correction; correction error or by-eye
+  placement parallax, unresolved). Check: lab/ballmm_check.py. Next: placement against a physical stop.
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),

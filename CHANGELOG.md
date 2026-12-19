@@ -1,6 +1,19 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Milestone 4 validation, ball clip 201853Z (validation; 0 missed frames; camstable PASS 0.000%), with
+  calibration 195621Z. No new card clip: the mat slid ~19 px but the camera didn't (floor/rug within 1-2 px), so
+  the calibration applies. Method frozen before the run (lab/ballmm_check.py reproduces the dev numbers exactly).
+  - Synthetic test of the outline fit first (lab/test_ballrefine.py), rules set before running: centres 0.03-0.24
+    px (rules 0.5 lone / 1.0 by a line), contact points 0.16 mm (rule 1.0): PASS. Plain circle fit: up to 5.4 px.
+    The first run's renders were wrong (grey ball; line not touching at the frame's ends), fixed, rules unchanged.
+  - Offsets from the foot line (rule 4 mm): 14 of 20, FAIL. 8'/7'/6': 12 of 12 within 1.7 mm. 9': +8.5, +11.6,
+    +11.1, +10.3. 5': -1.6, -3.5, -4.3, -6.1. Spacing (rule 304.8 +/- 5): 3 of 8 FAIL (9'-8' 298.5 / 297.9,
+    6'-5' B 299.3). Repeat placements agree within 0.1-3.1 mm.
+  - At both ends the error points toward the picture's centre, with the size of the ball-height correction
+    (~12 mm there): without it, the 9' balls would sit ~on the line as the camera sees them. Either the correction
+    is wrong on real footage (synthetic says 0.16 mm), or the balls were lined up by eye from about the camera's
+    viewpoint (aiming the ball's middle, not its contact point, at the line). This clip can't separate the two.
 - 2026-12-19: Ball centre from its outline (lab/ballrefine.py; ballfinder.py untouched, so Milestone 2 and the
   Swift port are unchanged). Built and tuned on dev clip 195847Z only.
   - Rays from the finder's centre stop where the colour stops being ball-like; RANSAC fit. A plain circle failed
