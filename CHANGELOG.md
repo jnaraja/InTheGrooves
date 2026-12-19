@@ -1,6 +1,18 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Milestone 4 validation, box clip 204358Z (0 missed frames; camera unmoved within 2 px; camstable FAIL,
+  71 samples, person in view). Fixed before scoring: expectation 17.8 +/- 4 mm (box on the paint's edge), and which
+  rests count, picked from the pictures (box beside the ball, no hand): 17 of 31; excluded: 8 hand/arm, 1 no box,
+  5 where the finder locked onto the box instead of the ball.
+  - 14 of 17 within the rule: FAIL. 8': 19.2, 19.0, 18.7. 7': 19.6, 17.2, 16.1, 16.1. 6': 17.3, 17.5, 16.0, 17.2.
+    5': 17.0, 16.7, 15.3, and 42.3 (FAIL). 9': 4.4, 9.1 (FAIL). Mean of the 14 passing rests 17.4 mm.
+  - Seen in the pictures afterwards: the 42.3 rest has the box past the line (the tick shows fully beside it). At 9'
+    the tall box, seen steeply at the frame's end, hides part of the ball in the picture, and the outline fit
+    accepted the partial ball (a method weakness: partly hidden balls must be rejected; relevant for a putter
+    later). In 203102Z, ball on the other side of the box at 9': 22.4 vs 21.3 expected.
+  - Five finder detections locked onto the box's printed panel (Milestone 2 finder); the outline fit rejected none
+    of them in this clip's check because they weren't counted.
 - 2026-12-19: The ~3 mm in the box test explained. Jonathan set the box on the line's edge (not its middle), no lid
   or rim. The painted foot ticks are 7.0 mm wide (6.5-7.5 per line; half-max width across each tick away from where
   it crosses the long line, 16 cuts per line, clean mat of 201853Z), so with the paint between box and ball the

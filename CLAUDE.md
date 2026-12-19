@@ -97,8 +97,8 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   expected 21.3 mm, so the correction holds; by-eye placement was the likely cause. 7' failed (box off the line).
   Check: lab/ballmm_check.py. Box validation 203439Z: 8'/7'/6'/5' at 16.8/18.9/18.1/18.1 mm vs 21.3 (rule +/-4;
   8' fails by 0.5; no 9' box): explained after the fact: box on the paint's edge, paint 7.0 mm wide, so expected
-  17.8 mm; all four within 1.1 mm of that. Status Tested. Needed for Validated: a box clip with the 9' end,
-  expectation fixed in advance.
+  17.8 mm; all four within 1.1 mm of that. Box validation 204358Z: FAIL 14/17; 8'-5' 14/15 within 2.5 mm; 9'
+  failed because the box hid part of the ball (outline fit doesn't reject partly hidden balls yet).
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
