@@ -36,10 +36,10 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
 - Milestone 1B, Groove Lab app (apps/GrooveLab, `swift run GrooveLab`) on packages/GrooveCore. Status: Tested (2026-12-19).
   Hand test: 853/853 frames written, 0 missed, 60.08 fps, ~5 MB/s HEVC, manifest row written. Use .frames.csv for timing.
   GrooveCore tests: `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test` (CLI tools lack XCTest).
-- Milestone 2 stationary ball finder v1 (lab/, Python bench). Status: In development (Tested on dev; fails validation).
-  Dev (room): 4/4 spots. Validation (dim): 3/4 spots, ~48% of still time. Causes: off-mat clutter (laptop sticker),
-  dim-light jitter vs 4 px stillness tolerance. Decided: require room light (min mat light 25, provisional), mat area
-  drawn in Groove Lab. Dim clip 064014Z is now excluded (below minimum). Needs a fresh room-light validation clip.
+- Milestone 2 stationary ball finder v1 (lab/ballfinder.py). Status: Validated, narrowly (2026-12-19).
+  Fresh room-light validation clip 065739Z: 5/5 spots, within 2-7 px of hand-read spots, 0 false rests. One clip, one
+  mount, one light level. Room light required (min mat light 25, provisional); mat area drawn in Groove Lab.
+  Swift port not started; its reference output is lab/expected/*.python-v1-segments.json.
 - Then: Milestone 3 calibration card.
 
 ## Repo layout

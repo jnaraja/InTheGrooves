@@ -12,7 +12,7 @@ starting with the Dance Floor Putting Lab.
 | Foundation plan | Implemented (written; see the technical foundation doc) |
 | Milestone 1A: Sound Check probe | Tested (1080p60 on the OBSBOT, three lighting runs) |
 | Milestone 1B: live preview and recording app | Tested (Groove Lab records 1080p60 HEVC, 0 missed frames) |
-| Milestone 2: stationary ball finder | Planned |
+| Milestone 2: stationary ball finder | Validated on one room-light clip (Python lab bench; Swift port next) |
 | Milestone 3: calibration card | Planned |
 
 ## Layout

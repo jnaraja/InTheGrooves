@@ -1,6 +1,13 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: Milestone 2 stationary ball finder v1: Validated, narrowly. Fresh validation clip 065739Z (room light,
+  mat light 77, mat area drawn in Groove Lab, 5 spots incl. touching the 9' numeral and on painted lines).
+  Expected spots written and committed (a3f85ce) before the run. Result: 5 of 5 spots found, positions within
+  2-7 px of the hand-read spots (which are themselves only about +/-10 px), 100% of each still period covered,
+  0 false rests. Limits: one clip, one mount, one lighting level, one day; rest segments often start or end
+  0.5-1 s inside the hand's movement (boundaries not scored). The finder's output is kept as
+  lab/expected/2026-12-19T065739Z_ball-at-rest.python-v1-segments.json, the reference for a Swift port.
 - 2026-12-19: Decisions: Groove Vision requires normal room light; the mat area is drawn by hand in Groove Lab
   until the calibration card (Milestone 3) replaces it.
   - GrooveCore: light meter (mean luma 0-255 over the mat area, video range rescaled), LightCheck minimum 25
