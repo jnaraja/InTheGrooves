@@ -1,6 +1,14 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19: lab/matmarks.py: finds the mat's painted foot-mark lines (median of 40 frames, top-hat, vertical
+  strokes kept if short and thin, upper/lower ticks paired one to one). Dev clip 063722Z only, pixels only.
+  First run counted the mat's dark left edge as a tick (false line); fixed with a size rule (tick at most 0.35 of
+  the mat width tall, 0.04 wide), not tuned to positions. Now: 5 lines (9' to 5'), confirmed on the overlay.
+  Gaps along the mat middle: 457.8, 438.8, 438.1, 437.4 px. Lines lean -19 to +17 px top to bottom, fanning out
+  from the frame centre (camera tilt and/or lens distortion; not separated yet). The 9'->8' gap is 4% longer than
+  the others, near the frame edge: a hint of lens distortion, not a measurement. Purpose: a second, independent
+  check on the card's scale once the card clip exists. Assumes 1 ft between marks (not tape-measured yet).
 - 2026-12-19: lab/cardcal.py: finds card v1's AprilTags (OpenCV, SUBPIX corners) and fits pixels -> card mm.
   lab/test_cardcal.py draws the card through known homographies with blur, noise and JPEG. Rules set before the
   first run (at >= 1.0 px/mm: 4 tags; on-card error <= 0.5 mm; 300 mm beyond the card <= 1.5 mm).
