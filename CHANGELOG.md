@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-20: Jonathan accepted 7 scoreable putts instead of the 8 the rule asked for (his decision, after seeing the
+  results). Overhead foot-to-foot timing: Validated, narrowly: 7 putts within 0.46% of the iPhone (rule 2%). Limits:
+  one mount, dark evening room with WARM_EDGE 70, firm putts only (8'->6' in 0.75-1.26 s), the 8'-6' stretch.
+  Launch speed (balltrack.py) and speeds outside 8'-6' are not covered.
 - 2026-12-20: Putt validation, part 2 (overhead 050035Z + putts_iphone2.mov; same rule and method; overhead camera
   unmoved vs card 043201Z (~1 px); iPhone moved ~76 px, ticks refitted with the boxes shifted, all six on the crosses).
   3 firm putts, all past 6': 8'->6' +0.01 / +0.30 / -0.01% (focal 1460; within 0.32% for 1400-1550).
