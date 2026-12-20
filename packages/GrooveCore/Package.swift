@@ -9,7 +9,18 @@ let package = Package(
         .library(name: "GrooveCore", targets: ["GrooveCore"])
     ],
     targets: [
-        .target(name: "GrooveCore", path: "Sources/GrooveCore"),
+        // AprilTag C library v3.4.5 (AprilRobotics/apriltag), BSD 2-Clause, vendored: only what tag36h11 needs.
+        // Approved by Jonathan 2026-12-20. License: Sources/CAprilTag/LICENSE.md.
+        .target(
+            name: "CAprilTag",
+            path: "Sources/CAprilTag",
+            exclude: ["LICENSE.md"],
+            cSettings: [
+                .headerSearchPath("include"),
+                .headerSearchPath("include/common"),
+            ]
+        ),
+        .target(name: "GrooveCore", dependencies: ["CAprilTag"], path: "Sources/GrooveCore"),
         .testTarget(name: "GrooveCoreTests", dependencies: ["GrooveCore"], path: "Tests/GrooveCoreTests"),
     ]
 )

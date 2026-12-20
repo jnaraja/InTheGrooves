@@ -1,0 +1,6 @@
+// AprilTag C library v3.4.5 (BSD 2-Clause; see ../LICENSE.md): only the detector and the tag36h11 family.
+module CAprilTag {
+    header "apriltag.h"
+    header "tag36h11.h"
+    export *
+}

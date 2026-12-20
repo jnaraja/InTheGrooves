@@ -27,5 +27,11 @@ let package = Package(
             dependencies: [.product(name: "GrooveCore", package: "GrooveCore")],
             path: "Sources/ballfinder-check"
         ),
+        // Parity check: Swift AprilTag detection on a raw gray frame, compared with the Python lab (cardcal.detect_tags).
+        .executableTarget(
+            name: "tag-check",
+            dependencies: [.product(name: "GrooveCore", package: "GrooveCore")],
+            path: "Sources/tag-check"
+        ),
     ]
 )
