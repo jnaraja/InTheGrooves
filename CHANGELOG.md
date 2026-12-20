@@ -1,6 +1,14 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
+  SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
+  Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
+  Whole clip: PASS, worst 0.0001 ms (3 clips with a missed slot included).
+  Live with 1 s look-ahead: FAIL, worst 0.390 ms; 6 of 39 clips over 0.3 ms (0.315-0.390).
+  For information (after seeing that): 2 s look-ahead worst 0.198 ms, 3 s 0.199 ms. Design choice made after the
+  result: the readout computes its times 2 s after the ball passes 6'. Size of the effect either way: 0.4 ms on a
+  0.75-1.26 s 8'->6' time is <= 0.05%. The fresh-putt validation tests the whole chain.
 - 2026-12-20: Jonathan accepted the Swift calibration chain despite rule (b) failing on 043201Z (1.19 mm vs 1 mm),
   given (a) is exact and the Swift chain is no worse against the painted foot lines. Swift calibration: Tested.
 - 2026-12-20: Swift mat calibration (GrooveCore MatCalibration.swift: card stops, LM fit, camera over the mat; reads

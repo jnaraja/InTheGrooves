@@ -39,5 +39,11 @@ let package = Package(
             dependencies: [.product(name: "GrooveCore", package: "GrooveCore")],
             path: "Sources/matcal-swift"
         ),
+        // Parity check: steady frame times in Swift (whole clip, or live with only a short look ahead).
+        .executableTarget(
+            name: "frametiming-check",
+            dependencies: [.product(name: "GrooveCore", package: "GrooveCore")],
+            path: "Sources/frametiming-check"
+        ),
     ]
 )
