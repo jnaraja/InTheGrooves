@@ -12,6 +12,10 @@
   cut from the pixels it searches, so a small window can shift a centre by a step. Ball search: full 25 ms per
   frame (too slow for every frame at 60 fps), following window 6-16 ms on average (one run at 49 ms while the
   machine was busy). Output: lab/out/putt_check/putt_parity_run1.txt.
+- 2026-12-20: Tried reusing the full search's brightness levels in the following window (lab/out/putt_check/
+  putt_parity_run2.txt): worse (worst 0.330%, one putt lost). Reverted. Frame-by-frame on 000904Z: the window and the
+  full search differ only by single 2 px steps of the rough centre, in both directions (the finder's half-size grid).
+  So rule (2) at 0.2% is at the size of the finder's own step; neither search is the truer one.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
