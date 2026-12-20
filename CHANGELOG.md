@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-20: Milestone 6 (live putt readout) design check, lab/iphone_check/rough_vs_fit.py: 8'->6' times from the
+  rough ball-finder centre (height-corrected, no outline fit) vs iPhone on the 7 validated putts: +0.20 / +0.78 /
+  +0.11 / +0.31 / -0.36 / +0.03 / -0.62% (outline fit: within 0.46%). Decision: the first Swift version uses the rough
+  centre for timing. These 7 putts are now used for a design choice, so the live version needs fresh putts.
 - 2026-12-20: Milestone 5 closed with measured limits (Jonathan). Tag v0.8-speed. Open items carried forward: outline
   fit needs WARM_EDGE 70 in evening light (default 40); launch speed off the putter not validated; ramp's lowest mark
   13% over the rolling limit (unexplained); balltrack.moving_runs splits runs at single-frame dropouts.
