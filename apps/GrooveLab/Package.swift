@@ -33,5 +33,11 @@ let package = Package(
             dependencies: [.product(name: "GrooveCore", package: "GrooveCore")],
             path: "Sources/tag-check"
         ),
+        // Parity check: the Swift mat calibration (from a card clip, or from stops exported by Python).
+        .executableTarget(
+            name: "matcal-swift",
+            dependencies: [.product(name: "GrooveCore", package: "GrooveCore")],
+            path: "Sources/matcal-swift"
+        ),
     ]
 )

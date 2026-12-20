@@ -1,6 +1,15 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-20: Swift mat calibration (GrooveCore MatCalibration.swift: card stops, LM fit, camera over the mat; reads
+  and writes Python's matcal.json keys) + matcal-swift (apps/GrooveLab) + lab/matcal_parity.py. Rules set before:
+  (a) Python's stops into both fits: grid within 0.1 mm, camera height and below-camera point within 1 mm.
+  (b) full Swift chain (Swift tags -> stops -> fit) vs Python's chain: grid within 1 mm.
+  (a) PASS on 043201Z and 194923Z: grid 0.0000 mm, camera height 0.00 mm, below point 0.00 mm (same k1/k2/rms).
+  (b) 194923Z PASS 0.951 mm; 043201Z FAIL 1.192 mm (0.77 / 0.71 mm with a common shift removed). The fit is exact
+  (a), so the gap is the two tag detectors' corner refinement. Against the painted foot lines (not used by either
+  fit) the Swift chain is no worse: span 1223.0 vs 1224.0 and 1221.4 vs 1222.4 (true 1219.2); worst gap 307.5 vs
+  307.8. Rule not changed. Fit takes well under a second.
 - 2026-12-20: Milestone 6 started (live putt readout; Jonathan chose to build the card reading in Swift first).
   AprilTag C library v3.4.5 (AprilRobotics/apriltag, BSD 2-Clause, University of Michigan) added to GrooveCore as
   the C module CAprilTag, approved by Jonathan after reading the license. Source: GitHub tag v3.4.5 tarball,
