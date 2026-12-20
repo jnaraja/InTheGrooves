@@ -1,6 +1,18 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-20: Putt validation (overhead 043522Z + putts_iphone.mov, 240 fps, phone on the carpet side; new card clip
+  043201Z because the camera moved: camera 1133 mm up, nadir (920, 845); its matcal_check is INCOMPLETE (5' line at
+  the picture's edge beyond the card's reach; gaps 307.8/304.7/307.4/304.2 mm, for information).
+  Rule set before recording: every putt crossing 8' and 6', 8'->6' time overhead vs iPhone within 2%, at least 8
+  scoreable; method fixed as in iphone_check2 (only the mirror for the phone's side was set before looking).
+  Result: INCOMPLETE (4 scoreable, 8 needed). Only the 4 firm putts passed 6'; soft and medium stopped before 7'
+  (one barely past 8'). The 4: 8'->6' +0.15 / +0.46 / +0.31 / +0.05% (focal 1460; all within 0.50% for 1400-1550),
+  times 0.75-1.26 s. All 13 foot-to-foot intervals within 0.75%. Clocks: 7' crossings over 68.6 s slope 1.00001,
+  residuals within 1.1 ms.
+  Method notes (made before comparing times): iPhone ball blobs limited to round blobs centred on the mat strip
+  (y 690-800) after the first run tracked Jonathan's socks in the background; iPhone clock offset 13.3 s from the
+  putt starts. Overhead outline fit needed WARM_EDGE 70 again (11/101 sampled frames at 40, 73/101 at 70).
 - 2026-12-20: CORRECTION to every ramp entry: the marks called 1 / 2.5 / 4 in are 1.75 / 3.0 / 4.0 in above the wood
   floor; the mat surface is ~0.63 in above the wood (Jonathan). Drops onto the mat: 28.4 / 60.2 / 85.6 mm.
   Rolling-energy limit sqrt(10/7 g h): 0.631 / 0.918 / 1.095 m/s (sliding limit sqrt(2 g h): 0.747 / 1.087 / 1.296).
