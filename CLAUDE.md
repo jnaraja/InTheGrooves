@@ -140,8 +140,10 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
 - Milestone 6 live putt readout: In development (2026-12-20). Readout shows speed at 8' and the 8'->6' time (measured).
   Jonathan chose to build the card calibration in Swift first. Done: TagDetector (Swift, AprilTag) gives the same mat
   calibration as Python (within 0.64 mm; lab/cal_parity.py). Rough finder centre is good enough for timing (within
-  0.8% of iPhone on the 7 putts; those putts are now dev data). Next: Swift mat fit (matcal), steady frame times,
-  putt tracker, live panel, then fresh-putt validation (8+ putts, live 8'->6' within 2% of iPhone).
+  0.8% of iPhone on the 7 putts; those putts are now dev data). Swift matcal, steady frame times (readout waits 2 s)
+  and putt tracker (PuttTracker.swift, putt-check) done. Putt timing parity (lab/putt_parity.py): full search vs Python
+  PASS (0.11%); following window vs full search FAIL (0.29%, rule 0.2); full search 25 ms/frame is too slow for 60 fps.
+  Next: decide on the following window, live panel, then fresh-putt validation (8+ putts, live 8'->6' within 2% of iPhone).
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
