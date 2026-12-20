@@ -18,8 +18,8 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   A Python algorithm is ported to Swift only after it works on recorded clips; its output becomes the expected test result.
 - Calibration: printed card with four AprilTag or ArUco markers laid flat on the mat gives the ground-plane
   homography; one-time lens calibration per camera and resolution; saved profiles. Tag family: AprilTag 36h11
-  (approved 2026-12-19). Python reads it with OpenCV's aruco module (verified); Swift will use the AprilTag C library
-  (license to be shown to him before adding). Card v1: calibration/card-v1.pdf, geometry in calibration/card-v1.json.
+  (approved 2026-12-19). Python reads it with OpenCV's aruco module (verified); Swift uses the AprilTag C library
+  v3.4.5 (BSD 2-Clause; license shown and approved 2026-12-20; vendored as GrooveCore's CAprilTag; credit it in the app). Card v1: calibration/card-v1.pdf, geometry in calibration/card-v1.json.
 - Internal units: meters, seconds, radians. Every shot field is tagged measured, estimated, or unavailable.
 - Process locally; no paid services or cloud dependencies for now.
 
@@ -136,6 +136,12 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   0.5% (8'->6'), all 13 intervals within 0.75%. Needs 4+ more putts past 6'. New card clip 043201Z (camera moved).
   Part 2 (050035Z + putts_iphone2.mov): 3 more, within 0.30%. Total 7 of the 8 needed, all within 0.46%: one short.
   Evening light needs WARM_EDGE 70 for the outline fit (ballrefine default 40): open issue.
+
+- Milestone 6 live putt readout: In development (2026-12-20). Readout shows speed at 8' and the 8'->6' time (measured).
+  Jonathan chose to build the card calibration in Swift first. Done: TagDetector (Swift, AprilTag) gives the same mat
+  calibration as Python (within 0.64 mm; lab/cal_parity.py). Rough finder centre is good enough for timing (within
+  0.8% of iPhone on the 7 putts; those putts are now dev data). Next: Swift mat fit (matcal), steady frame times,
+  putt tracker, live panel, then fresh-putt validation (8+ putts, live 8'->6' within 2% of iPhone).
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
