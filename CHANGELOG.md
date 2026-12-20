@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-20: Jonathan accepted the Swift calibration chain despite rule (b) failing on 043201Z (1.19 mm vs 1 mm),
+  given (a) is exact and the Swift chain is no worse against the painted foot lines. Swift calibration: Tested.
 - 2026-12-20: Swift mat calibration (GrooveCore MatCalibration.swift: card stops, LM fit, camera over the mat; reads
   and writes Python's matcal.json keys) + matcal-swift (apps/GrooveLab) + lab/matcal_parity.py. Rules set before:
   (a) Python's stops into both fits: grid within 0.1 mm, camera height and below-camera point within 1 mm.
