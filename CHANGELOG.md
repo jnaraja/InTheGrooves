@@ -1,6 +1,17 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-20: Swift putt timing (GrooveCore PuttTracker.swift: FootLineFinder (port of matmarks.find_marks),
+  height-corrected contact points, putt runs, 8'/6' crossings on steady times (2 s look-ahead), speed at 8';
+  BallFollower: small search window that follows the ball) + putt-check + lab/putt_parity.py, on 6 clips (2 putt
+  sessions, 4 ramp sessions; 17 rolls crossing 8' and 6'). Rules set before:
+  (1) full search vs Python rough-centre method: 8'->6' within 0.2%, foot-line ticks within 1 px.
+  (2) following window vs full search: 8'->6' within 0.2%.
+  (1) PASS: worst 0.108% (16 of 17 within 0.07%), ticks within 0.83 px; speed at 8' within 0.002 m/s.
+  (2) FAIL: worst 0.285%; 3 of 17 over 0.2% (0.204, 0.271, 0.285%). Likely cause: the finder sets its brightness
+  cut from the pixels it searches, so a small window can shift a centre by a step. Ball search: full 25 ms per
+  frame (too slow for every frame at 60 fps), following window 6-16 ms on average (one run at 49 ms while the
+  machine was busy). Output: lab/out/putt_check/putt_parity_run1.txt.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

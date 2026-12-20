@@ -45,5 +45,11 @@ let package = Package(
             dependencies: [.product(name: "GrooveCore", package: "GrooveCore")],
             path: "Sources/frametiming-check"
         ),
+        // Parity check: Swift putt timing on a recorded clip (full search, or the live following window).
+        .executableTarget(
+            name: "putt-check",
+            dependencies: [.product(name: "GrooveCore", package: "GrooveCore")],
+            path: "Sources/putt-check"
+        ),
     ]
 )
