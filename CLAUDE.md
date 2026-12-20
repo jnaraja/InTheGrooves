@@ -115,6 +115,9 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   At 1/500 s + ISO 6400 (000904Z): sharp ball, clean rolls; repeats 2.1/3.0/5.9% (rule 3%), sqrt(height) ratios
   FAIL (1.24/1.49 vs 1.58/2.00); v^2 linear in height with a ~1.4 in offset (ramp geometry?). Truth for real putts:
   ramp (repeatability) and iPhone slow motion.
+  iPhone check (002414Z + Iphone_check.mov, 240 fps): INCONCLUSIVE on the 8'->6' 2% rule (3 long rolls only; the
+  8' tick is blurred in the edge-on view: one fit passes 3/3, another fails 2/3). 7'->6' within 2% in 3/3 either way;
+  clocks agree to 0.016% over 57 s. Re-record with the phone raised or upright markers at the foot lines.
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),

@@ -1,6 +1,21 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-20: iPhone slow-motion speed check (overhead 002414Z + Iphone_check.mov, 240 fps, phone on the floor
+  ~813 mm from the near long line). Rule set before recording: each roll's 8'->6' time, overhead vs iPhone, within 2%.
+  Scripts: lab/iphone_check/ (iph_track.py, ov_cross.py, iph_cmp.py; tick columns read by eye).
+  Result: INCONCLUSIVE. Only the 3 long rolls reach 6' (3 short, 3 medium stop before it). The 8' tick is too blurred in
+  the edge-on iPhone view to place better than ~25 px (~13 mm), and the verdict hangs on it:
+  fit A (7'/6' ticks + 6 resting balls, overhead positions): 8'->6' +0.04 / -0.40 / -0.69% (PASS 3/3);
+  fit B (3 ticks read by eye): -1.83 / -2.57 / -2.73% (FAIL 2/3).
+  Independent of the 8' tick: 7'->6' within 2% in both fits (A +1.86/+0.15/-0.05%, B +1.00/-0.64/-0.90%).
+  8'->7' (all 9 rolls) is overhead-shorter by 0.5-2.9% (A) or 1.6-5.3% (B): consistent with the 8' column being off,
+  not proven. Clock rate: the ball's 7' crossings over 57 s give iPhone/overhead slope 1.00016, scatter within
+  +/-5 ms except one 10.7 ms: overhead steady_times keeps time.
+  Overhead camera moved ~1.3 px since card clip 233040Z (fine for timing). Overhead tracking: single-frame outline
+  dropouts split moving runs; this check bridges gaps up to 3 frames (balltrack.moving_runs does not).
+  Next: re-record with the phone raised so the ticks show, or with upright markers at the foot lines, and releases
+  that all reach 6'.
 - 2026-12-20: Ramp heights were measured from the floor; the ball rolls smoothly onto the mat (Jonathan). So the
   "1.4 in taller drop" explanation is out. Energy limit for a ball rolling (not sliding) down a slope, no losses:
   v = sqrt(10/7 g h): 0.60 / 0.95 / 1.20 m/s for 1 / 2.5 / 4 in (less, since the ramp's foot is on the mat). Measured
