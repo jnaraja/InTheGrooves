@@ -1,6 +1,15 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-20: CORRECTION to every ramp entry: the marks called 1 / 2.5 / 4 in are 1.75 / 3.0 / 4.0 in above the wood
+  floor; the mat surface is ~0.63 in above the wood (Jonathan). Drops onto the mat: 28.4 / 60.2 / 85.6 mm.
+  Rolling-energy limit sqrt(10/7 g h): 0.631 / 0.918 / 1.095 m/s (sliding limit sqrt(2 g h): 0.747 / 1.087 / 1.296).
+  Speed back at the ramp end, from the overhead speed at 8' over all four sessions (v0^2 = v8^2 - 2 a d, d = 304.8 mm,
+  a = each group's median slowdown -0.39 / -0.41 / -0.44 m/s^2): 0.714 / 0.866 / 1.038 m/s (8 / 10 / 7 rolls).
+  vs the rolling limit: +13% / -6% / -5%. The two higher marks are just below the limit (normal losses, hop off the
+  board end). The low mark is still above what a ball rolling from rest can reach, between the rolling and sliding
+  limits; an extra ~8 mm of effective drop, or a small push at release, would explain it. Unexplained.
+  sqrt(drop) ratios 1.46 / 1.74 vs measured 1.21 / 1.45. Ramp: fine for repeat tests, not a reference for exact speed.
 - 2026-12-20: Ramp-foot session (overhead 014813Z + ramp_foot_iphone.mov, 240 fps side view at the ramp's end; tape
   marks and ruler release). 7 rolls seen (3 x 1 in, 3 x 2.5 in, 1 x 4 in); iPhone recording ends after the 4 in roll.
   Rules set before: (1) slide: spin x radius vs speed within 5%; (2) launch speed vs the rolling-energy limit; (3) same-

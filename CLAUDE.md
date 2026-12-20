@@ -126,7 +126,8 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   v^2 at 8' not linear in height (unexplained). Launch-speed energy question still open.
   Ramp-foot session (014813Z + ramp_foot_iphone.mov): spin not measurable (no line visible); ball hops ~4-5 mm off the
   board's raised end; no sign of a long skid (noisy). 2.5 in group low in every session: suspect the marked heights.
-  Needs ramp measurements above the mat (release marks, board end, mat thickness).
+  Ramp marks are really 1.75 / 3.0 / 4.0 in above the wood (not 1/2.5/4); mat surface ~0.63 in up. Ramp-end speeds
+  vs the rolling limit: +13% / -6% / -5% (low mark unexplained). Ramp = repeatability only; iPhone = speed truth.
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
