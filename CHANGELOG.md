@@ -1,6 +1,20 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-20: Milestone 6 started (live putt readout; Jonathan chose to build the card reading in Swift first).
+  AprilTag C library v3.4.5 (AprilRobotics/apriltag, BSD 2-Clause, University of Michigan) added to GrooveCore as
+  the C module CAprilTag, approved by Jonathan after reading the license. Source: GitHub tag v3.4.5 tarball,
+  sha256 3749f48220db78c29c375a373861f4e1f4138e5dbae3c298584e96cfcc556515; only the detector, tag36h11 and the
+  common files they use; LICENSE.md kept beside the code. The iPhone app must show the notice in its credits.
+  GrooveCore TagDetector.swift + tag-check (apps/GrooveLab). Corner order converted to OpenCV aruco's (AprilTag
+  corners [1, 0, 3, 2]) and pixel origin shifted by -0.5 px, both read off 3 real card frames (12 tags: order the
+  same every time, mean offset ~-0.5 px, corners otherwise differ up to ~1 px between the two libraries' refinements).
+  Mat calibration fitted from Swift corners vs Python corners (lab/cal_parity.py, same Python fit):
+    043201Z: corner rms 0.449 vs 0.476 mm; foot gaps 307.5/304.4/307.2/303.9 vs 307.8/304.7/307.4/304.2; span
+    1223.0 vs 1224.0 (1219.2); same pixels on the mat within 0.64 mm.
+    194923Z (M3 validation): rms 0.482 vs 0.506; gaps 307.4/304.8/305.5/303.6 vs 307.7/305.0/305.7/304.0; span
+    1221.4 vs 1222.4; within 0.55 mm. No rule was set before this comparison; reported as measured.
+  Speed: 23-31 ms per 1080p frame (full resolution, 4 threads).
 - 2026-12-20: Milestone 6 (live putt readout) design check, lab/iphone_check/rough_vs_fit.py: 8'->6' times from the
   rough ball-finder centre (height-corrected, no outline fit) vs iPhone on the 7 validated putts: +0.20 / +0.78 /
   +0.11 / +0.31 / -0.36 / +0.03 / -0.62% (outline fit: within 0.46%). Decision: the first Swift version uses the rough
