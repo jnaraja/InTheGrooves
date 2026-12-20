@@ -130,6 +130,7 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   vs the rolling limit: +13% / -6% / -5% (low mark unexplained). Ramp = repeatability only; iPhone = speed truth.
   Putt validation 043522Z + putts_iphone.mov: INCOMPLETE (4 of 8 needed putts passed 6'); those 4 agree within
   0.5% (8'->6'), all 13 intervals within 0.75%. Needs 4+ more putts past 6'. New card clip 043201Z (camera moved).
+  Part 2 (050035Z + putts_iphone2.mov): 3 more, within 0.30%. Total 7 of the 8 needed, all within 0.46%: one short.
   Evening light needs WARM_EDGE 70 for the outline fit (ballrefine default 40): open issue.
 
 ## Repo layout

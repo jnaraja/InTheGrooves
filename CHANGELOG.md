@@ -1,6 +1,13 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-20: Putt validation, part 2 (overhead 050035Z + putts_iphone2.mov; same rule and method; overhead camera
+  unmoved vs card 043201Z (~1 px); iPhone moved ~76 px, ticks refitted with the boxes shifted, all six on the crosses).
+  3 firm putts, all past 6': 8'->6' +0.01 / +0.30 / -0.01% (focal 1460; within 0.32% for 1400-1550).
+  Both parts together: 7 scoreable putts, all within 0.46% (rule 2%), times 0.75-1.26 s. The rule asks for at least 8:
+  still INCOMPLETE by one putt. One putt splits oddly at 7' (8'->7' -2.05%, 7'->6' +1.95%, cancelling over 8'->6');
+  the tripod leg next to 7' in the iPhone view may hide the ball there (not confirmed). Clocks: slope 1.00003 over
+  24 s, 7' residuals within 5.2 ms.
 - 2026-12-20: Putt validation (overhead 043522Z + putts_iphone.mov, 240 fps, phone on the carpet side; new card clip
   043201Z because the camera moved: camera 1133 mm up, nadir (920, 845); its matcal_check is INCOMPLETE (5' line at
   the picture's edge beyond the card's reach; gaps 307.8/304.7/307.4/304.2 mm, for information).
