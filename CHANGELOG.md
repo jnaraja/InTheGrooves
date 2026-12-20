@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-20: Ramp heights were measured from the floor; the ball rolls smoothly onto the mat (Jonathan). So the
+  "1.4 in taller drop" explanation is out. Energy limit for a ball rolling (not sliding) down a slope, no losses:
+  v = sqrt(10/7 g h): 0.60 / 0.95 / 1.20 m/s for 1 / 2.5 / 4 in (less, since the ramp's foot is on the mat). Measured
+  0.66 / 0.82 / 0.98: the 1 in rolls are ~10% ABOVE the limit, which a rolling ball can't do. Either the speeds are
+  wrong, or the ball partly slides on the ramp (a sliding ball can reach sqrt(2 g h) = 0.71 m/s at 1 in), or the
+  heights differ from what was marked. The ramp can't settle it; next: an independent speed from iPhone slow motion.
 - 2026-12-19/20: Ramp clip 000904Z (shutter 1/500 s, ISO 6400; 0 missed frames; median brightness 43 vs 111 before,
   grainy but the outline fit works: resting ball 59 px). Calibration 233040Z (camera unmoved). The ball is sharp.
   The ramp is a thick board whose end sits on the mat at the 9' line (launch in view).
