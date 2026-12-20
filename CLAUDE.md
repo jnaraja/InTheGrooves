@@ -111,7 +111,9 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
 
 - Milestone 5 rolling ball speed: In development. lab/balltrack.py (launch speed/direction); synthetic PASS
   (0.06%, lab/test_balltrack.py; no skid phase in the synthetic). Real ramp clip 234325Z: exposure ~1/60 s with
-  current settings, ball smeared one frame long, outline fit jitters 3-4 mm: not scoreable. Truth for real putts:
+  current settings, ball smeared one frame long, outline fit jitters 3-4 mm: not scoreable.
+  At 1/500 s + ISO 6400 (000904Z): sharp ball, clean rolls; repeats 2.1/3.0/5.9% (rule 3%), sqrt(height) ratios
+  FAIL (1.24/1.49 vs 1.58/2.00); v^2 linear in height with a ~1.4 in offset (ramp geometry?). Truth for real putts:
   ramp (repeatability) and iPhone slow motion.
 
 ## Repo layout

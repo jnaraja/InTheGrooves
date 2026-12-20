@@ -1,6 +1,16 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-19/20: Ramp clip 000904Z (shutter 1/500 s, ISO 6400; 0 missed frames; median brightness 43 vs 111 before,
+  grainy but the outline fit works: resting ball 59 px). Calibration 233040Z (camera unmoved). The ball is sharp.
+  The ramp is a thick board whose end sits on the mat at the 9' line (launch in view).
+  - 11 rolls found: 9 along the mat plus 2 short fast ones the other way (the ball sent back), left out by direction.
+    In time order: 1 in 0.667/0.660/0.653, 2.5 in 0.823/0.806/0.831, 4 in 1.016/0.978/0.958 m/s. Fit scatter 0.3-1.6 mm.
+  - Rules (set before the clip): repeats within 3%: 2.1% PASS, 3.05% FAIL, 5.9% FAIL. Speed ratios 1.58 / 2.00 within
+    5%: 1.24 / 1.49, FAIL.
+  - After the fact, for information: v^2 is linear in the marked height within 3% per height (v^2 = 0.178 h + 0.248,
+    h in inches), i.e. as if every drop were ~1.4 in taller than marked (a step off the board's thick end, or heights
+    measured from the board's top?). To ask how the heights were measured.
 - 2026-12-19: Ramp clip 235505Z, first at shutter 1/500 s (0 missed frames; camera unmoved vs 233040Z within ~1 px):
   far too dark. Median picture brightness 10 (card clip: 111); the mat reads 0 (crushed black), the ramp can't be
   seen, the ball reads V ~130-150. The finder found the ball in 2204 of 3953 frames, but the outline fit failed in
