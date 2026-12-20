@@ -16,6 +16,15 @@
   putt_parity_run2.txt): worse (worst 0.330%, one putt lost). Reverted. Frame-by-frame on 000904Z: the window and the
   full search differ only by single 2 px steps of the rough centre, in both directions (the finder's half-size grid).
   So rule (2) at 0.2% is at the size of the finder's own step; neither search is the truer one.
+- 2026-12-20: Finer ball centre (Jonathan chose this over accepting). lab/subpix_eval.py on the 7 iPhone putts (dev):
+  8'->6' vs iPhone worst / rms: current 0.78/0.42%, vpeak (V-shaped peak of the distance map) 0.59/0.33%, parabola
+  0.60/0.35%, brightness centroid 0.94/0.44%. Jitter ~2.5 px for all (most noise is the bright patch changing shape,
+  not the grid). Chose vpeak (on dev data). Added as an option (ballfinder Params.subpixel, BallFinderParams.subpixel,
+  run_ballfinder/putt-check/putt_parity --subpixel); default stays "none", so Milestone 2 results are unchanged.
+  putt_parity --subpixel vpeak, same 6 clips and rules: (1) PASS, worst 0.067%, ticks 0.83 px; (2) PASS, worst
+  0.190% (rule 0.2; narrow). All 17 rolls found by both searches. Search times in this run are not usable (the Mac was
+  busy: 122-690 ms on 4 clips); the two clean clips gave 6.4 and 13.0 ms following, 26 ms full. GrooveCore tests pass.
+  Output: lab/out/putt_check/subpix_eval.txt, putt_parity_vpeak.txt.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

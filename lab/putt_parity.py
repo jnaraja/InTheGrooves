@@ -25,6 +25,11 @@ CLIPS = [("2026-12-20T043522Z_putts-iphone", "2026-12-20T043201Z_card-val"),
          ("2026-12-20T014813Z_exposure-set-to-1-500", "2026-12-19T233040Z_card-dev")]
 
 
+SUB = sys.argv[sys.argv.index("--subpixel") + 1] if "--subpixel" in sys.argv else "none"
+DET = "detections.csv" if SUB == "none" else f"detections_{SUB}.csv"
+print("ball centre:", SUB)
+
+
 def python_putts(clip, cal):
     times, _, _ = steady_times(load_pts(f"data/clips/{clip}.frames.csv"))
     r = json.load(open(f"data/clips/{clip}.json"))["matRegion"]
@@ -33,7 +38,7 @@ def python_putts(clip, cal):
     lines = {first - i: pixels_to_mat_mm(cal, np.array([m["top"], m["bottom"]], float)) for i, m in enumerate(marks)}
     ends = [lines[k].mean(0) for k in sorted(lines, reverse=True)]
     along = ends[-1] - ends[0]; along /= np.linalg.norm(along)
-    det = [d for d in csv.DictReader(open(f"lab/out/{clip}/detections.csv")) if d["x_px"]]
+    det = [d for d in csv.DictReader(open(f"lab/out/{clip}/{DET}")) if d["x_px"]]
     mm = ball_on_mat_mm(cal, np.array([[float(d["x_px"]), float(d["y_px"])] for d in det]))
     rows = [(int(d["frame"]), *p) for d, p in zip(det, mm)]
     def signed(P, ln):
@@ -66,7 +71,7 @@ def python_putts(clip, cal):
 
 
 def swift_putts(clip, calpath, local):
-    cmd = [TOOL, f"data/clips/{clip}.mov", "--cal", calpath] + (["--local"] if local else [])
+    cmd = [TOOL, f"data/clips/{clip}.mov", "--cal", calpath] + (["--local"] if local else []) + ["--subpixel", SUB]
     txt = subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
     marks = [tuple(map(float, m)) for m in re.findall(r"top ([\d.]+),([\d.]+) bottom ([\d.]+),([\d.]+)", txt)]
     putts = []

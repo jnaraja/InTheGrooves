@@ -313,6 +313,7 @@ public final class PuttTracker {
 public struct BallFollower {
     public var window = 320
     public var roi: PixelRect
+    public var params = BallFinderParams()
     private var last: P2?
     private var velocity = P2(0, 0)
 
@@ -329,11 +330,11 @@ public struct BallFollower {
             let x0 = max(roi.x, aligned(max(roi.x, min(roi.x + roi.width - window, Int(c.x) - window / 2)), fx))
             let y0 = max(roi.y, aligned(max(roi.y, min(roi.y + roi.height - window, Int(c.y) - window / 2)), fy))
             let r = PixelRect(x: x0, y: y0, width: min(window, roi.x + roi.width - x0), height: min(window, roi.y + roi.height - y0))
-            if let b = BallFinder.find(in: gray, roi: r).first {
+            if let b = BallFinder.find(in: gray, params: params, roi: r).first {
                 velocity = P2(b.x, b.y) - l; last = P2(b.x, b.y); return b
             }
         }
-        let b = BallFinder.find(in: gray, roi: roi).first
+        let b = BallFinder.find(in: gray, params: params, roi: roi).first
         if let b { velocity = last.map { P2(b.x, b.y) - $0 } ?? P2(0, 0); last = P2(b.x, b.y) } else { last = nil; velocity = P2(0, 0) }
         return b
     }

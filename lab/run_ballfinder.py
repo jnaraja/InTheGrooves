@@ -33,6 +33,8 @@ def main():
     ap.add_argument("--out", default="lab/out")
     ap.add_argument("--every", type=int, default=1, help="analyse every Nth frame")
     ap.add_argument("--roi", help="mat area x,y,w,h in full-res pixels; default: matRegion from the clip's .json")
+    ap.add_argument("--subpixel", default="none", help="ball centre method (ballfinder.subpixel_centre); not 'none' "
+                    "writes detections_<method>.csv only")
     args = ap.parse_args()
 
     roi = None
@@ -45,12 +47,12 @@ def main():
             roi = (m["x"], m["y"], m["width"], m["height"])
     print("mat area:", roi if roi else "none (searching the whole frame)")
 
-    p = Params()
+    p = Params(subpixel=args.subpixel)
     times = load_frame_times(args.clip)
     name = os.path.splitext(os.path.basename(args.clip))[0]
     out_dir = os.path.join(args.out, name)
     os.makedirs(out_dir, exist_ok=True)
-    for old in os.listdir(out_dir):  # overlays from an earlier run would be misleading
+    for old in (os.listdir(out_dir) if args.subpixel == "none" else []):  # overlays from an earlier run would be misleading
         if old.startswith("overlay_"):
             os.remove(os.path.join(out_dir, old))
 
@@ -77,10 +79,14 @@ def main():
     if i != len(times):
         print(f"note: decoded {i} frames, frames.csv lists {len(times)}")
 
-    with open(os.path.join(out_dir, "detections.csv"), "w", newline="") as f:
+    det_name = "detections.csv" if args.subpixel == "none" else f"detections_{args.subpixel}.csv"
+    with open(os.path.join(out_dir, det_name), "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["frame", "t_s", "candidates", "x_px", "y_px", "diameter_px", "surround_cover", "contrast"])
         w.writerows(rows)
+    if args.subpixel != "none":
+        print(f"{name}: wrote {det_name}")
+        return
 
     segs = rest_segments(used_t, best, p)
     with open(os.path.join(out_dir, "segments.json"), "w") as f:

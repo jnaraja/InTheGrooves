@@ -32,6 +32,10 @@ class Params:
     # Stillness: same spot (within this many px) for at least this long.
     still_tolerance_px: float = 4.0
     still_min_seconds: float = 0.5
+    # Centre below the half-size grid step (Milestone 6, being tried; "none" = the validated Milestone 2 centre):
+    # "vpeak"/"para" = V-shaped / parabola peak of the distance map, "wcent" = brightness-weighted centroid
+    # inside the inscribed circle.
+    subpixel: str = "none"
 
 
 @dataclass
@@ -108,6 +112,8 @@ def find_balls(frame_bgr: np.ndarray, p: Params, roi=None) -> list:
         cy, cx = np.unravel_index(int(sub.argmax()), sub.shape)
         cx += x0
         cy += y0
+        fx, fy = subpixel_centre(p.subpixel, cx, cy, r, dist, labels == lab if p.subpixel in ("vpeak", "para") else None,
+                                 tophat, lo)
         # Ring between r and 1.3 r around the inscribed circle: how much of it is also bright?
         R = int(np.ceil(r * 1.3)) + 1
         ys, xs = np.ogrid[max(0, cy - R):min(h, cy + R + 1), max(0, cx - R):min(w, cx + R + 1)]
@@ -120,9 +126,38 @@ def find_balls(frame_bgr: np.ndarray, p: Params, roi=None) -> list:
             continue
         inside = rr <= r
         contrast = (float(tophat[ys, xs][inside].mean()) - lo) / span
-        out.append(Detection(cx / p.scale, cy / p.scale, 2 * r / p.scale, cover, contrast))
+        out.append(Detection(fx / p.scale, fy / p.scale, 2 * r / p.scale, cover, contrast))
     out.sort(key=lambda d: d.score(), reverse=True)
     return out
+
+
+def subpixel_centre(method, cx, cy, r, dist, inlab, tophat, lo):
+    """Centre (half-size pixels) at a finer step than the integer peak (cx, cy) of the distance map."""
+    if method == "none":
+        return float(cx), float(cy)
+    h, w = dist.shape
+    if method in ("vpeak", "para"):
+        def off(fm, f0, fp):
+            if method == "vpeak":
+                den = 2.0 * (f0 - min(fm, fp))
+                o = (fp - fm) / den if den > 0 else 0.0
+            else:
+                den = fm - 2.0 * f0 + fp
+                o = 0.5 * (fm - fp) / den if den < 0 else 0.0
+            return float(np.clip(o, -0.5, 0.5))
+        def val(y, x):
+            return float(dist[y, x]) if 0 <= x < w and 0 <= y < h and inlab[y, x] else 0.0
+        return (cx + off(val(cy, cx - 1), val(cy, cx), val(cy, cx + 1)),
+                cy + off(val(cy - 1, cx), val(cy, cx), val(cy + 1, cx)))
+    if method == "wcent":
+        R = int(np.ceil(r)) + 1
+        ya, yb, xa, xb = max(0, cy - R), min(h, cy + R + 1), max(0, cx - R), min(w, cx + R + 1)
+        ys, xs = np.mgrid[ya:yb, xa:xb]
+        wt = np.clip(tophat[ya:yb, xa:xb].astype(np.float64) - lo, 0, None) * (np.hypot(xs - cx, ys - cy) <= r)
+        if wt.sum() <= 0:
+            return float(cx), float(cy)
+        return float((wt * xs).sum() / wt.sum()), float((wt * ys).sum() / wt.sum())
+    raise ValueError(method)
 
 
 @dataclass

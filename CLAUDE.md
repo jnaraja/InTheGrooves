@@ -143,7 +143,8 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   0.8% of iPhone on the 7 putts; those putts are now dev data). Swift matcal, steady frame times (readout waits 2 s)
   and putt tracker (PuttTracker.swift, putt-check) done. Putt timing parity (lab/putt_parity.py): full search vs Python
   PASS (0.11%); following window vs full search FAIL (0.29%, rule 0.2); full search 25 ms/frame is too slow for 60 fps.
-  Next: decide on the following window, live panel, then fresh-putt validation (8+ putts, live 8'->6' within 2% of iPhone).
+  With the finer vpeak centre (--subpixel vpeak, option; default none) both rules PASS (0.067%, 0.190%).
+  Next: clean timing run of the following window, live panel (uses vpeak), then fresh-putt validation (8+ putts, live 8'->6' within 2% of iPhone).
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),

@@ -1,5 +1,5 @@
 // putt-check: Swift putt timing on a recorded overhead clip (GrooveCore PuttTracker), for checking against Python.
-//   swift run -c release putt-check <clip.mov> --cal <matcal.json> [--local] [--dump <file>]
+//   swift run -c release putt-check <clip.mov> --cal <matcal.json> [--local] [--dump <file>] [--subpixel none|vpeak]
 // Reads <clip>.json (mat area) and <clip>.frames.csv (capture stamps). Finds the foot lines in a median of 40
 // frames, then the ball in every frame: the full search, or with --local a small window that follows the ball
 // (the live mode). Prints each putt's 8' and 6' crossings, 8'->6' time and speed at 8'.
@@ -58,7 +58,10 @@ guard foot.count >= 2 else { fail("fewer than two foot lines found") }
 
 // pass 2: the ball in every frame
 let tracker = PuttTracker(cal: cal, lines: foot)
+var params = BallFinderParams()
+params.subpixel = option("--subpixel") ?? "none"
 var follower = BallFollower(roi: roi)
+follower.params = params
 let local = args.contains("--local")
 var dump = ""
 var ms = 0.0, count = 0
@@ -66,7 +69,7 @@ let t0 = Date()
 frames { i, g in
     guard i < n else { return }
     let s = Date()
-    let b = local ? follower.find(in: g) : BallFinder.find(in: g, roi: roi).first
+    let b = local ? follower.find(in: g) : BallFinder.find(in: g, params: params, roi: roi).first
     ms += Date().timeIntervalSince(s) * 1000; count += 1
     if let b { dump += String(format: "%d,%.1f,%.1f\n", i, b.x, b.y) }
     tracker.add(frame: i, pts: pts[i], ball: b.map { P2($0.x, $0.y) })

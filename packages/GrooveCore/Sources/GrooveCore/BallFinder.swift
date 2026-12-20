@@ -321,6 +321,9 @@ public struct BallFinderParams: Codable, Equatable {
     public var maxSurroundCover = 0.72
     public var stillTolerancePx = 4.0
     public var stillMinSeconds = 0.5
+    /// Centre below the half-size grid step: "none" (validated Milestone 2 centre) or "vpeak" (V-shaped peak of the
+    /// distance map), as lab/ballfinder.py subpixel_centre. Being tried in Milestone 6.
+    public var subpixel = "none"
     public init() {}
 }
 
@@ -411,7 +414,19 @@ public enum BallFinder {
             let cover = Double(ringOn) / Double(ringN)
             if cover > p.maxSurroundCover { continue }
             let contrast = (insideSum / Double(insideN) - lo) / span
-            out.append(BallCandidate(x: Double(cx) / p.scale, y: Double(cy) / p.scale, diameter: 2 * rd / p.scale,
+            var fx = Double(cx), fy = Double(cy)
+            if p.subpixel == "vpeak" {
+                func val(_ y: Int, _ x: Int) -> Double {
+                    (0..<w).contains(x) && (0..<h).contains(y) && labels[y * w + x] == lab ? Double(dist[y * w + x]) : 0
+                }
+                func off(_ fm: Double, _ f0: Double, _ fp: Double) -> Double {
+                    let den = 2 * (f0 - min(fm, fp))
+                    return den > 0 ? min(0.5, max(-0.5, (fp - fm) / den)) : 0
+                }
+                fx += off(val(cy, cx - 1), val(cy, cx), val(cy, cx + 1))
+                fy += off(val(cy - 1, cx), val(cy, cx), val(cy + 1, cx))
+            }
+            out.append(BallCandidate(x: fx / p.scale, y: fy / p.scale, diameter: 2 * rd / p.scale,
                                      surroundCover: cover, contrast: contrast))
         }
         return out.sorted { $0.score > $1.score }
