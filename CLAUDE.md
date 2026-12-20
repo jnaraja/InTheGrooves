@@ -118,6 +118,9 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   iPhone check (002414Z + Iphone_check.mov, 240 fps): INCONCLUSIVE on the 8'->6' 2% rule (3 long rolls only; the
   8' tick is blurred in the edge-on view: one fit passes 3/3, another fails 2/3). 7'->6' within 2% in 3/3 either way;
   clocks agree to 0.016% over 57 s. Re-record with the phone raised or upright markers at the foot lines.
+  Second try (012216Z + iphone_check2.mov, phone raised): PASS on 2 scoreable rolls (8'->6' +0.44/+0.57%); all 11
+  foot-to-foot intervals within 1.54%. Long rolls only for the rule; one session. Needed WARM_EDGE 70 in darker,
+  warmer light (check only). Overhead camera ~11 px off since card clip 233040Z: recalibrate before position work.
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),

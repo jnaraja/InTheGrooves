@@ -1,6 +1,25 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-20: iPhone speed check, second try (overhead 012216Z + iphone_check2.mov, 240 fps; phone raised so the
+  ticks show as clear crosses). Same rule, set before the first try: each roll's 8'->6' time, overhead vs iPhone,
+  within 2%. Result: PASS on the 2 rolls that could be scored: +0.44% and +0.57% (focal 1460 px; 0.01-0.87% for
+  focal 1400-1550). Only the 3 long rolls reach 6'; roll 7's overhead 8' crossing falls in a 5-frame outline dropout
+  (the check bridges at most 3 frames, a rule set before seeing results), so it is not scored.
+  All 11 foot-to-foot intervals (8'->7' on 6 rolls, 7'->6' on 3, 8'->6' on 2) agree within 1.54% at any focal tried;
+  8'->7' within 0.51%. Clocks: the ball's 7' crossings over 44.5 s give slope 1.00011, scatter within +/-4.4 ms.
+  How: tick/line crossings fitted in the iPhone picture (lab/iphone_check/ticks2.py); the phone's pose solved from the
+  6 crossings (mapped to mat mm by the overhead calibration) with an assumed focal and centre; the ball's centre
+  (21.3 mm up) projected at each overhead foot-line crossing point; iPhone time when the ball's image centre passes it.
+  Solved phone position 832 mm from the near line (tape ~813) and 165 mm up. Resting balls within the tick range
+  fit to 0.3-5 px; rests beyond 6' near the picture's edge miss by 10-24 px (lens bending, not modelled).
+  Conditions: room darker and warmer (median V 19-34); the ball's R-B rose to ~40-46, at ballrefine's WARM_EDGE 40, so
+  this check uses 70 (ballrefine.py unchanged; outline fit worked on only 248 frames at 40). Overhead camera ~11 px
+  off since card clip 233040Z (foot lines found in the clip itself; timing barely affected; recalibrate before
+  position work). Narrow: 2 rolls, one session, ~0.33-0.8 m/s.
+  Meaning for the ramp result (000904Z): overhead travel times agree with the iPhone, so the failed sqrt(height)
+  ratios most likely come from the ramp (sliding, geometry), not the speed measurement. The slow 1 in rolls were
+  not covered by this check.
 - 2026-12-20: iPhone slow-motion speed check (overhead 002414Z + Iphone_check.mov, 240 fps, phone on the floor
   ~813 mm from the near long line). Rule set before recording: each roll's 8'->6' time, overhead vs iPhone, within 2%.
   Scripts: lab/iphone_check/ (iph_track.py, ov_cross.py, iph_cmp.py; tick columns read by eye).
