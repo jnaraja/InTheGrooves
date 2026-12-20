@@ -1,6 +1,22 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-20: lab/speed_at_line.py: each roll's speed as it crosses one foot line (quadratic over +/-0.15 s; joins
+  outline dropouts of up to 3 frames; --warm sets ballrefine's warm edge, track cached per value). Used on the three
+  ramp sessions 000904Z, 002414Z, 012216Z (heights 1 / 2.5 / 4 in, three releases each, in that order: Jonathan).
+  Rules set before running: same-height rolls within 3% in each session; each height's mean within 3% across sessions.
+  Speed at 8' (m/s):        1 in                 2.5 in              4 in
+    000904Z            .520 .508 .511 (2.4%)  .694 .704 .698 (1.4%)  .905 .890 .877 (3.2% FAIL)
+    002414Z            .534 .539 .545 (2.0%)  .728 .723 .717 (1.5%)  .909 .920 (1.2%; 1 roll skipped)
+    012216Z (warm 70)  .505 .526 (4.1% FAIL)  .686 .696 (1.5%)       .890 (alone)
+  Within-session: 6 PASS, 2 FAIL, 1 not scoreable. The .505 roll has a poor fit (rms 1.87 mm; others 0.1-0.7 mm).
+  Across sessions: 1 in 5.1% FAIL, 2.5 in 4.5% FAIL, 4 in 2.7% PASS; 002414Z is 3-5% faster at 1 and 2.5 in.
+  Overhead timing matched the iPhone in 012216Z (and in 002414Z where the ticks were readable), so the session
+  difference is most likely the ramp setup or release, not the camera; not proven.
+  Same clip 000904Z, launch fit vs fixed line: repeat spreads 2.1/3.0/5.9% -> 2.4/1.4/3.2%.
+  Reported only: v^2 at 8' (means) 0.273 / 0.496 / 0.807 for 1 / 2.5 / 4 in: steps of 0.223 and 0.311 per 1.5 in,
+  not linear in height as a constant slowing-down would give; unexplained (skid after the ramp is one candidate).
+  Speed at 8' is not launch speed, so the energy-limit question for the 1 in rolls stays open.
 - 2026-12-20: iPhone speed check, second try (overhead 012216Z + iphone_check2.mov, 240 fps; phone raised so the
   ticks show as clear crosses). Same rule, set before the first try: each roll's 8'->6' time, overhead vs iPhone,
   within 2%. Result: PASS on the 2 rolls that could be scored: +0.44% and +0.57% (focal 1460 px; 0.01-0.87% for

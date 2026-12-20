@@ -121,6 +121,9 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   Second try (012216Z + iphone_check2.mov, phone raised): PASS on 2 scoreable rolls (8'->6' +0.44/+0.57%); all 11
   foot-to-foot intervals within 1.54%. Long rolls only for the rule; one session. Needed WARM_EDGE 70 in darker,
   warmer light (check only). Overhead camera ~11 px off since card clip 233040Z: recalibrate before position work.
+  Speed at a fixed line (lab/speed_at_line.py, three ramp sessions): same-height repeats within 3% in 6 of 8 groups;
+  across sessions 1 in 5.1% and 2.5 in 4.5% FAIL, 4 in 2.7% PASS (one session 3-5% faster: ramp setup likely).
+  v^2 at 8' not linear in height (unexplained). Launch-speed energy question still open.
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
