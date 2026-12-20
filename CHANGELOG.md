@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-20: Milestone 5 closed with measured limits (Jonathan). Tag v0.8-speed. Open items carried forward: outline
+  fit needs WARM_EDGE 70 in evening light (default 40); launch speed off the putter not validated; ramp's lowest mark
+  13% over the rolling limit (unexplained); balltrack.moving_runs splits runs at single-frame dropouts.
 - 2026-12-20: Jonathan accepted 7 scoreable putts instead of the 8 the rule asked for (his decision, after seeing the
   results). Overhead foot-to-foot timing: Validated, narrowly: 7 putts within 0.46% of the iPhone (rule 2%). Limits:
   one mount, dark evening room with WARM_EDGE 70, firm putts only (8'->6' in 0.75-1.26 s), the 8'-6' stretch.

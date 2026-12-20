@@ -109,7 +109,7 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   17.8 mm; all four within 1.1 mm of that. Box validation 204358Z: FAIL 14/17; 8'-5' 14/15 within 2.5 mm; 9'
   failed, cause unknown (not the box hiding the ball: the fit was right there).
 
-- Milestone 5 rolling ball speed: In development. Overhead foot-to-foot timing (lab/iphone_check method,
+- Milestone 5 rolling ball speed: closed with measured limits (2026-12-20; Jonathan chose to move on). Overhead foot-to-foot timing (lab/iphone_check method,
   lab/speed_at_line.py): Validated, narrowly (2026-12-20): 7 putts, 8'->6' within 0.46% of iPhone 240 fps (rule 2%);
   the rule asked for 8 putts, Jonathan accepted 7. Limits: one mount, dark evening room (WARM_EDGE 70), firm putts
   (8'->6' in 0.75-1.26 s), 8'-6' stretch only. Launch speed (balltrack.py) not validated.

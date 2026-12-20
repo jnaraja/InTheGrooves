@@ -13,7 +13,9 @@ starting with the Dance Floor Putting Lab.
 | Milestone 1A: Sound Check probe | Tested (1080p60 on the OBSBOT, three lighting runs) |
 | Milestone 1B: live preview and recording app | Tested (Groove Lab records 1080p60 HEVC, 0 missed frames) |
 | Milestone 2: stationary ball finder | Validated on two room-light clips; Swift port Tested; live in Groove Lab |
-| Milestone 3: calibration card | In development (card v1 generated; AprilTag 36h11) |
+| Milestone 3: mat calibration (card slid along the mat) | Tested, closed with limits (middle feet within 1 mm; 9' end ~3 mm long) |
+| Milestone 4: ball positions in mm | Tested, closed with limits (8' to 5' within 2.5 mm, 14/15 rests) |
+| Milestone 5: rolling ball speed (Python lab) | Closed; overhead timing Validated narrowly (7 putts within 0.46% of iPhone slow motion) |
 
 ## Layout
 
