@@ -1,6 +1,21 @@
 # Changelog
 
 ## Unreleased
+- 2026-12-20: Ramp-foot session (overhead 014813Z + ramp_foot_iphone.mov, 240 fps side view at the ramp's end; tape
+  marks and ruler release). 7 rolls seen (3 x 1 in, 3 x 2.5 in, 1 x 4 in); iPhone recording ends after the 4 in roll.
+  Rules set before: (1) slide: spin x radius vs speed within 5%; (2) launch speed vs the rolling-energy limit; (3) same-
+  height rolls within 3% at 8' (overhead).
+  (1) NOT SCOREABLE: no alignment line visible on the ball in the iPhone view.
+  (2) NOT SCOREABLE yet: release heights above the mat, ramp length and mat thickness not supplied.
+  (3) Overhead picture very dark (median V 19; outline fit 6/40 frames at WARM_EDGE 40, 31/40 at 70): 2.5 in
+  0.723 / 0.706 m/s (2.4%, PASS, 2 rolls); 1 in rolls all skipped (dropouts at 8'); 4 in one roll 0.917.
+  Seen in the iPhone (lab/ramp_foot/: bluish-only ball mask, outline circle per frame, ball diameter as the ruler):
+  the ramp is a board whose lower end sits above the mat; the ball drops off its edge and hops ~6-8 px (~4-5 mm) on
+  6 of 7 rolls. Speed in the first 0.06-0.16 s after landing: 1 in 0.695 / 0.698 / 0.627, 2.5 in 0.812 / 0.843 /
+  0.869, 4 in 1.325 m/s. Slow-down in that window -0.6 to +0.5 m/s^2: no sign of a long skid (a sliding ball would
+  lose ~2-4 m/s^2), but the measurement is noisy (ruler from the ball's size varies ~15% between rolls; framing drifts;
+  ball blurred). Ratios 2.5/1 in 1.22, 4/1 in 1.91 (sqrt: 1.58, 2.00): the 2.5 in group is low here too, as in every
+  session; points to the marked heights, not the camera. Not proven.
 - 2026-12-20: lab/speed_at_line.py: each roll's speed as it crosses one foot line (quadratic over +/-0.15 s; joins
   outline dropouts of up to 3 frames; --warm sets ballrefine's warm edge, track cached per value). Used on the three
   ramp sessions 000904Z, 002414Z, 012216Z (heights 1 / 2.5 / 4 in, three releases each, in that order: Jonathan).

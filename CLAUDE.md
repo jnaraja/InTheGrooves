@@ -124,6 +124,9 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   Speed at a fixed line (lab/speed_at_line.py, three ramp sessions): same-height repeats within 3% in 6 of 8 groups;
   across sessions 1 in 5.1% and 2.5 in 4.5% FAIL, 4 in 2.7% PASS (one session 3-5% faster: ramp setup likely).
   v^2 at 8' not linear in height (unexplained). Launch-speed energy question still open.
+  Ramp-foot session (014813Z + ramp_foot_iphone.mov): spin not measurable (no line visible); ball hops ~4-5 mm off the
+  board's raised end; no sign of a long skid (noisy). 2.5 in group low in every session: suspect the marked heights.
+  Needs ramp measurements above the mat (release marks, board end, mat thickness).
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
