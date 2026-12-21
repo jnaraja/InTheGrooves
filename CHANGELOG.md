@@ -41,6 +41,10 @@
   live-sim on 050035Z (dev): same 3 putts and frames as putt-check --local --subpixel vpeak, 8'->6' within 0.0001 s.
   At recorded pace on this Mac: 184 of 2146 frames skipped (behind) before the every-3rd-frame rule, 29 after; both
   runs with the Mac busy (load average 5-11, Spotlight indexing), so not a measure of keeping up. GrooveCore tests pass.
+- 2026-12-21: Camera moved (Jonathan); new card clip 040139Z (dev). lab/matcal.py: 16 stops, corners rms 0.469 mm,
+  camera 1129 mm up over pixel (926, 833). matcal_check on its own clip: gaps 308.1/304.5/306.0/303.5 mm FAIL (the
+  9'-8' gap long again, as in every fit since Milestone 3), span 1222.1 vs 1219.2 PASS. 8'->6' (the timed stretch):
+  610.5 vs 609.6 mm, +0.15%. Calibration for the live readout: lab/out/2026-12-21T040139Z_card/matcal.json.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
