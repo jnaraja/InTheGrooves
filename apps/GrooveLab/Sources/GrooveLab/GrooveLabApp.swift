@@ -116,6 +116,73 @@ struct BallOverlay: View {
     }
 }
 
+/// Foot lines the putt readout found (labelled in feet) and the ball it is following.
+struct PuttOverlay: View {
+    let state: LivePuttState?
+
+    var body: some View {
+        GeometryReader { geo in
+            if let s = state, s.frameWidth > 0 {
+                let k = geo.size.width / CGFloat(s.frameWidth)
+                ForEach(s.lines, id: \.feet) { ln in
+                    Path { p in
+                        p.move(to: CGPoint(x: ln.mark.top.x * k, y: ln.mark.top.y * k))
+                        p.addLine(to: CGPoint(x: ln.mark.bottom.x * k, y: ln.mark.bottom.y * k))
+                    }
+                    .stroke(ln.feet == 8 || ln.feet == 6 ? Color.cyan : Color.cyan.opacity(0.5), lineWidth: 2)
+                    Text("\(ln.feet)'").font(.caption.bold()).padding(2)
+                        .background(.black.opacity(0.6)).foregroundStyle(.cyan)
+                        .position(x: ln.mark.top.x * k, y: max(10, ln.mark.top.y * k - 14))
+                }
+                if let c = s.ball {
+                    let d = CGFloat(c.diameter) * k + 10
+                    Circle().stroke(Color.orange, lineWidth: 2).frame(width: d, height: d)
+                        .position(x: CGFloat(c.x) * k, y: CGFloat(c.y) * k)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// The last putt in large type: 8'->6' time and speed at 8', both measured.
+struct PuttReadout: View {
+    let row: LabModel.PuttRow?
+    let phase: LivePuttState.Phase?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            switch phase {
+            case .findingLines(let n)?:
+                Text("Finding foot lines \(n)/40: keep the mat clear").font(.headline)
+            case .failed(let why)?:
+                Text(why).font(.headline).foregroundStyle(.red)
+            default:
+                if let r = row?.result {
+                    HStack(alignment: .firstTextBaseline, spacing: 18) {
+                        value("8'→6'", r.time8to6.map { String(format: "%.3f s", $0) } ?? "not timed")
+                        value("Speed at 8'", r.speedAt8.map { String(format: "%.2f m/s", $0) } ?? "not timed")
+                    }
+                    Text("measured").font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Text("Ready: putt from behind 8' past 6'").font(.headline)
+                }
+            }
+        }
+        .padding(10)
+        .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 8))
+        .foregroundStyle(.white)
+        .padding(10)
+    }
+
+    private func value(_ name: String, _ v: String) -> some View {
+        VStack(alignment: .leading) {
+            Text(name).font(.caption).foregroundStyle(.white.opacity(0.7))
+            Text(v).font(.system(size: 30, weight: .bold).monospacedDigit())
+        }
+    }
+}
+
 struct LabView: View {
     @ObservedObject var model: LabModel
     @State private var now = Date()
@@ -129,6 +196,10 @@ struct LabView: View {
                     .aspectRatio(16.0 / 9.0, contentMode: .fit)
                     .overlay { MatRegionOverlay(region: $model.matRegion, drawing: drawingMat) { drawingMat = false } }
                     .overlay { if model.showBall { BallOverlay(state: model.liveBall) } }
+                    .overlay { if model.puttActive { PuttOverlay(state: model.puttState) } }
+                    .overlay(alignment: .bottomLeading) {
+                        if model.puttActive { PuttReadout(row: model.putts.first, phase: model.puttState?.phase) }
+                    }
                     .overlay(alignment: .topLeading) {
                         if model.isRecording {
                             Label("REC \(elapsed)", systemImage: "record.circle.fill")
@@ -167,12 +238,24 @@ struct LabView: View {
             if model.showBall {
                 stat("Ball finder", model.liveBall.map { String(format: "%.0f fps, %.0f ms", $0.analysedFPS, $0.lastAnalysisMs) } ?? "-")
             }
+            if model.puttActive, let st = model.puttState?.stats {
+                stat("Putt timer", String(format: "%.1f ms avg, %.0f max", st.searchMeanMs, st.searchMaxMs))
+                stat("Skipped (behind)", "\(st.skipped) of \(st.frames)")
+            }
             if model.tooDark {
                 Text(String(format: "Too dark: needs at least %.0f", LightCheck.minimumMatLuma)).foregroundStyle(.red).bold()
             }
             if stalled { Text("No frames for 0.5 s").foregroundStyle(.red).bold() }
         }
         .font(.callout.monospacedDigit())
+    }
+
+    private func pickCalibration() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.canChooseDirectories = false
+        if let root = model.repoRoot { panel.directoryURL = root.appendingPathComponent("lab/out") }
+        if panel.runModal() == .OK, let url = panel.url { model.loadCalibration(url) }
     }
 
     private func stat(_ name: String, _ value: String) -> some View {
@@ -205,6 +288,31 @@ struct LabView: View {
                 Toggle("Show ball live", isOn: $model.showBall)
                 Text("Checks some frames, not all (about 26 ms each in a release build). Run with `swift run -c release GrooveLab`; a debug build is much slower.")
                     .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Putt readout") {
+                Button("Load calibration...") { pickCalibration() }
+                Text(model.calibrationURL.map { "Calibration: \($0.deletingLastPathComponent().lastPathComponent)" }
+                     ?? "No calibration loaded. Use the matcal.json from a card clip at this camera position.")
+                    .font(.caption).foregroundStyle(.secondary)
+                HStack {
+                    Button(model.puttActive ? "Find lines again" : "Start putt readout") { model.startPuttReadout() }
+                        .disabled(model.puttBlocker != nil || model.isFinishing)
+                    Button("Stop") { model.stopPuttReadout() }.disabled(!model.puttActive)
+                }
+                if let why = model.puttBlocker {
+                    Text(why).font(.caption).foregroundStyle(.orange)
+                } else {
+                    Text("Start finds the foot lines (keep the mat clear ~4 s), then times each putt 2 s after it passes 6'. "
+                         + "Putts are also saved to data/live.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                ForEach(model.putts.prefix(8)) { p in
+                    Text(String(format: "%@   8'→6' %@   speed at 8' %@",
+                                p.when.formatted(date: .omitted, time: .standard),
+                                p.result.time8to6.map { String(format: "%.3f s", $0) } ?? "-",
+                                p.result.speedAt8.map { String(format: "%.2f m/s", $0) } ?? "-"))
+                        .font(.caption.monospacedDigit())
+                }
             }
             Section("Mat area") {
                 HStack {

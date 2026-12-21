@@ -319,6 +319,9 @@ public struct BallFollower {
 
     public init(roi: PixelRect) { self.roi = roi }
 
+    /// True while it has a ball to follow (the next search uses the small window).
+    public var isFollowing: Bool { last != nil }
+
     public mutating func find(in gray: GrayImage) -> BallCandidate? {
         if let l = last {
             let c = l + velocity

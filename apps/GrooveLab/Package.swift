@@ -51,5 +51,11 @@ let package = Package(
             dependencies: [.product(name: "GrooveCore", package: "GrooveCore")],
             path: "Sources/putt-check"
         ),
+        // Live putt readout fed from a recorded clip (checks the live path without the camera).
+        .executableTarget(
+            name: "live-sim",
+            dependencies: [.product(name: "GrooveCore", package: "GrooveCore")],
+            path: "Sources/live-sim"
+        ),
     ]
 )

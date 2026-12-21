@@ -1,0 +1,77 @@
+// live-sim: feeds a recorded overhead clip through LivePuttTimer (the Groove Lab putt readout) as if it came from
+// the camera, to check the live path before using the camera.
+//   swift run -c release live-sim <clip.mov> --cal <matcal.json> [--realtime]
+// --realtime offers frames at their recorded pace (60 fps), so skipped frames show whether it keeps up on this
+// Mac; without it, frames are offered as fast as the timer takes them (no skips: same answers as putt-check
+// --local --subpixel vpeak, apart from the foot lines being found from the first ~4 s instead of the whole clip).
+// Times are the movie's stamps, so compare 8'->6' times, not crossing times.
+import AVFoundation
+import Foundation
+import GrooveCore
+
+let args = CommandLine.arguments
+func option(_ name: String) -> String? {
+    guard let i = args.firstIndex(of: name), i + 1 < args.count else { return nil }
+    return args[i + 1]
+}
+func fail(_ m: String) -> Never { FileHandle.standardError.write(Data("error: \(m)\n".utf8)); exit(2) }
+guard args.count >= 2, let calPath = option("--cal") else { fail("usage: live-sim <clip.mov> --cal <matcal.json> [--realtime]") }
+let clip = args[1]
+let realtime = args.contains("--realtime")
+let cal = try! MatCalibration.load(URL(fileURLWithPath: calPath))
+struct ClipMeta: Decodable { struct R: Decodable { let x: Int; let y: Int; let width: Int; let height: Int }; let matRegion: R }
+let meta = try! JSONDecoder().decode(ClipMeta.self, from: Data(contentsOf: URL(fileURLWithPath: (clip as NSString).deletingPathExtension + ".json")))
+let roi = PixelRect(x: meta.matRegion.x, y: meta.matRegion.y, width: meta.matRegion.width, height: meta.matRegion.height)
+
+let asset = AVURLAsset(url: URL(fileURLWithPath: clip))
+let track = asset.tracks(withMediaType: .video).first ?? { fail("no video track") }()
+let size = track.naturalSize
+let reader = try! AVAssetReader(asset: asset)
+let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+    kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange])
+reader.add(output)
+guard reader.startReading() else { fail("cannot read \(clip)") }
+
+let timer = LivePuttTimer()
+var last = LivePuttState()
+let stateLock = NSLock()
+timer.onState = { s in stateLock.lock(); last = s; stateLock.unlock() }
+var putts: [PuttResult] = []
+timer.onPutt = { r in stateLock.lock(); putts.append(r); stateLock.unlock() }
+timer.configure(cal: cal, roi: roi, frameWidth: Int(size.width), frameHeight: Int(size.height))
+timer.findLines()
+
+func current() -> LivePuttState { stateLock.lock(); defer { stateLock.unlock() }; return last }
+
+var pts0: Double?
+let host0 = hostSeconds()
+var n = 0
+var printedLines = false
+while let sb = output.copyNextSampleBuffer() {
+    let pts = CMSampleBufferGetPresentationTimeStamp(sb).seconds
+    if pts0 == nil { pts0 = pts }
+    if realtime {
+        let wait = (pts - pts0!) - (hostSeconds() - host0)
+        if wait > 0 { Thread.sleep(forTimeInterval: wait) }
+    } else {
+        // as fast as the timer goes: wait until it has caught up
+        while timer.backlogNow > 2 { Thread.sleep(forTimeInterval: 0.001) }
+    }
+    timer.offer(sb)
+    n += 1
+    let s = current()
+    if !printedLines, s.phase == .ready || { if case .failed = s.phase { return true }; return false }() {
+        print("clip frame \(n): phase \(s.phase); foot lines: " + s.lines.map { String(format: "%d' x %.1f", $0.feet, $0.mark.xMid) }.joined(separator: "; "))
+        printedLines = true
+    }
+}
+while timer.backlogNow > 0 { Thread.sleep(forTimeInterval: 0.01) }
+Thread.sleep(forTimeInterval: 0.2)
+let s = current()
+print("\(n) frames offered; timer saw \(s.stats.frames), skipped (behind) \(s.stats.skipped), not searched (no ball) \(s.stats.idle); search avg \(String(format: "%.1f", s.stats.searchMeanMs)) ms (last 2 s)")
+stateLock.lock()
+for (k, r) in putts.enumerated() {
+    print(String(format: "putt %d: frames %d-%d  8'->6' %@ s  speed at 8' %@ m/s", k + 1, r.firstFrame, r.lastFrame,
+                 r.time8to6.map { String(format: "%.4f", $0) } ?? "-", r.speedAt8.map { String(format: "%.3f", $0) } ?? "-"))
+}
+stateLock.unlock()

@@ -42,12 +42,18 @@ public struct GrayImage {
 
     /// From the luma plane of a bi-planar YUV buffer (420v or 420f). Video range is rescaled to 0-255, which
     /// matches OpenCV's BGR-to-grey on the same decoded frame to within a level or two.
-    public init?(luma pb: CVPixelBuffer) {
+    public init?(luma pb: CVPixelBuffer) { self.init(luma: pb, region: nil) }
+
+    /// As init(luma:), but only the given part of the picture (clamped to it); nil region = all of it.
+    public init?(luma pb: CVPixelBuffer, region: PixelRect?) {
         guard CVPixelBufferIsPlanar(pb), CVPixelBufferGetPlaneCount(pb) >= 2 else { return nil }
         CVPixelBufferLockBaseAddress(pb, .readOnly)
         defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
-        guard let base = CVPixelBufferGetBaseAddressOfPlane(pb, 0) else { return nil }
-        let w = CVPixelBufferGetWidthOfPlane(pb, 0), h = CVPixelBufferGetHeightOfPlane(pb, 0)
+        guard let base0 = CVPixelBufferGetBaseAddressOfPlane(pb, 0) else { return nil }
+        let fw = CVPixelBufferGetWidthOfPlane(pb, 0), fh = CVPixelBufferGetHeightOfPlane(pb, 0)
+        let rx = max(0, min(fw, region?.x ?? 0)), ry = max(0, min(fh, region?.y ?? 0))
+        let w = region.map { min(fw, $0.x + $0.width) - rx } ?? fw, h = region.map { min(fh, $0.y + $0.height) - ry } ?? fh
+        guard w > 0, h > 0 else { return nil }
         let stride = CVPixelBufferGetBytesPerRowOfPlane(pb, 0)
         let videoRange = CVPixelBufferGetPixelFormatType(pb) == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
         var lut = [UInt8](repeating: 0, count: 256)
@@ -55,7 +61,7 @@ public struct GrayImage {
             lut[v] = videoRange ? UInt8(max(0, min(255, (Double(v - 16) * 255 / 219).rounded()))) : UInt8(v)
         }
         var out = [UInt8](repeating: 0, count: w * h)
-        let src = base.assumingMemoryBound(to: UInt8.self)
+        let src = base0.assumingMemoryBound(to: UInt8.self) + ry * stride + rx
         out.withUnsafeMutableBufferPointer { dst in
             for y in 0..<h {
                 let row = src + y * stride

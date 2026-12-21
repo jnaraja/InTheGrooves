@@ -144,7 +144,8 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   and putt tracker (PuttTracker.swift, putt-check) done. Putt timing parity (lab/putt_parity.py): full search vs Python
   PASS (0.11%); following window vs full search FAIL (0.29%, rule 0.2); full search 25 ms/frame is too slow for 60 fps.
   With the finer vpeak centre (--subpixel vpeak, option; default none) both rules PASS (0.067%, 0.190%).
-  Next: clean timing run of the following window, live panel (uses vpeak), then fresh-putt validation (8+ putts, live 8'->6' within 2% of iPhone).
+  Live putt readout in Groove Lab (LivePuttTimer, Putt readout section; live-sim checks it on a clip): Implemented,
+  matches putt-check on 050035Z; not yet tried with the camera. Next: camera try (charger in, quiet Mac), then fresh-putt validation (8+ putts, live 8'->6' within 2% of iPhone).
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),

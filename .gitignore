@@ -10,3 +10,4 @@ __pycache__/
 data/clips/
 tools/soundcheck/probe-output/
 lab/out/
+data/live/

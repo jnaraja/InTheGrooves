@@ -20,6 +20,20 @@ final class LabModel: ObservableObject {
     @Published var liveBall: LiveBallState?
     @Published var showBall = true { didSet { ballTracker.setEnabled(showBall); if !showBall { liveBall = nil } } }
 
+    // Putt readout (Milestone 6)
+    struct PuttRow: Identifiable {
+        let id = UUID()
+        let when: Date
+        let result: PuttResult
+    }
+    let puttTimer = LivePuttTimer()
+    @Published var puttState: LivePuttState?
+    @Published var putts: [PuttRow] = []
+    @Published var calibration: MatCalibration?
+    @Published var calibrationURL: URL?
+    @Published var puttActive = false
+    private var puttLogURL: URL?
+
     @Published var cameras: [CameraChoice] = []
     @Published var cameraID = "" { didSet { if oldValue != cameraID { loadFormats(); loadMatRegion() } } }
     @Published var formats: [FormatChoice] = []
@@ -49,6 +63,7 @@ final class LabModel: ObservableObject {
     @Published var matRegion: CGRect? {
         didSet {
             camera.setMeterRegion(matRegion)
+            if puttActive { stopPuttReadout() }
             updateTrackerROI()
             let key = "matRegion.\(cameraID)"
             if let r = matRegion {
@@ -83,6 +98,16 @@ final class LabModel: ObservableObject {
             DispatchQueue.main.async { self?.stats = s }
         }
         camera.ballTracker = ballTracker
+        camera.puttTimer = puttTimer
+        puttTimer.onState = { [weak self] st in
+            DispatchQueue.main.async { if self?.puttActive == true { self?.puttState = st } }
+        }
+        puttTimer.onPutt = { [weak self] r in
+            DispatchQueue.main.async { self?.recordPutt(r) }
+        }
+        if let path = UserDefaults.standard.string(forKey: "calibrationPath") {
+            loadCalibration(URL(fileURLWithPath: path), quiet: true)
+        }
         ballTracker.onUpdate = { [weak self] state in
             DispatchQueue.main.async { if self?.showBall == true { self?.liveBall = state } }
         }
@@ -175,7 +200,82 @@ final class LabModel: ObservableObject {
         }
     }
 
+    // MARK: putt readout
+
+    /// A matcal.json from lab/matcal.py or matcal-swift, made from a card clip at the current camera position.
+    func loadCalibration(_ url: URL, quiet: Bool = false) {
+        do {
+            let c = try MatCalibration.load(url)
+            guard c.cameraHeightMm != nil, c.belowCameraMm != nil else {
+                if !quiet { status = "That calibration has no camera height (needed for the ball-height correction)." }
+                return
+            }
+            calibration = c
+            calibrationURL = url
+            UserDefaults.standard.set(url.path, forKey: "calibrationPath")
+            if !quiet { status = "Calibration loaded: \(url.deletingLastPathComponent().lastPathComponent)" }
+            stopPuttReadout()
+        } catch {
+            if !quiet { status = "Could not read the calibration: \(error.localizedDescription)" }
+        }
+    }
+
+    /// Why the putt readout cannot start, or nil.
+    var puttBlocker: String? {
+        if !isRunning { return "Start the camera first." }
+        guard let c = calibration else { return "Load a calibration (matcal.json) first." }
+        guard let a = camera.active else { return "Start the camera first." }
+        if c.size != [a.width, a.height] {
+            return "Calibration is for \(c.size[0])x\(c.size[1]); the camera is \(a.width)x\(a.height)."
+        }
+        if matRegion == nil { return "Draw the mat area first." }
+        return nil
+    }
+
+    /// Finds the foot lines (mat must be clear for ~4 s), then times every putt.
+    func startPuttReadout() {
+        guard puttBlocker == nil, let c = calibration, let a = camera.active, let m = matRegion else { return }
+        showBall = false  // one ball search at a time
+        let roi = PixelRect(x: Int(m.minX * CGFloat(a.width)), y: Int(m.minY * CGFloat(a.height)),
+                            width: Int(m.width * CGFloat(a.width)), height: Int(m.height * CGFloat(a.height)))
+        puttActive = true
+        puttTimer.configure(cal: c, roi: roi, frameWidth: a.width, frameHeight: a.height)
+        puttTimer.findLines()
+        if let root = repoRoot {
+            let folder = root.appendingPathComponent("data/live")
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "")
+            puttLogURL = folder.appendingPathComponent("\(stamp)_putts.csv")
+        }
+    }
+
+    func stopPuttReadout() {
+        puttTimer.stop()
+        puttActive = false
+        puttState = nil
+    }
+
+    private func recordPutt(_ r: PuttResult) {
+        putts.insert(PuttRow(when: Date(), result: r), at: 0)
+        if putts.count > 20 { putts.removeLast() }
+        guard let url = puttLogURL else { return }
+        let f = { (v: Double?) in v.map { String(format: "%.4f", $0) } ?? "" }
+        let crossings = r.crossings.keys.sorted(by: >).map { "\($0)ft=\(String(format: "%.4f", r.crossings[$0]!))" }
+            .joined(separator: " ")
+        let row = [ISO8601DateFormatter().string(from: Date()), "\(r.firstFrame)", "\(r.lastFrame)",
+                   f(r.crossings[8]), f(r.crossings[6]), f(r.time8to6), f(r.speedAt8), crossings,
+                   calibrationURL?.path ?? "", "\(puttState?.stats.skipped ?? 0)"].joined(separator: ",")
+        let header = "wall_time,first_frame,last_frame,cross_8ft_s,cross_6ft_s,time_8to6_s,speed_at_8ft_mps,all_crossings_s,calibration,skipped_so_far\n"
+        if !FileManager.default.fileExists(atPath: url.path) {
+            try? header.write(to: url, atomically: true, encoding: .utf8)
+        }
+        if let h = try? FileHandle(forWritingTo: url) {
+            h.seekToEndOfFile(); h.write((row + "\n").data(using: .utf8)!); try? h.close()
+        }
+    }
+
     func stopCamera() {
+        stopPuttReadout()
         if isRecording { stopRecording() }
         camera.stop()
         liveBall = nil

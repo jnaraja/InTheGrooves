@@ -37,6 +37,9 @@ public final class CameraSession: NSObject, AVCaptureVideoDataOutputSampleBuffer
     /// Optional live ball finder, offered every frame (it skips frames while busy).
     public var ballTracker: LiveBallTracker?
 
+    /// Optional live putt timer, offered every frame (it copies the mat area and returns at once).
+    public var puttTimer: LivePuttTimer?
+
     private let output = AVCaptureVideoDataOutput()
     private let queue = DispatchQueue(label: "groovecore.camera.frames")
     private var input: AVCaptureDeviceInput?
@@ -147,6 +150,7 @@ public final class CameraSession: NSObject, AVCaptureVideoDataOutputSampleBuffer
         let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds
         recorder?.append(sampleBuffer, arrival: arrival)
         ballTracker?.offer(sampleBuffer)
+        puttTimer?.offer(sampleBuffer)
 
         stats.framesTotal += 1
         stats.lastFrameHostTime = arrival

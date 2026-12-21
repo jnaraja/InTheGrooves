@@ -29,6 +29,18 @@
   frame with the Mac heavily loaded (load average ~12, later 16-30, from outside these runs; OBSBOT Center 40-70% of a
   core; on battery). A rerun of 050035Z: 32.9 ms. Quiet runs earlier the same day: 6-16 ms. The real test is the live
   panel's own count of frames it could not keep up with (lab/out/putt_check/following_timing.txt).
+- 2026-12-20: Live putt readout in Groove Lab (status: Implemented, not yet used with the camera). GrooveCore
+  LivePuttTimer: copies only the mat area per frame on the camera queue; own queue runs the following window (vpeak),
+  steady clock and PuttTracker; finds foot lines from 40 frames over ~4 s (mat clear); with no ball found, searches
+  every 3rd frame only; if more than 8 frames behind, skips the search and counts it ("Skipped (behind)").
+  Groove Lab: Putt readout section (load matcal.json, refused if its picture size differs from the camera's),
+  foot lines and followed ball drawn on the preview, large readout (8'->6', speed at 8', marked measured), each putt
+  appended to data/live/<start>_putts.csv (git-ignored). GrayImage(luma:region:) copies part of a frame.
+  Bugs found with the new live-sim tool (recorded clip fed through LivePuttTimer) and fixed: picks after the 40th
+  could reset the phase to "finding lines"; frames during the clean-mat step went unnumbered.
+  live-sim on 050035Z (dev): same 3 putts and frames as putt-check --local --subpixel vpeak, 8'->6' within 0.0001 s.
+  At recorded pace on this Mac: 184 of 2146 frames skipped (behind) before the every-3rd-frame rule, 29 after; both
+  runs with the Mac busy (load average 5-11, Spotlight indexing), so not a measure of keeping up. GrooveCore tests pass.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
