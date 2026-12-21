@@ -25,6 +25,10 @@
   0.190% (rule 0.2; narrow). All 17 rolls found by both searches. Search times in this run are not usable (the Mac was
   busy: 122-690 ms on 4 clips); the two clean clips gave 6.4 and 13.0 ms following, 26 ms full. GrooveCore tests pass.
   Output: lab/out/putt_check/subpix_eval.txt, putt_parity_vpeak.txt.
+- 2026-12-20: Timing of the following window (vpeak) on its own, 6 clips: NOT MEASURED RELIABLY. 60-323 ms per
+  frame with the Mac heavily loaded (load average ~12, later 16-30, from outside these runs; OBSBOT Center 40-70% of a
+  core; on battery). A rerun of 050035Z: 32.9 ms. Quiet runs earlier the same day: 6-16 ms. The real test is the live
+  panel's own count of frames it could not keep up with (lab/out/putt_check/following_timing.txt).
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
