@@ -160,7 +160,8 @@ struct PuttReadout: View {
             default:
                 if let r = row?.result {
                     HStack(alignment: .firstTextBaseline, spacing: 18) {
-                        value("8'→6'", r.time8to6.map { String(format: "%.3f s", $0) } ?? "not timed")
+                        value("8'→6'", r.time8to6.map { String(format: "%.3f s", $0) }
+                              ?? (r.crossings[8] != nil && r.crossings[6] == nil ? "stopped before 6'" : "not timed"))
                         value("Speed at 8'", r.speedAt8.map { String(format: "%.2f m/s", $0) } ?? "not timed")
                     }
                     Text("measured").font(.caption).foregroundStyle(.secondary)
@@ -314,7 +315,8 @@ struct LabView: View {
                 ForEach(model.putts.prefix(8)) { p in
                     Text(String(format: "%@   8'→6' %@   speed at 8' %@",
                                 p.when.formatted(date: .omitted, time: .standard),
-                                p.result.time8to6.map { String(format: "%.3f s", $0) } ?? "-",
+                                p.result.time8to6.map { String(format: "%.3f s", $0) }
+                                    ?? (p.result.crossings[8] != nil && p.result.crossings[6] == nil ? "short of 6'" : "-"),
                                 p.result.speedAt8.map { String(format: "%.2f m/s", $0) } ?? "-"))
                         .font(.caption.monospacedDigit())
                 }

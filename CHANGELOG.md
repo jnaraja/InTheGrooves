@@ -52,6 +52,9 @@
   setting (9'/8'/guess, default 9'). Session 040936Z was labelled right: 4 putts, 2 complete (0.739 s / 1.04 m/s,
   0.987 s / 0.87 m/s); one 0.72 m/s putt likely stopped before 6'; one with no speed at 8'. (2) Mat light 12/255
   (rule 25): the 9'-7.5' end is nearly black, so the ball is lost before 8'. No accuracy check yet (no iPhone).
+- 2026-12-21: Second camera try (data/live/2026-12-21T041653Z) after lighting the 9' end: mat light 41, lines 9'-5'
+  labelled right (leftmost set to 9'), 0 of 3006 skipped, 5.3 ms avg. 2 slow putts (0.61, 0.56 m/s at 8') crossed
+  8' and 7' and stopped before 6': correctly not timed; the panel now says "stopped before 6'".
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
