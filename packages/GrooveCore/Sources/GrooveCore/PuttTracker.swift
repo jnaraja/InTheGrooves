@@ -91,9 +91,11 @@ public enum FootLineFinder {
 
     /// Names the marks in feet: the leftmost is 9' if it lies within 150 px of the picture's left edge, else 8'
     /// (the current mount: 9' on the left). Maps them onto the mat with the calibration.
-    public static func footLines(_ marks: [FootMark], cal: MatCalibration) -> [FootLine] {
+    /// `firstFeet` names the leftmost mark directly (the live readout asks the user; the 150 px guess failed at
+    /// the 2026-12-21 mount, where 9' sits at ~135-160 px).
+    public static func footLines(_ marks: [FootMark], cal: MatCalibration, firstFeet: Int? = nil) -> [FootLine] {
         guard let first = marks.first else { return [] }
-        let firstFt = first.xMid < 150 ? 9 : 8
+        let firstFt = firstFeet ?? (first.xMid < 150 ? 9 : 8)
         return marks.enumerated().map { i, m in
             FootLine(feet: firstFt - i, mark: m, topMm: cal.pixelsToMatMm(m.top), bottomMm: cal.pixelsToMatMm(m.bottom))
         }

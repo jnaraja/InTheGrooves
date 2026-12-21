@@ -32,6 +32,10 @@ final class LabModel: ObservableObject {
     @Published var calibration: MatCalibration?
     @Published var calibrationURL: URL?
     @Published var puttActive = false
+    /// Which foot line is leftmost in the picture (9 or 8); 0 = guess (unreliable at some mounts).
+    @Published var leftmostFeet = (UserDefaults.standard.object(forKey: "leftmostFeet") as? Int) ?? 9 {
+        didSet { UserDefaults.standard.set(leftmostFeet, forKey: "leftmostFeet") }
+    }
     private var puttLogURL: URL?
 
     @Published var cameras: [CameraChoice] = []
@@ -240,7 +244,7 @@ final class LabModel: ObservableObject {
                             width: Int(m.width * CGFloat(a.width)), height: Int(m.height * CGFloat(a.height)))
         puttActive = true
         puttTimer.configure(cal: c, roi: roi, frameWidth: a.width, frameHeight: a.height)
-        puttTimer.findLines()
+        puttTimer.findLines(leftmostFeet: leftmostFeet == 0 ? nil : leftmostFeet)
         if let root = repoRoot {
             let folder = root.appendingPathComponent("data/live")
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

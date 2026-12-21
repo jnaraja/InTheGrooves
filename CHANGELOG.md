@@ -45,6 +45,13 @@
   camera 1129 mm up over pixel (926, 833). matcal_check on its own clip: gaps 308.1/304.5/306.0/303.5 mm FAIL (the
   9'-8' gap long again, as in every fit since Milestone 3), span 1222.1 vs 1219.2 PASS. 8'->6' (the timed stretch):
   610.5 vs 609.6 mm, +0.15%. Calibration for the live readout: lab/out/2026-12-21T040139Z_card/matcal.json.
+- 2026-12-21: First live readout try with the camera (Jonathan; data/live/2026-12-21T040741Z, 040936Z; not recorded).
+  Keeps up: putt timer 5.3 ms average, 6 ms max, 0 of 6496 frames skipped (behind), 60.08 fps, 0 driver drops.
+  Problems: (1) session 040741Z named the lines one foot off (crossings logged as 7'/6'/5'/4'): the "9' if x < 150 px"
+  guess fails at this mount (9' at ~135-160 px); those 4 putts are wrong by one foot. Fixed: "Leftmost foot line"
+  setting (9'/8'/guess, default 9'). Session 040936Z was labelled right: 4 putts, 2 complete (0.739 s / 1.04 m/s,
+  0.987 s / 0.87 m/s); one 0.72 m/s putt likely stopped before 6'; one with no speed at 8'. (2) Mat light 12/255
+  (rule 25): the 9'-7.5' end is nearly black, so the ball is lost before 8'. No accuracy check yet (no iPhone).
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

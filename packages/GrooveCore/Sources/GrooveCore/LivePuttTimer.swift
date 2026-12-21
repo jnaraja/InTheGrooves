@@ -57,6 +57,7 @@ public final class LivePuttTimer {
     private var cal: MatCalibration?
     private var localROI: PixelRect?
     private var originQ = P2(0, 0)
+    private var firstFeet: Int?
     private var tracker: PuttTracker?
     private var follower: BallFollower?
     private var state = LivePuttState()
@@ -87,7 +88,8 @@ public final class LivePuttTimer {
     }
 
     /// Collect a clean picture of the mat (40 frames over ~4 s; keep the mat clear) and find the foot lines.
-    public func findLines() {
+    public func findLines(leftmostFeet: Int? = nil) {
+        queue.async { [self] in firstFeet = leftmostFeet }
         lock.lock(); running = false; lineFrames = 1; lock.unlock()
         queue.async { [self] in
             picked = []; wantLines = true; tracker = nil; follower = nil
@@ -140,7 +142,7 @@ public final class LivePuttTimer {
             return FootMark(xMid: m.xMid + d.x, yMid: m.yMid + d.y, top: m.top + d, bottom: m.bottom + d)
         }
         picked = []
-        let lines = FootLineFinder.footLines(marks, cal: cal)
+        let lines = FootLineFinder.footLines(marks, cal: cal, firstFeet: firstFeet)
         state.lines = lines
         let feet = Set(lines.map(\.feet))
         guard feet.contains(8), feet.contains(6) else {

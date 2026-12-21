@@ -294,6 +294,11 @@ struct LabView: View {
                 Text(model.calibrationURL.map { "Calibration: \($0.deletingLastPathComponent().lastPathComponent)" }
                      ?? "No calibration loaded. Use the matcal.json from a card clip at this camera position.")
                     .font(.caption).foregroundStyle(.secondary)
+                Picker("Leftmost foot line", selection: $model.leftmostFeet) {
+                    Text("9'").tag(9)
+                    Text("8'").tag(8)
+                    Text("Guess").tag(0)
+                }
                 HStack {
                     Button(model.puttActive ? "Find lines again" : "Start putt readout") { model.startPuttReadout() }
                         .disabled(model.puttBlocker != nil || model.isFinishing)
