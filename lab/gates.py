@@ -1,0 +1,115 @@
+"""No-paint putt timing (Milestone 7, 2026-12-22): virtual gates measured from where the ball started.
+
+Gates are distances from the ball's rest point before the putt (default 1 ft and 3 ft, Jonathan 2026-12-22), in mat
+millimetres from the card calibration; the painted foot lines are not used. Distance = straight line from the start
+point to the ball's contact point (ball-height corrected), so the putt may go in any direction. Reported per putt:
+time from gate 1 to gate 2 and speed at gate 1 (quadratic of distance vs time over +/-0.15 s), both measured.
+
+    lab/.venv/bin/python -I lab/gates.py <clip.mov> --cal <matcal.json> [--det detections_vpeak.csv]
+
+Positions come from the ball finder's detections (run_ballfinder.py; the live readout uses --subpixel vpeak).
+"""
+import argparse, csv, json, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import numpy as np
+
+GATES_MM = (304.8, 914.4)
+MOVING_MM = 2.0      # per frame, as the foot-line timing
+MAX_GAP = 3          # frames
+MIN_FRAMES = 6
+MIN_TRAVEL_MM = 200  # a putt must get this far from its start
+REST_S = 0.5         # rest point: positions in this time before the putt starts ...
+REST_TOL_MM = 4.0    # ... within this of their median
+REST_MIN = 5
+FIT_HALF_S = 0.15
+
+
+def moving_runs(rows):
+    """rows: (frame, x_mm, y_mm) in frame order -> runs (lists of rows) moving > MOVING_MM/frame, gaps <= MAX_GAP."""
+    out, cur = [], []
+    for a, b in zip(rows, rows[1:]):
+        df = b[0] - a[0]
+        if df <= MAX_GAP and np.hypot(b[1] - a[1], b[2] - a[2]) / df > MOVING_MM:
+            if not cur:
+                cur.append(a)
+            cur.append(b)
+        else:
+            if len(cur) >= MIN_FRAMES:
+                out.append(cur)
+            cur = []
+    if len(cur) >= MIN_FRAMES:
+        out.append(cur)
+    return out
+
+
+def rest_point(rows, first_frame, times):
+    """Median contact point while the ball sat still just before `first_frame`; None if it was not seen at rest."""
+    t1 = times[first_frame]
+    P = np.array([[r[1], r[2]] for r in rows if r[0] < first_frame and t1 - times[r[0]] <= REST_S])
+    if len(P) < REST_MIN:
+        return None
+    m = np.median(P, 0)
+    near = P[np.hypot(*(P - m).T) <= REST_TOL_MM]
+    return np.median(near, 0) if len(near) >= REST_MIN else None
+
+
+def measure(run, p0, times, gates=GATES_MM):
+    """Gate crossing times (steady s), time between the first two gates, speed at the first gate (m/s)."""
+    fr = np.array([q[0] for q in run]); P = np.array([[q[1], q[2]] for q in run]); t = times[fr]
+    d = np.hypot(*(P - p0).T)
+    cross, points = {}, {}
+    for g in gates:
+        j = np.nonzero((d[:-1] < g) & (d[1:] >= g))[0]
+        if len(j):
+            j = j[0]; f = (g - d[j]) / (d[j + 1] - d[j])
+            cross[g] = float(t[j] + f * (t[j + 1] - t[j]))
+            points[g] = (P[j] + f * (P[j + 1] - P[j])).tolist()
+    g1, g2 = gates[0], gates[1]
+    dt = cross[g2] - cross[g1] if g1 in cross and g2 in cross else None
+    v1 = None
+    if g1 in cross:
+        w = np.abs(t - cross[g1]) <= FIT_HALF_S
+        if w.sum() >= 10 and t[w].min() <= cross[g1] - 0.8 * FIT_HALF_S and t[w].max() >= cross[g1] + 0.8 * FIT_HALF_S:
+            v1 = float(np.polyfit(t[w] - cross[g1], d[w], 2)[1] / 1000)
+    return dict(first=int(fr[0]), last=int(fr[-1]), start_mm=p0.tolist(), cross=cross, points=points, dt=dt, v1=v1,
+                travel_mm=float(d.max()))
+
+
+def putts(rows, times, gates=GATES_MM):
+    """All putts in a clip: rows (frame, x_mm, y_mm) of ball contact points, times = steady time per frame."""
+    out = []
+    for run in moving_runs(rows):
+        p0 = rest_point(rows, run[0][0], times)
+        if p0 is None:
+            continue  # no rest seen before it: not a putt from a placed ball (or the ball was hidden)
+        P = np.array([[q[1], q[2]] for q in run])
+        if np.hypot(*(P - p0).T).max() < MIN_TRAVEL_MM:
+            continue
+        out.append(measure(run, p0, times, gates))
+    return out
+
+
+def main():
+    from ballmm import ball_on_mat_mm
+    from frametiming import load_pts, steady_times
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("clip")
+    ap.add_argument("--cal", required=True)
+    ap.add_argument("--det", default="detections_vpeak.csv")
+    a = ap.parse_args()
+    cal = json.load(open(a.cal))
+    base = os.path.splitext(a.clip)[0]
+    times, _, _ = steady_times(load_pts(base + ".frames.csv"))
+    det = [r for r in csv.DictReader(open(f"lab/out/{os.path.basename(base)}/{a.det}")) if r["x_px"]]
+    mm = ball_on_mat_mm(cal, np.array([[float(r["x_px"]), float(r["y_px"])] for r in det]))
+    rows = [(int(r["frame"]), *m) for r, m in zip(det, mm)]
+    g1, g2 = GATES_MM
+    for k, p in enumerate(putts(rows, times)):
+        print(f"putt {k + 1}: frames {p['first']}-{p['last']}  rolled {p['travel_mm']:.0f} mm  "
+              f"1'->3' {p['dt']:.4f} s" if p["dt"] else f"putt {k + 1}: frames {p['first']}-{p['last']}  "
+              f"rolled {p['travel_mm']:.0f} mm  1'->3' -", end="")
+        print(f"  speed at 1' {p['v1']:.3f} m/s" if p["v1"] else "  speed at 1' -")
+
+
+if __name__ == "__main__":
+    main()

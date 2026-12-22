@@ -71,6 +71,17 @@
   Limits: one session, one mount, room light plus a lamp on the 9' end, 8'-6' stretch on the painted foot lines,
   "Leftmost foot line" set by hand. Earlier attempts 040117Z and 040406Z not used.
 - 2026-12-22: Milestone 6 closed (Jonathan). Tag v0.9-live. Next agreed: no-paint timing (virtual gates in mat mm).
+- 2026-12-22: Milestone 7 no-paint timing started (plan approved by Jonathan): gates measured from where the ball
+  started, at 1 ft and 3 ft (Jonathan: "3 ft"; read as the second gate at 3 ft, 2 ft timed like 8'->6'). Readout:
+  1'->3' time and speed at 1', measured; straight-line distance from the rest point, any direction, no paint.
+  Step 1: lab/gates.py + lab/test_gates.py. Synthetic rule (noise-free within 0.1%): PASS, time 0.005%, speed 0.001%.
+  With 1 mm position noise per frame (no rule): time up to 1.07% (rms 0.23%), speed up to 0.87%.
+  Step 2: lab/gates_iphone.py on the Milestone 5 putt sessions (dev; vpeak detections; phone pose from the ticks in
+  the checker only). Rule (every scoreable putt within 2%, >= 7): PASS, 7 scored, worst 1.15% (putt at frame 4783,
+  +1.04/+1.08/+1.15%); others within 0.50%. Not the same 7 as Milestone 5: 4 putts had a gate where the iPhone did
+  not see the ball; one scored roll went the other way (start at the 5' end) and timed within 0.18%.
+  Found: without paint there is no forward direction, so a ball rolled back to the golfer counts as a putt
+  (050035Z frame 1542). Output lab/out/iphone_check/gates_iphone.txt.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
