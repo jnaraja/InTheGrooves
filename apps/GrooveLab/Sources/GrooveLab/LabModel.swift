@@ -21,10 +21,20 @@ final class LabModel: ObservableObject {
     @Published var showBall = true { didSet { ballTracker.setEnabled(showBall); if !showBall { liveBall = nil } } }
 
     // Putt readout (Milestone 6)
+    /// One timed putt, as shown: painted lines (8'->6', speed at 8') or no-paint gates (1'->3', speed at 1').
     struct PuttRow: Identifiable {
         let id = UUID()
         let when: Date
-        let result: PuttResult
+        let timeLabel: String, speedLabel: String
+        let timeText: String, speedText: String
+    }
+    enum TimingMode: String { case paintedLines, gates }
+    @Published var timingMode = TimingMode(rawValue: UserDefaults.standard.string(forKey: "timingMode") ?? "") ?? .paintedLines {
+        didSet { UserDefaults.standard.set(timingMode.rawValue, forKey: "timingMode") }
+    }
+    /// The golfer's putting direction in the picture (no-paint timing ignores rolls the other way).
+    @Published var puttTowardRight = (UserDefaults.standard.object(forKey: "puttTowardRight") as? Bool) ?? true {
+        didSet { UserDefaults.standard.set(puttTowardRight, forKey: "puttTowardRight") }
     }
     let puttTimer = LivePuttTimer()
     @Published var puttState: LivePuttState?
@@ -108,6 +118,9 @@ final class LabModel: ObservableObject {
         }
         puttTimer.onPutt = { [weak self] r in
             DispatchQueue.main.async { self?.recordPutt(r) }
+        }
+        puttTimer.onGatePutt = { [weak self] r in
+            DispatchQueue.main.async { self?.recordGatePutt(r) }
         }
         if let path = UserDefaults.standard.string(forKey: "calibrationPath") {
             loadCalibration(URL(fileURLWithPath: path), quiet: true)
@@ -244,12 +257,16 @@ final class LabModel: ObservableObject {
                             width: Int(m.width * CGFloat(a.width)), height: Int(m.height * CGFloat(a.height)))
         puttActive = true
         puttTimer.configure(cal: c, roi: roi, frameWidth: a.width, frameHeight: a.height)
-        puttTimer.findLines(leftmostFeet: leftmostFeet == 0 ? nil : leftmostFeet)
+        if timingMode == .gates {
+            puttTimer.startGates(towardRight: puttTowardRight)
+        } else {
+            puttTimer.findLines(leftmostFeet: leftmostFeet == 0 ? nil : leftmostFeet)
+        }
         if let root = repoRoot {
             let folder = root.appendingPathComponent("data/live")
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "")
-            puttLogURL = folder.appendingPathComponent("\(stamp)_putts.csv")
+            puttLogURL = folder.appendingPathComponent("\(stamp)_\(timingMode == .gates ? "gates" : "putts").csv")
         }
     }
 
@@ -260,8 +277,10 @@ final class LabModel: ObservableObject {
     }
 
     private func recordPutt(_ r: PuttResult) {
-        putts.insert(PuttRow(when: Date(), result: r), at: 0)
-        if putts.count > 20 { putts.removeLast() }
+        let time = r.time8to6.map { String(format: "%.3f s", $0) }
+            ?? (r.crossings[8] != nil && r.crossings[6] == nil ? "stopped before 6'" : "not timed")
+        addRow(PuttRow(when: Date(), timeLabel: "8'→6'", speedLabel: "Speed at 8'", timeText: time,
+                       speedText: r.speedAt8.map { String(format: "%.2f m/s", $0) } ?? "not timed"))
         guard let url = puttLogURL else { return }
         let f = { (v: Double?) in v.map { String(format: "%.4f", $0) } ?? "" }
         let crossings = r.crossings.keys.sorted(by: >).map { "\($0)ft=\(String(format: "%.4f", r.crossings[$0]!))" }
@@ -269,9 +288,33 @@ final class LabModel: ObservableObject {
         let row = [ISO8601DateFormatter().string(from: Date()), "\(r.firstFrame)", "\(r.lastFrame)",
                    f(r.crossings[8]), f(r.crossings[6]), f(r.time8to6), f(r.speedAt8), crossings,
                    calibrationURL?.path ?? "", "\(puttState?.stats.skipped ?? 0)"].joined(separator: ",")
-        let header = "wall_time,first_frame,last_frame,cross_8ft_s,cross_6ft_s,time_8to6_s,speed_at_8ft_mps,all_crossings_s,calibration,skipped_so_far\n"
+        appendLog(url, header: "wall_time,first_frame,last_frame,cross_8ft_s,cross_6ft_s,time_8to6_s,speed_at_8ft_mps,all_crossings_s,calibration,skipped_so_far", row: row)
+    }
+
+    private func recordGatePutt(_ r: GateResult) {
+        let g1 = r.gatesMm[0], g2 = r.gatesMm[1]
+        let time = r.timeBetween.map { String(format: "%.3f s", $0) }
+            ?? (r.crossings[g1] != nil ? "stopped before 3'" : "not timed")
+        addRow(PuttRow(when: Date(), timeLabel: "1'→3'", speedLabel: "Speed at 1'", timeText: time,
+                       speedText: r.speedAtFirst.map { String(format: "%.2f m/s", $0) } ?? "not timed"))
+        guard let url = puttLogURL else { return }
+        let f = { (v: Double?) in v.map { String(format: "%.4f", $0) } ?? "" }
+        let row = [ISO8601DateFormatter().string(from: Date()), "\(r.firstFrame)", "\(r.lastFrame)",
+                   String(format: "%.1f", r.startMm.x), String(format: "%.1f", r.startMm.y),
+                   f(r.crossings[g1]), f(r.crossings[g2]), f(r.timeBetween), f(r.speedAtFirst),
+                   String(format: "%.0f", r.travelMm), puttTowardRight ? "right" : "left",
+                   calibrationURL?.path ?? "", "\(puttState?.stats.skipped ?? 0)"].joined(separator: ",")
+        appendLog(url, header: "wall_time,first_frame,last_frame,start_x_mm,start_y_mm,cross_1ft_s,cross_3ft_s,time_1to3_s,speed_at_1ft_mps,travel_mm,toward,calibration,skipped_so_far", row: row)
+    }
+
+    private func addRow(_ row: PuttRow) {
+        putts.insert(row, at: 0)
+        if putts.count > 20 { putts.removeLast() }
+    }
+
+    private func appendLog(_ url: URL, header: String, row: String) {
         if !FileManager.default.fileExists(atPath: url.path) {
-            try? header.write(to: url, atomically: true, encoding: .utf8)
+            try? (header + "\n").write(to: url, atomically: true, encoding: .utf8)
         }
         if let h = try? FileHandle(forWritingTo: url) {
             h.seekToEndOfFile(); h.write((row + "\n").data(using: .utf8)!); try? h.close()

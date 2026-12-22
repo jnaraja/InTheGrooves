@@ -39,6 +39,8 @@ public final class LivePuttTimer {
     /// Called on the timer's queue; hop to the main thread before touching UI.
     public var onState: ((LivePuttState) -> Void)?
     public var onPutt: ((PuttResult) -> Void)?
+    /// No-paint timing (Milestone 7): putts timed between distance gates from where the ball started.
+    public var onGatePutt: ((GateResult) -> Void)?
     public var maxBacklog = 8
     public var subpixel = "vpeak"
     /// With no ball to follow, search the whole mat only on every n-th frame (a full search is ~25 ms, more than
@@ -59,6 +61,7 @@ public final class LivePuttTimer {
     private var originQ = P2(0, 0)
     private var firstFeet: Int?
     private var tracker: PuttTracker?
+    private var gateTracker: GateTracker?
     private var follower: BallFollower?
     private var state = LivePuttState()
     private var picked: [GrayImage] = []
@@ -92,8 +95,30 @@ public final class LivePuttTimer {
         queue.async { [self] in firstFeet = leftmostFeet }
         lock.lock(); running = false; lineFrames = 1; lock.unlock()
         queue.async { [self] in
-            picked = []; wantLines = true; tracker = nil; follower = nil
+            picked = []; wantLines = true; tracker = nil; gateTracker = nil; follower = nil
             state.lines = []; state.phase = .findingLines(0); publish()
+        }
+    }
+
+    /// No-paint timing: no foot lines needed; times putts between gates (1 ft, 3 ft) measured from where the ball
+    /// started, counting only rolls toward the right (or left) of the picture.
+    public func startGates(towardRight: Bool) {
+        lock.lock(); running = false; lineFrames = 0; lock.unlock()
+        queue.async { [self] in
+            guard let cal, let roi = localROI else { return }
+            wantLines = false; picked = []; tracker = nil
+            let g = GateTracker(cal: cal, forward: GateTracker.toward(cal, right: towardRight))
+            g.onPutt = { [weak self] r in self?.onGatePutt?(r) }
+            gateTracker = g
+            var f = BallFollower(roi: roi)
+            f.params.subpixel = subpixel
+            follower = f
+            state.lines = []
+            state.phase = .ready
+            state.stats = LivePuttStats()
+            recentMs = []
+            lock.lock(); running = true; lock.unlock()
+            publish()
         }
     }
 
@@ -164,7 +189,7 @@ public final class LivePuttTimer {
     }
 
     private func track(index: Int, pts: Double, image: GrayImage?, skipped: Bool) {
-        guard let tracker, follower != nil else { return }
+        guard tracker != nil || gateTracker != nil, follower != nil else { return }
         state.stats.frames += 1
         var ball: BallCandidate?
         if skipped {
@@ -185,7 +210,8 @@ public final class LivePuttTimer {
             ball = b
         }
         state.ball = ball
-        tracker.add(frame: index, pts: pts, ball: ball.map { P2($0.x, $0.y) })
+        tracker?.add(frame: index, pts: pts, ball: ball.map { P2($0.x, $0.y) })
+        gateTracker?.add(frame: index, pts: pts, ball: ball.map { P2($0.x, $0.y) })
     }
 
     private func publish() { onState?(state) }

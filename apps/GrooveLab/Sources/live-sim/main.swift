@@ -1,6 +1,6 @@
 // live-sim: feeds a recorded overhead clip through LivePuttTimer (the Groove Lab putt readout) as if it came from
 // the camera, to check the live path before using the camera.
-//   swift run -c release live-sim <clip.mov> --cal <matcal.json> [--realtime]
+//   swift run -c release live-sim <clip.mov> --cal <matcal.json> [--realtime] [--gates [--toward right|left]]
 // --realtime offers frames at their recorded pace (60 fps), so skipped frames show whether it keeps up on this
 // Mac; without it, frames are offered as fast as the timer takes them (no skips: same answers as putt-check
 // --local --subpixel vpeak, apart from the foot lines being found from the first ~4 s instead of the whole clip).
@@ -38,8 +38,14 @@ let stateLock = NSLock()
 timer.onState = { s in stateLock.lock(); last = s; stateLock.unlock() }
 var putts: [PuttResult] = []
 timer.onPutt = { r in stateLock.lock(); putts.append(r); stateLock.unlock() }
+var gatePutts: [GateResult] = []
+timer.onGatePutt = { r in stateLock.lock(); gatePutts.append(r); stateLock.unlock() }
 timer.configure(cal: cal, roi: roi, frameWidth: Int(size.width), frameHeight: Int(size.height))
-timer.findLines()
+if args.contains("--gates") {
+    timer.startGates(towardRight: (option("--toward") ?? "right") == "right")
+} else {
+    timer.findLines()
+}
 
 func current() -> LivePuttState { stateLock.lock(); defer { stateLock.unlock() }; return last }
 
@@ -73,5 +79,10 @@ stateLock.lock()
 for (k, r) in putts.enumerated() {
     print(String(format: "putt %d: frames %d-%d  8'->6' %@ s  speed at 8' %@ m/s", k + 1, r.firstFrame, r.lastFrame,
                  r.time8to6.map { String(format: "%.4f", $0) } ?? "-", r.speedAt8.map { String(format: "%.3f", $0) } ?? "-"))
+}
+for (k, r) in gatePutts.enumerated() {
+    print(String(format: "gate putt %d: frames %d-%d  rolled %.0f mm  1'->3' %@ s  speed at 1' %@ m/s", k + 1, r.firstFrame,
+                 r.lastFrame, r.travelMm, r.timeBetween.map { String(format: "%.4f", $0) } ?? "-",
+                 r.speedAtFirst.map { String(format: "%.3f", $0) } ?? "-"))
 }
 stateLock.unlock()

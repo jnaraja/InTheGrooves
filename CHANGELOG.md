@@ -82,6 +82,21 @@
   not see the ball; one scored roll went the other way (start at the 5' end) and timed within 0.18%.
   Found: without paint there is no forward direction, so a ball rolled back to the golfer counts as a putt
   (050035Z frame 1542). Output lab/out/iphone_check/gates_iphone.txt.
+- 2026-12-22: Putting direction setting (Jonathan chose it over counting every roll): "I putt toward right/left of
+  the picture", turned into a mat direction with the calibration; a roll counts only if its farthest point lies that
+  way from the start. On the dev clips it drops the 4 ball returns and keeps the 7 forward iPhone putts.
+  Step 3: Swift GateTracker (GrooveCore), putt-check --gates [--toward], lab/gates_parity.py (6 dev clips; rules set
+  before: (1) Swift full vs Python 1'->3' within 0.2%, same putts; (2) following window vs full within 0.2%).
+  First run: (1) FAIL 0.430%, (2) FAIL 0.454%. Cause of (1): one centre 3 px apart (finder difference) on the frame
+  at the 3 ft gate; the gate time came from the two frames either side only. Change: gate time from a quadratic of
+  distance vs time over +/-0.1 s (gates.smooth_crossing, GateTracker.smoothCrossing). Synthetic with 1 mm noise:
+  worst 1.07% -> 0.40%, rms 0.23 -> 0.12%; noise-free exact. iPhone dev putts still 7/7, worst 1.12%
+  (lab/out/iphone_check/gates_iphone_smooth.txt). Also changed after the first run: putts are paired by the nearest
+  start frame within 10 frames (starts differed by 1-7 frames when the ball crept at address).
+  Second run (lab/out/gates/gates_parity_smooth.txt): (1) PASS, worst 0.109%, 12 putts timed by both.
+  (2) FAIL, worst 0.344% on one putt (043522Z frame 4783); the other 11 within 0.151%. That putt stopped 5-17 mm past
+  the 3 ft gate: near the stop the ball is slow, so a 1 mm start difference (46.57,193.54 vs 45.65,192.87 mm) moves
+  the gate time by milliseconds. It is also the worst putt against the iPhone (+1.05%).
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

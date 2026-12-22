@@ -1,5 +1,5 @@
 // putt-check: Swift putt timing on a recorded overhead clip (GrooveCore PuttTracker), for checking against Python.
-//   swift run -c release putt-check <clip.mov> --cal <matcal.json> [--local] [--dump <file>] [--subpixel none|vpeak]
+//   swift run -c release putt-check <clip.mov> --cal <matcal.json> [--local] [--dump <file>] [--subpixel none|vpeak] [--gates [--toward right|left|any]]
 // Reads <clip>.json (mat area) and <clip>.frames.csv (capture stamps). Finds the foot lines in a median of 40
 // frames, then the ball in every frame: the full search, or with --local a small window that follows the ball
 // (the live mode). Prints each putt's 8' and 6' crossings, 8'->6' time and speed at 8'.
@@ -58,6 +58,10 @@ guard foot.count >= 2 else { fail("fewer than two foot lines found") }
 
 // pass 2: the ball in every frame
 let tracker = PuttTracker(cal: cal, lines: foot)
+// --gates: also the no-paint timing (GateTracker, Milestone 7); --toward right|left|any (default right)
+let gatesMode = args.contains("--gates")
+let toward = option("--toward") ?? "right"
+let gateTracker = GateTracker(cal: cal, forward: toward == "any" ? nil : GateTracker.toward(cal, right: toward == "right"))
 var params = BallFinderParams()
 params.subpixel = option("--subpixel") ?? "none"
 var follower = BallFollower(roi: roi)
@@ -73,8 +77,10 @@ frames { i, g in
     ms += Date().timeIntervalSince(s) * 1000; count += 1
     if let b { dump += String(format: "%d,%.1f,%.1f\n", i, b.x, b.y) }
     tracker.add(frame: i, pts: pts[i], ball: b.map { P2($0.x, $0.y) })
+    if gatesMode { gateTracker.add(frame: i, pts: pts[i], ball: b.map { P2($0.x, $0.y) }) }
 }
 tracker.finish(lastFrame: n - 1)
+if gatesMode { gateTracker.finish(lastFrame: n - 1) }
 let t0clip = pts[0]
 for (k, r) in tracker.results.enumerated() {
     let c8 = r.crossings[8].map { String(format: "%.4f", $0 - t0clip) } ?? "-"
@@ -82,6 +88,13 @@ for (k, r) in tracker.results.enumerated() {
     let dt = r.time8to6.map { String(format: "%.4f", $0) } ?? "-"
     let v = r.speedAt8.map { String(format: "%.3f", $0) } ?? "-"
     print("putt \(k + 1): frames \(r.firstFrame)-\(r.lastFrame)  8' at \(c8) s  6' at \(c6) s  8'->6' \(dt) s  speed at 8' \(v) m/s")
+}
+for (k, r) in gateTracker.results.enumerated() {
+    let dt = r.timeBetween.map { String(format: "%.4f", $0) } ?? "-"
+    let v = r.speedAtFirst.map { String(format: "%.3f", $0) } ?? "-"
+    let c1 = r.crossings[r.gatesMm[0]].map { String(format: "%.4f", $0 - t0clip) } ?? "-"
+    print(String(format: "gate putt %d: frames %d-%d  rolled %.0f mm  1' at %@ s  1'->3' %@ s  speed at 1' %@ m/s  start %.2f,%.2f mm",
+                 k + 1, r.firstFrame, r.lastFrame, r.travelMm, c1, dt, v, r.startMm.x, r.startMm.y))
 }
 print(String(format: "%d frames, ball search %.1f ms per frame (%@), %.0f s total", count, ms / Double(max(count, 1)),
              local ? "following window" : "full search", Date().timeIntervalSince(t0)))

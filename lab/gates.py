@@ -22,6 +22,9 @@ REST_S = 0.5         # rest point: positions in this time before the putt starts
 REST_TOL_MM = 4.0    # ... within this of their median
 REST_MIN = 5
 FIT_HALF_S = 0.15
+CROSS_HALF_S = 0.1   # gate time from a quadratic of distance vs time over +/-0.1 s (about 12 frames), not just
+                     # the two frames either side: one noisy centre right at a gate moved the time ~0.4% (2026-12-22)
+CROSS_MIN = 7
 
 
 def moving_runs(rows):
@@ -53,6 +56,20 @@ def rest_point(rows, first_frame, times):
     return np.median(near, 0) if len(near) >= REST_MIN else None
 
 
+def smooth_crossing(t, d, g, tl):
+    """Time distance d reaches g, from a quadratic of d vs time over +/-CROSS_HALF_S around the first guess tl
+    (frames on both sides needed; else tl)."""
+    w = np.abs(t - tl) <= CROSS_HALF_S
+    if w.sum() < CROSS_MIN or t[w].min() > tl - 0.5 * CROSS_HALF_S or t[w].max() < tl + 0.5 * CROSS_HALF_S:
+        return tl
+    c = np.polyfit(t[w] - tl, d[w], 2)
+    r = np.roots(c - [0, 0, g]); r = r[np.isreal(r)].real
+    if not len(r):
+        return tl
+    x = r[np.argmin(np.abs(r))]
+    return float(tl + x) if abs(x) <= CROSS_HALF_S else tl
+
+
 def measure(run, p0, times, gates=GATES_MM):
     """Gate crossing times (steady s), time between the first two gates, speed at the first gate (m/s)."""
     fr = np.array([q[0] for q in run]); P = np.array([[q[1], q[2]] for q in run]); t = times[fr]
@@ -62,7 +79,8 @@ def measure(run, p0, times, gates=GATES_MM):
         j = np.nonzero((d[:-1] < g) & (d[1:] >= g))[0]
         if len(j):
             j = j[0]; f = (g - d[j]) / (d[j + 1] - d[j])
-            cross[g] = float(t[j] + f * (t[j + 1] - t[j]))
+            tl = float(t[j] + f * (t[j + 1] - t[j]))  # straight line between the two frames: the first guess
+            cross[g] = smooth_crossing(t, d, g, tl)
             points[g] = (P[j] + f * (P[j + 1] - P[j])).tolist()
     g1, g2 = gates[0], gates[1]
     dt = cross[g2] - cross[g1] if g1 in cross and g2 in cross else None
@@ -75,16 +93,30 @@ def measure(run, p0, times, gates=GATES_MM):
                 travel_mm=float(d.max()))
 
 
-def putts(rows, times, gates=GATES_MM):
-    """All putts in a clip: rows (frame, x_mm, y_mm) of ball contact points, times = steady time per frame."""
+def toward_mm(cal, toward="right"):
+    """Unit vector on the mat (mm) for "toward the right (or left) of the picture", from the calibration: the
+    golfer's putting direction setting (Jonathan 2026-12-22). Rolls that go the other way are not putts."""
+    from matcal import pixels_to_mat_mm
+    w, h = cal["size"]; c = np.array([(w - 1) / 2, (h - 1) / 2])
+    a, b = pixels_to_mat_mm(cal, np.array([c - [50, 0], c + [50, 0]]))
+    u = (b - a) / np.linalg.norm(b - a)
+    return u if toward == "right" else -u
+
+
+def putts(rows, times, gates=GATES_MM, forward=None):
+    """All putts in a clip: rows (frame, x_mm, y_mm) of ball contact points, times = steady time per frame.
+    forward: unit vector (toward_mm); a roll counts only if its farthest point lies that way from the start."""
     out = []
     for run in moving_runs(rows):
         p0 = rest_point(rows, run[0][0], times)
         if p0 is None:
             continue  # no rest seen before it: not a putt from a placed ball (or the ball was hidden)
         P = np.array([[q[1], q[2]] for q in run])
-        if np.hypot(*(P - p0).T).max() < MIN_TRAVEL_MM:
+        dist = np.hypot(*(P - p0).T)
+        if dist.max() < MIN_TRAVEL_MM:
             continue
+        if forward is not None and (P[dist.argmax()] - p0) @ forward <= 0:
+            continue  # rolled back toward the golfer
         out.append(measure(run, p0, times, gates))
     return out
 
@@ -96,6 +128,8 @@ def main():
     ap.add_argument("clip")
     ap.add_argument("--cal", required=True)
     ap.add_argument("--det", default="detections_vpeak.csv")
+    ap.add_argument("--toward", choices=["right", "left", "any"], default="right",
+                    help="putting direction in the picture (default right); any = count rolls either way")
     a = ap.parse_args()
     cal = json.load(open(a.cal))
     base = os.path.splitext(a.clip)[0]
@@ -104,7 +138,8 @@ def main():
     mm = ball_on_mat_mm(cal, np.array([[float(r["x_px"]), float(r["y_px"])] for r in det]))
     rows = [(int(r["frame"]), *m) for r, m in zip(det, mm)]
     g1, g2 = GATES_MM
-    for k, p in enumerate(putts(rows, times)):
+    fwd = None if a.toward == "any" else toward_mm(cal, a.toward)
+    for k, p in enumerate(putts(rows, times, forward=fwd)):
         print(f"putt {k + 1}: frames {p['first']}-{p['last']}  rolled {p['travel_mm']:.0f} mm  "
               f"1'->3' {p['dt']:.4f} s" if p["dt"] else f"putt {k + 1}: frames {p['first']}-{p['last']}  "
               f"rolled {p['travel_mm']:.0f} mm  1'->3' -", end="")

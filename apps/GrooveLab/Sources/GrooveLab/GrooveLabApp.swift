@@ -149,6 +149,7 @@ struct PuttOverlay: View {
 struct PuttReadout: View {
     let row: LabModel.PuttRow?
     let phase: LivePuttState.Phase?
+    let gates: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -158,15 +159,15 @@ struct PuttReadout: View {
             case .failed(let why)?:
                 Text(why).font(.headline).foregroundStyle(.red)
             default:
-                if let r = row?.result {
+                if let r = row {
                     HStack(alignment: .firstTextBaseline, spacing: 18) {
-                        value("8'→6'", r.time8to6.map { String(format: "%.3f s", $0) }
-                              ?? (r.crossings[8] != nil && r.crossings[6] == nil ? "stopped before 6'" : "not timed"))
-                        value("Speed at 8'", r.speedAt8.map { String(format: "%.2f m/s", $0) } ?? "not timed")
+                        value(r.timeLabel, r.timeText)
+                        value(r.speedLabel, r.speedText)
                     }
                     Text("measured").font(.caption).foregroundStyle(.secondary)
                 } else {
-                    Text("Ready: putt from behind 8' past 6'").font(.headline)
+                    Text(gates ? "Ready: putt from a ball at rest, at least 3 ft" : "Ready: putt from behind 8' past 6'")
+                        .font(.headline)
                 }
             }
         }
@@ -199,7 +200,7 @@ struct LabView: View {
                     .overlay { if model.showBall { BallOverlay(state: model.liveBall) } }
                     .overlay { if model.puttActive { PuttOverlay(state: model.puttState) } }
                     .overlay(alignment: .bottomLeading) {
-                        if model.puttActive { PuttReadout(row: model.putts.first, phase: model.puttState?.phase) }
+                        if model.puttActive { PuttReadout(row: model.putts.first, phase: model.puttState?.phase, gates: model.timingMode == .gates) }
                     }
                     .overlay(alignment: .topLeading) {
                         if model.isRecording {
@@ -295,29 +296,43 @@ struct LabView: View {
                 Text(model.calibrationURL.map { "Calibration: \($0.deletingLastPathComponent().lastPathComponent)" }
                      ?? "No calibration loaded. Use the matcal.json from a card clip at this camera position.")
                     .font(.caption).foregroundStyle(.secondary)
-                Picker("Leftmost foot line", selection: $model.leftmostFeet) {
-                    Text("9'").tag(9)
-                    Text("8'").tag(8)
-                    Text("Guess").tag(0)
+                Picker("Timing", selection: $model.timingMode) {
+                    Text("Painted lines (8'→6')").tag(LabModel.TimingMode.paintedLines)
+                    Text("Distance from start (1'→3')").tag(LabModel.TimingMode.gates)
+                }
+                .disabled(model.puttActive)
+                if model.timingMode == .gates {
+                    Picker("I putt toward", selection: $model.puttTowardRight) {
+                        Text("Right of picture").tag(true)
+                        Text("Left of picture").tag(false)
+                    }
+                    .disabled(model.puttActive)
+                } else {
+                    Picker("Leftmost foot line", selection: $model.leftmostFeet) {
+                        Text("9'").tag(9)
+                        Text("8'").tag(8)
+                        Text("Guess").tag(0)
+                    }
                 }
                 HStack {
-                    Button(model.puttActive ? "Find lines again" : "Start putt readout") { model.startPuttReadout() }
+                    Button(model.puttActive ? (model.timingMode == .gates ? "Restart" : "Find lines again")
+                                            : "Start putt readout") { model.startPuttReadout() }
                         .disabled(model.puttBlocker != nil || model.isFinishing)
                     Button("Stop") { model.stopPuttReadout() }.disabled(!model.puttActive)
                 }
                 if let why = model.puttBlocker {
                     Text(why).font(.caption).foregroundStyle(.orange)
                 } else {
-                    Text("Start finds the foot lines (keep the mat clear ~4 s), then times each putt 2 s after it passes 6'. "
-                         + "Putts are also saved to data/live.")
+                    Text(model.timingMode == .gates
+                         ? "Times each putt from a ball at rest: 1 ft to 3 ft from where it started, any line, no paint. "
+                           + "Shown 2 s after it passes 3 ft. Putts are also saved to data/live."
+                         : "Start finds the foot lines (keep the mat clear ~4 s), then times each putt 2 s after it passes 6'. "
+                           + "Putts are also saved to data/live.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 ForEach(model.putts.prefix(8)) { p in
-                    Text(String(format: "%@   8'→6' %@   speed at 8' %@",
-                                p.when.formatted(date: .omitted, time: .standard),
-                                p.result.time8to6.map { String(format: "%.3f s", $0) }
-                                    ?? (p.result.crossings[8] != nil && p.result.crossings[6] == nil ? "short of 6'" : "-"),
-                                p.result.speedAt8.map { String(format: "%.2f m/s", $0) } ?? "-"))
+                    Text("\(p.when.formatted(date: .omitted, time: .standard))   \(p.timeLabel) \(p.timeText)   "
+                         + "\(p.speedLabel.lowercased()) \(p.speedText)")
                         .font(.caption.monospacedDigit())
                 }
             }
