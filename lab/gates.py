@@ -25,6 +25,11 @@ FIT_HALF_S = 0.15
 CROSS_HALF_S = 0.1   # gate time from a quadratic of distance vs time over +/-0.1 s (about 12 frames), not just
                      # the two frames either side: one noisy centre right at a gate moved the time ~0.4% (2026-12-22)
 CROSS_MIN = 7
+TAIL_FRAMES = 60     # how far it rolled also counts the 1 s after the moving run ends (the slow creep to a stop,
+                     # where jitter can end the run early: synthetic, 1 mm noise, stops at 1102 mm read as ~1000)
+PAST_LAST_MM = 100   # a putt is timed only if it rolled this far past the last gate: near its stop the ball is
+                     # slow and a 1 mm start error moves the gate time by ms (043522Z frame 4783 stopped 5-17 mm past
+                     # 3 ft: 0.34% between searches, +1.05% vs iPhone). Chosen after seeing it (Jonathan, 2026-12-22).
 
 
 def moving_runs(rows):
@@ -70,7 +75,7 @@ def smooth_crossing(t, d, g, tl):
     return float(tl + x) if abs(x) <= CROSS_HALF_S else tl
 
 
-def measure(run, p0, times, gates=GATES_MM):
+def measure(run, p0, times, gates=GATES_MM, tail=()):
     """Gate crossing times (steady s), time between the first two gates, speed at the first gate (m/s)."""
     fr = np.array([q[0] for q in run]); P = np.array([[q[1], q[2]] for q in run]); t = times[fr]
     d = np.hypot(*(P - p0).T)
@@ -83,14 +88,17 @@ def measure(run, p0, times, gates=GATES_MM):
             cross[g] = smooth_crossing(t, d, g, tl)
             points[g] = (P[j] + f * (P[j + 1] - P[j])).tolist()
     g1, g2 = gates[0], gates[1]
-    dt = cross[g2] - cross[g1] if g1 in cross and g2 in cross else None
+    T = np.array([[q[1], q[2]] for q in tail])
+    travel = float(max(d.max(), np.hypot(*(T - p0).T).max() if len(T) else 0.0))
+    near_stop = g2 in cross and travel < g2 + PAST_LAST_MM
+    dt = cross[g2] - cross[g1] if g1 in cross and g2 in cross and not near_stop else None
     v1 = None
     if g1 in cross:
         w = np.abs(t - cross[g1]) <= FIT_HALF_S
         if w.sum() >= 10 and t[w].min() <= cross[g1] - 0.8 * FIT_HALF_S and t[w].max() >= cross[g1] + 0.8 * FIT_HALF_S:
             v1 = float(np.polyfit(t[w] - cross[g1], d[w], 2)[1] / 1000)
     return dict(first=int(fr[0]), last=int(fr[-1]), start_mm=p0.tolist(), cross=cross, points=points, dt=dt, v1=v1,
-                travel_mm=float(d.max()))
+                travel_mm=travel, stopped_near_last=near_stop)
 
 
 def toward_mm(cal, toward="right"):
@@ -117,7 +125,8 @@ def putts(rows, times, gates=GATES_MM, forward=None):
             continue
         if forward is not None and (P[dist.argmax()] - p0) @ forward <= 0:
             continue  # rolled back toward the golfer
-        out.append(measure(run, p0, times, gates))
+        last = run[-1][0]
+        out.append(measure(run, p0, times, gates, tail=[r for r in rows if last < r[0] <= last + TAIL_FRAMES]))
     return out
 
 

@@ -18,6 +18,8 @@ public struct GateResult {
     public let speedAtFirst: Double?
     /// Farthest the ball got from its start while seen (mm).
     public let travelMm: Double
+    /// Reached the last gate but stopped within `pastLastMm` of it: not timed (too slow there to time well).
+    public let stoppedNearLast: Bool
 }
 
 /// Feeds one frame at a time (in order); reports each putt 2 s after it passes the last gate (the look-ahead the
@@ -38,6 +40,10 @@ public final class GateTracker {
     /// Gate time from a quadratic of distance vs time over +/- this (s), as gates.smooth_crossing.
     public var crossHalfS = 0.1
     public var crossMin = 7
+    /// Timed only if the ball rolled this far past the last gate, as gates.PAST_LAST_MM.
+    public var pastLastMm = 100.0
+    /// How far it rolled also counts this many frames after the moving run ends, as gates.TAIL_FRAMES.
+    public var tailFrames = 60
     public let clock: SteadyClock
     private var history: [(frame: Int, p: P2)] = []  // recent contact points, for the rest point
     private var run: [(frame: Int, p: P2)] = []
@@ -95,7 +101,7 @@ public final class GateTracker {
             if let p0 = restPoint(runBefore, first: run[0].frame, times: t), let g = gatesMm.last {
                 for q in run where simd_length(q.p - p0) >= g { need = q.frame; break }
             }
-            pending.append((run, runBefore, need + lookAheadFrames))
+            pending.append((run, runBefore, max(need + lookAheadFrames, run.last!.frame + tailFrames)))
         }
         run = []
     }
@@ -149,8 +155,12 @@ public final class GateTracker {
         let t = clock.times(for: before.map(\.frame) + r.map(\.frame))
         guard let p0 = restPoint(before, first: r[0].frame, times: t) else { return nil }
         let d = r.map { simd_length($0.p - p0) }
-        guard let dmax = d.max(), dmax >= minTravelMm else { return nil }
-        if let f = forward, let k = d.firstIndex(of: dmax), simd_dot(r[k].p - p0, f) <= 0 { return nil }
+        let last = r.last!.frame
+        let tail = history.filter { $0.frame > last && $0.frame <= last + tailFrames }.map { simd_length($0.p - p0) }
+        guard let dRun = d.max() else { return nil }
+        let dmax = max(dRun, tail.max() ?? 0)
+        guard dRun >= minTravelMm else { return nil }  // as gates.putts: the moving run only
+        if let f = forward, let k = d.firstIndex(of: dRun), simd_dot(r[k].p - p0, f) <= 0 { return nil }
         var cross: [Double: Double] = [:]
         for g in gatesMm {
             for j in 0..<(d.count - 1) where d[j] < g && d[j + 1] >= g {
@@ -173,9 +183,10 @@ public final class GateTracker {
                 if let c = solveLinear(A, g) { v1 = c[1] / 1000 }
             }
         }
+        let nearStop = gatesMm.last.map { cross[$0] != nil && dmax < $0 + pastLastMm } ?? false
         var between: Double?
-        if gatesMm.count >= 2, let a = cross[gatesMm[0]], let b = cross[gatesMm[1]] { between = b - a }
+        if gatesMm.count >= 2, !nearStop, let a = cross[gatesMm[0]], let b = cross[gatesMm[1]] { between = b - a }
         return GateResult(firstFrame: r.first!.frame, lastFrame: r.last!.frame, startMm: p0, gatesMm: gatesMm,
-                          crossings: cross, timeBetween: between, speedAtFirst: v1, travelMm: dmax)
+                          crossings: cross, timeBetween: between, speedAtFirst: v1, travelMm: dmax, stoppedNearLast: nearStop)
     }
 }

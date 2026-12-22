@@ -294,7 +294,7 @@ final class LabModel: ObservableObject {
     private func recordGatePutt(_ r: GateResult) {
         let g1 = r.gatesMm[0], g2 = r.gatesMm[1]
         let time = r.timeBetween.map { String(format: "%.3f s", $0) }
-            ?? (r.crossings[g1] != nil ? "stopped before 3'" : "not timed")
+            ?? (r.stoppedNearLast ? "stopped near 3'" : r.crossings[g1] != nil ? "stopped before 3'" : "not timed")
         addRow(PuttRow(when: Date(), timeLabel: "1'→3'", speedLabel: "Speed at 1'", timeText: time,
                        speedText: r.speedAtFirst.map { String(format: "%.2f m/s", $0) } ?? "not timed"))
         guard let url = puttLogURL else { return }

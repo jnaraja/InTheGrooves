@@ -21,7 +21,7 @@ rng = np.random.default_rng(1)
 worst = 0.0
 for noise in (0.0, 1.0):
     errs_t, errs_v = [], []
-    for v0 in (1100.0, 1400.0, 1800.0):  # stop beyond 3 ft (1100: 1008 mm)
+    for v0 in (1150.0, 1400.0, 1800.0):  # stop >= 10 cm past 3 ft (1150: 1102 mm)
         for ang in np.radians([0, 25, 90, 200]):
             for _ in range(1 if noise == 0 else 25):
                 rows, t, dt, v1 = roll(v0, ang, noise, rng)

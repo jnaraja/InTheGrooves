@@ -97,6 +97,16 @@
   (2) FAIL, worst 0.344% on one putt (043522Z frame 4783); the other 11 within 0.151%. That putt stopped 5-17 mm past
   the 3 ft gate: near the stop the ball is slow, so a 1 mm start difference (46.57,193.54 vs 45.65,192.87 mm) moves
   the gate time by milliseconds. It is also the worst putt against the iPhone (+1.05%).
+- 2026-12-22: 10 cm rule (Jonathan chose it; the 100 mm was picked after seeing that putt): a putt gets a 1'->3' time
+  only if it rolled >= 100 mm past the 3 ft gate; else "stopped near 3'". "How far it rolled" now also counts the 1 s
+  after the moving run ends (jitter could end the run early in the slow creep: synthetic stop at 1102 mm read ~1000);
+  the readout waits for that second. Synthetic: noise-free exact; 1 mm noise worst 0.31% (rms 0.11%).
+  iPhone dev putts (lab/out/iphone_check/gates_iphone_margin.txt): 6 scored, all within 0.48% (worst was 1.12%);
+  the rule asked for >= 7 scoreable, so FAIL on the count (the excluded putt is the one that stopped near 3').
+  Parity (lab/out/gates/gates_parity_margin.txt): (1) Swift full vs Python PASS 0.109%; (2) following vs full PASS
+  0.151%. Step 4: Groove Lab "Timing: Distance from start (1'->3')" + "I putt toward"; live-sim --gates on 050035Z
+  (dev): same 3 putts as putt-check --gates --local, 1'->3' within 0.0001 s; speed at 1' up to 0.9% different from
+  the full search (no rule). Live gates mode not yet used with the camera.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
