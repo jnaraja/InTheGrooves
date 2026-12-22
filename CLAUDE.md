@@ -137,7 +137,7 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   Part 2 (050035Z + putts_iphone2.mov): 3 more, within 0.30%. Total 7 of the 8 needed, all within 0.46%: one short.
   Evening light needs WARM_EDGE 70 for the outline fit (ballrefine default 40): open issue.
 
-- Milestone 6 live putt readout: Validated (2026-12-22), one session. Groove Lab "Putt readout" (GrooveCore
+- Milestone 6 live putt readout: closed, Validated (2026-12-22), one session; tag v0.9-live. Groove Lab "Putt readout" (GrooveCore
   LivePuttTimer): speed at 8' and 8'->6' time, measured. Live 8'->6' within 0.67% of iPhone 240 fps on 10 fresh putts
   (rule 2%, >= 8); live = putt-check on the same recording within 0.13%. Keeps up at 60 fps (search 5-9 ms; a few
   skipped frames while recording). Uses the finer vpeak ball centre and the small following window (both rules of

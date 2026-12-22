@@ -16,6 +16,7 @@ starting with the Dance Floor Putting Lab.
 | Milestone 3: mat calibration (card slid along the mat) | Tested, closed with limits (middle feet within 1 mm; 9' end ~3 mm long) |
 | Milestone 4: ball positions in mm | Tested, closed with limits (8' to 5' within 2.5 mm, 14/15 rests) |
 | Milestone 5: rolling ball speed (Python lab) | Closed; overhead timing Validated narrowly (7 putts within 0.46% of iPhone slow motion) |
+| Milestone 6: live putt readout in Groove Lab | Closed; Validated on one session (10 putts, live 8'→6' within 0.67% of iPhone slow motion) |
 
 ## Layout
 
