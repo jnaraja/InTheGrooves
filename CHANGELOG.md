@@ -59,6 +59,17 @@
   18 stops, corners rms 0.443 mm. matcal_check: 4 foot lines (8'-5'), gaps 304.5/305.6/303.6 PASS, span 913.7 vs
   914.4 PASS. The 9' line (x ~90 px, at the mat's left edge) was not found, so 9'-8' is not checked; the live
   readout may also miss it, so the "Leftmost foot line" setting must match what it finds (check the labels).
+- 2026-12-22: LIVE READOUT VALIDATION: PASS. Rule (set 2026-12-20): live 8'->6' within 2% of iPhone 240 fps slow
+  motion on >= 8 fresh putts past 6'. Overhead 041016Z recorded while the readout ran (log data/live/
+  2026-12-22T041008Z_putts.csv), iPhone live_putts.mov, calibration 035438Z (lab/live_val/: iph_track.py,
+  iph_ticks.py, compare.py; output lab/out/live_val/compare.txt). 11 putts: 10 past 6', 1 stopped before 6' (live
+  said so). Live vs iPhone (focal 1400/1460/1550 px): all 10 within 2% at every focal length; worst 0.67%; at 1460:
+  +0.13 +0.07 +0.16 +0.48 +0.12 +0.08 -0.11 -0.42 -0.02 +0.34%. Speeds at 8' 0.74-1.71 m/s. Clocks: slope 1.000024,
+  8' residuals within 1.3 ms. Live vs putt-check on the recording: same 11 putts and crossing times, 8'->6' within
+  0.13%. Live search ~5-9 ms per frame; 11 frames skipped (behind) over the session while recording (whether any fell
+  inside a putt is not logged). Phone solved ~270 mm up; the webcam tripod hid the ball near 7' (not used).
+  Limits: one session, one mount, room light plus a lamp on the 9' end, 8'-6' stretch on the painted foot lines,
+  "Leftmost foot line" set by hand. Earlier attempts 040117Z and 040406Z not used.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

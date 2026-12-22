@@ -137,15 +137,14 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   Part 2 (050035Z + putts_iphone2.mov): 3 more, within 0.30%. Total 7 of the 8 needed, all within 0.46%: one short.
   Evening light needs WARM_EDGE 70 for the outline fit (ballrefine default 40): open issue.
 
-- Milestone 6 live putt readout: In development (2026-12-20). Readout shows speed at 8' and the 8'->6' time (measured).
-  Jonathan chose to build the card calibration in Swift first. Done: TagDetector (Swift, AprilTag) gives the same mat
-  calibration as Python (within 0.64 mm; lab/cal_parity.py). Rough finder centre is good enough for timing (within
-  0.8% of iPhone on the 7 putts; those putts are now dev data). Swift matcal, steady frame times (readout waits 2 s)
-  and putt tracker (PuttTracker.swift, putt-check) done. Putt timing parity (lab/putt_parity.py): full search vs Python
-  PASS (0.11%); following window vs full search FAIL (0.29%, rule 0.2); full search 25 ms/frame is too slow for 60 fps.
-  With the finer vpeak centre (--subpixel vpeak, option; default none) both rules PASS (0.067%, 0.190%).
-  Live putt readout in Groove Lab (LivePuttTimer, Putt readout section; live-sim checks it on a clip): Implemented,
-  matches putt-check on 050035Z; not yet tried with the camera. Next: camera try (charger in, quiet Mac), then fresh-putt validation (8+ putts, live 8'->6' within 2% of iPhone).
+- Milestone 6 live putt readout: Validated (2026-12-22), one session. Groove Lab "Putt readout" (GrooveCore
+  LivePuttTimer): speed at 8' and 8'->6' time, measured. Live 8'->6' within 0.67% of iPhone 240 fps on 10 fresh putts
+  (rule 2%, >= 8); live = putt-check on the same recording within 0.13%. Keeps up at 60 fps (search 5-9 ms; a few
+  skipped frames while recording). Uses the finer vpeak ball centre and the small following window (both rules of
+  lab/putt_parity.py pass). Needs: calibration from a card clip at the current camera position (lab/matcal.py),
+  mat light >= 25 along the whole mat (a lamp on the 9' end), "Leftmost foot line" set to match the lines found
+  (9' at the mat's edge is sometimes missed). Check tools: live-sim, putt-check, lab/live_val/compare.py.
+  Limits: one mount, one session, painted foot lines (no-paint timing is the agreed next milestone).
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
