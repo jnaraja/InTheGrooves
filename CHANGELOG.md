@@ -55,6 +55,10 @@
 - 2026-12-21: Second camera try (data/live/2026-12-21T041653Z) after lighting the 9' end: mat light 41, lines 9'-5'
   labelled right (leftmost set to 9'), 0 of 3006 skipped, 5.3 ms avg. 2 slow putts (0.61, 0.56 m/s at 8') crossed
   8' and 7' and stopped before 6': correctly not timed; the panel now says "stopped before 6'".
+- 2026-12-22: New card clip 035438Z (camera moved slightly: over pixel (957, 839), 1131 mm up). lab/matcal.py:
+  18 stops, corners rms 0.443 mm. matcal_check: 4 foot lines (8'-5'), gaps 304.5/305.6/303.6 PASS, span 913.7 vs
+  914.4 PASS. The 9' line (x ~90 px, at the mat's left edge) was not found, so 9'-8' is not checked; the live
+  readout may also miss it, so the "Leftmost foot line" setting must match what it finds (check the labels).
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
