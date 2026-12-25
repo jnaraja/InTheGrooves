@@ -1,8 +1,9 @@
 """Milestone 7 live gate validation (2026-12-24): tick/line crossing points in the iPhone side view (putts_gate.mov),
 method of lab/live_val/iph_ticks.py. Boxes read off zoomed crops of the empty-mat median. 9' near is cut off at
 the picture's left edge (not used); 7' is behind the webcam tripod pole."""
+import sys
 import cv2, numpy as np
-S = "lab/out/gates_live/"
+S = sys.argv[1] if len(sys.argv) > 1 else "lab/out/gates_live/"  # session folder (part 2: lab/out/gates_live/part2/)
 med = np.load(S + "iph_med.npy")
 g = cv2.cvtColor(med, cv2.COLOR_BGR2GRAY)
 th = cv2.subtract(g, cv2.morphologyEx(g, cv2.MORPH_OPEN, np.ones((15, 15), np.uint8)))
@@ -27,6 +28,17 @@ T = {  # name: (tick box x0,x1,y0,y1), (line box beside the tick)
  "5' far":  ((1640, 1685, 518, 550), (1450, 1630, 527, 543)),
  "5' near": ((1715, 1780, 585, 625), (1500, 1700, 596, 614)),
 }
+T2 = {  # part 2 (putts_gate2.mov): the phone had moved; 9' near hidden by something dark at the left edge
+ "9' far":  ((50, 102, 550, 588), (120, 400, 565, 585)),
+ "8' far":  ((415, 458, 566, 600), (475, 640, 578, 596)),
+ "8' near": ((342, 395, 620, 660), (410, 560, 633, 652)),
+ "6' far":  ((1150, 1176, 588, 625), (1190, 1500, 600, 626)),
+ "6' near": ((1166, 1196, 645, 685), (1220, 1500, 660, 682)),
+ "5' far":  ((1510, 1556, 604, 636), (1580, 1840, 616, 636)),
+ "5' near": ((1572, 1625, 662, 700), (1640, 1840, 680, 698)),
+}
+if "part2" in S:
+    T = T2
 out = {}
 for k, (tb, lb) in T.items():
     tk = fitline(*tb); ln = fitline(*lb)

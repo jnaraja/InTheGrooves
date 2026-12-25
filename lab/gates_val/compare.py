@@ -17,7 +17,7 @@ import numpy as np, cv2
 from ballmm import ball_on_mat_mm
 from matcal import pixels_to_mat_mm
 
-S = "lab/out/gates_live/"
+S = sys.argv[1] if len(sys.argv) > 1 else "lab/out/gates_live/"  # session folder; part 2: lab/out/gates_live/part2/
 cal = json.load(open("lab/out/2026-12-25T034246Z_card/matcal.json"))
 G1, G2 = 304.8, 914.4
 R_MM = 42.67 / 2
@@ -30,7 +30,8 @@ found = {}
 for m in re.finditer(r"(\d)' x [\d.]+ \(top ([\d.]+),([\d.]+) bottom ([\d.]+),([\d.]+)\)", txt):
     found[int(m.group(1))] = pixels_to_mat_mm(cal, np.array([[float(m.group(2)), float(m.group(3))],
                                                              [float(m.group(4)), float(m.group(5))]]))
-lines = {9: found[9], 8: found[8], 6: found[5], 5: found[4]}
+# part 2 (2026-12-25T044316Z): lines found correctly, 9' to 5'
+lines = {9: found[9], 8: found[8], 6: found[5], 5: found[4]} if 4 in found else {k: found[k] for k in (9, 8, 6, 5)}
 
 live = []
 for m in re.finditer(r"gate putt (\d+): frames (\d+)-(\d+)\s+rolled (\d+) mm\s+1'->3' (\S+) s", open(S + "livesim.txt").read()):

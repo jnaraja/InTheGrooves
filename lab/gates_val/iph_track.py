@@ -4,9 +4,11 @@ round, on the mat strip, except that the background is the frame 0.5 s earlier (
 the session, and balls rest at the start and near 5' long enough to spoil a median or percentile picture; a ball
 moving at a gate is always clear of where it was 0.5 s before). The webcam tripod (pole and legs) stands between the phone and the mat around 7', so the
 ball is hidden there; 8' and 6' are clear."""
+import sys
 import cv2, numpy as np
-S = "lab/out/gates_live/"
-cap = cv2.VideoCapture("data/clips/putts_gate.mov")
+S = sys.argv[1] if len(sys.argv) > 1 else "lab/out/gates_live/"
+cap = cv2.VideoCapture(sys.argv[2] if len(sys.argv) > 2 else "data/clips/putts_gate.mov")
+YELLOW = "--yellow" in sys.argv  # part 2 used a yellow ball: bright test on the brightest channel pair, not all three
 Y0, Y1 = 440, 720
 LAG = 120  # frames (0.5 s at 240 fps)
 ring = []
@@ -21,7 +23,8 @@ while True:
         i += 1; continue
     m = ring.pop(0)
     d = np.abs(c - m).max(axis=2)
-    mask = ((d > 35) & (c.min(axis=2) > 110)).astype(np.uint8)
+    bright = np.minimum(c[:, :, 1], c[:, :, 2]) > 110 if YELLOW else c.min(axis=2) > 110  # BGR: yellow = G and R
+    mask = ((d > 35) & bright).astype(np.uint8)
     mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
     n, lab, st, cen = cv2.connectedComponentsWithStats(mask)
     best = None

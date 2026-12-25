@@ -198,6 +198,18 @@
   -0.38..-0.90% (every one negative, mean ~-0.6%). Putt 9 not seen by the phone at a gate. Observation only (not
   acted on): with the taped 37 in height instead of 1129 mm the ball-height correction would lengthen live times by
   ~0.4%. Rule needs >= 8: 2 more putts (or a part 2). Output: lab/out/gates_live/compare.txt.
+- 2026-12-24: LIVE GATE VALIDATION, part 2 + combined. Overhead 2026-12-25T044316Z_putts-gate (60.08 fps, 0 missed)
+  + iPhone putts_gate2.mov (239.0 fps). Live readout again in painted-lines mode (still running from part 1; 3 rows
+  added to its log), so gate times again from live-sim (= putt-check within 0.0001 s, 0 skipped). 5 putts, all
+  reached 3 ft + 10 cm. The phone had moved: new tick boxes (residual 3.0 px at f1460). The ball was yellow: the
+  iPhone tracker's white test (all channels > 110) missed it; --yellow tests green and red only (checker change,
+  part 2 only). Clock on 5 putts: slope 0.999997, residuals within 0.4 ms. 3 putts scored (2 not seen by the phone
+  at a gate): -0.74..-1.05%.
+  COMBINED (parts 1 + 2, as milestone 5's two parts): 9 putts, all within 2% at all three focal lengths, worst 1.05%;
+  rule (>= 8, each within 2%) met. Every putt negative (live shorter than iPhone, mean ~-0.75%): a systematic offset,
+  cause not established (the camera height is a candidate: calibration 1129 mm vs Jonathan's taped 940 mm).
+  Caveat: the live readout never ran in gates mode during either session; the gate times are the live code run on
+  the recordings (live-sim). Output: lab/out/gates_live/part2/compare.txt.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
