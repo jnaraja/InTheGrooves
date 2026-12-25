@@ -302,11 +302,13 @@ struct LabView: View {
                 }
                 .disabled(model.puttActive)
                 if model.timingMode == .gates {
-                    Picker("I putt toward", selection: $model.puttTowardRight) {
-                        Text("Right of picture").tag(true)
-                        Text("Left of picture").tag(false)
+                    Picker("Ball rolls (in the preview)", selection: $model.puttTowardRight) {
+                        Text("Left to right \u{2192}").tag(true)
+                        Text("\u{2190} Right to left").tag(false)
                     }
                     .disabled(model.puttActive)
+                    Text("As the camera sees it, not your stance.")
+                        .font(.caption).foregroundStyle(.secondary)
                 } else {
                     Picker("Leftmost foot line", selection: $model.leftmostFeet) {
                         Text("9'").tag(9)
