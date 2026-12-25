@@ -59,3 +59,4 @@ live_putts,2026-12-22,iPhone 17 Pro Max,1920x1080,240,floor side view from the c
 2026-12-25_slomo-putts-val,2026-12-25,iPhone 17 Pro Max (Camera app),1920x1080,240,overhead,room+lamp,white,putts,validation,,iPhone Slo-Mo 240; 10 putts; 6 reach 3 ft + 10 cm; check FAIL (false pick)
 2026-12-25_slomo-card2,2026-12-25,iPhone 17 Pro Max (Camera app),1920x1080,240,overhead,room+lamp,white,card,dev,,iPhone Slo-Mo; phone moved; matcal f 1458 -> 1078 mm
 2026-12-25_slomo-putts-val3,2026-12-25,iPhone 17 Pro Max (Camera app),1920x1080,240,overhead,room+lamp,white,putts,validation,,iPhone Slo-Mo 240; 10 putts; thinning check PASS 0.08%
+2026-12-25T034246Z_card,2026-12-25,OBSBOT Meet 2 StreamCamera,1920x1080,60,overhead,room,white,card,dev,59a4de379b18889926860b0355ea5c01e0ad1c61f3e4f53c207d3866dd75b5e9,

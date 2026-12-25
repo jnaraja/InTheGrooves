@@ -33,10 +33,21 @@ struct CameraPreview: NSViewRepresentable {
         layer.backgroundColor = NSColor.black.cgColor
         view.layer = layer
         view.wantsLayer = true
+        Self.unmirror(layer)
         return view
     }
 
-    func updateNSView(_ nsView: NSView, context: Context) {}
+    func updateNSView(_ nsView: NSView, context: Context) {
+        if let layer = nsView.layer as? AVCaptureVideoPreviewLayer { Self.unmirror(layer) }
+    }
+
+    /// Show the picture exactly as recorded and measured: macOS may mirror a webcam preview by itself, which
+    /// flipped left and right against the saved clips and the overlays (2026-12-24).
+    static func unmirror(_ layer: AVCaptureVideoPreviewLayer) {
+        guard let c = layer.connection, c.isVideoMirroringSupported else { return }
+        c.automaticallyAdjustsVideoMirroring = false
+        c.isVideoMirrored = false
+    }
 }
 
 /// Drag to draw the mat rectangle over the preview; shows the saved one.
