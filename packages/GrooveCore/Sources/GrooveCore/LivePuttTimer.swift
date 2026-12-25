@@ -46,6 +46,9 @@ public final class LivePuttTimer {
     /// With no ball to follow, search the whole mat only on every n-th frame (a full search is ~25 ms, more than
     /// a 60 fps frame); a putt always starts from a ball already found at rest, which the window then follows.
     public var lostEvery = 3
+    /// Use every n-th camera frame (4 at 240 fps = 60 fps processing). Used frames are renumbered 0, 1, 2, ... so
+    /// the trackers' per-frame rules (made at 60 fps) hold as on the Mac; times come from the frames' own stamps.
+    public var frameStride = 1
 
     private let queue = DispatchQueue(label: "groovecore.putttimer", qos: .userInteractive)
     private let lock = NSLock()
@@ -132,7 +135,10 @@ public final class LivePuttTimer {
     /// Call from the camera's frame queue for every frame.
     public func offer(_ sampleBuffer: CMSampleBuffer) {
         lock.lock()
-        let index = frameIndex; frameIndex += 1  // every camera frame gets a number, used or not
+        let raw = frameIndex; frameIndex += 1  // every camera frame gets a number, used or not
+        let stride = max(1, frameStride)
+        guard raw % stride == 0 else { lock.unlock(); return }
+        let index = raw / stride
         let collecting = lineFrames > 0, live = running
         guard (collecting || live), let rect = cropRect else { lock.unlock(); return }
         var takeLine = false

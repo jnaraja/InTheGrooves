@@ -1,6 +1,6 @@
 // live-sim: feeds a recorded overhead clip through LivePuttTimer (the Groove Lab putt readout) as if it came from
 // the camera, to check the live path before using the camera.
-//   swift run -c release live-sim <clip.mov> --cal <matcal.json> [--realtime] [--gates [--toward right|left]]
+//   swift run -c release live-sim <clip.mov> --cal <matcal.json> [--realtime] [--gates [--toward right|left]] [--stride N]
 // --realtime offers frames at their recorded pace (60 fps), so skipped frames show whether it keeps up on this
 // Mac; without it, frames are offered as fast as the timer takes them (no skips: same answers as putt-check
 // --local --subpixel vpeak, apart from the foot lines being found from the first ~4 s instead of the whole clip).
@@ -33,6 +33,7 @@ reader.add(output)
 guard reader.startReading() else { fail("cannot read \(clip)") }
 
 let timer = LivePuttTimer()
+timer.frameStride = Int(option("--stride") ?? "1") ?? 1  // 4 for a 240 fps clip: the phone's 60 fps processing
 var last = LivePuttState()
 let stateLock = NSLock()
 timer.onState = { s in stateLock.lock(); last = s; stateLock.unlock() }

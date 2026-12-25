@@ -258,6 +258,16 @@
   781 of 839 samples at 20 Hz over 118-160 s. Milestone 8 complete within these limits.
 - 2026-12-24: MILESTONE 8 CLOSED, Tested (Jonathan). Tag v0.11-iphone. Milestone 9 approved: putt readout on the
   iPhone (calibration on the phone from a card clip, 240 fps recording, gate timing on every 4th frame, 1'->3').
+- 2026-12-24: Milestone 9 core (In development). GrooveCore ClipCalibration.swift: calibrate from a card clip
+  (moved out of matcal-swift; same 15-frame sampling as lab/matcal.py at any frame rate), focal length from a field
+  of view, starting mat area from the card stops. LivePuttTimer.frameStride: use every n-th camera frame, renumbered
+  0, 1, 2, ... (4 at 240 fps = 60 fps processing; the gate rules are per frame at 60 fps). matcal-swift --f-px,
+  live-sim --stride, matcal_parity.py --f-px/--stops-grid. Checks on existing clips (no new data):
+  matcal-swift output byte-identical to the old tool on 034246Z. matcal_parity on slomo-card2 (240 fps, f 1458,
+  grid over the card stops): (a) 0.0000 mm PASS, (b) 0.622 mm PASS (rule 1.0), camera 1077.3 vs 1077.8 mm.
+  live-sim --gates --toward left --stride 4 on slomo-putts-val3 with the Swift calibration vs slomo_check's 240 fps
+  reference (Python calibration): 10/10 putts, 1'->3' within 0.13% (+0.05 -0.02 +0.13 +0.02 +0.02 +0.04 +0.08
+  +0.10 +0.06 +0.08%). Search 14 ms average on the Mac; phone speed not measured. GrooveCore tests: 11, 0 failures.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
