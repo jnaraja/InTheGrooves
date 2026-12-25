@@ -190,11 +190,15 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("clip")
     ap.add_argument("--out")
+    ap.add_argument("--f-px", type=float, help="focal length in pixels (default: the OBSBOT 1080p guess scaled "
+                    "to the clip's width); only the camera height depends much on it")
     a = ap.parse_args()
     stops, size = collect_stops(a.clip)
+    f_px = a.f_px or F_PX * size[0] / 1920.0
     print(f"{len(stops)} still card stops, card centre x = "
           f"{[int(s[2].mean(0)[0]) for s in stops]}")
-    cal = fit(stops, size)
+    cal = fit(stops, size, f_px=f_px)
+    print(f"assumed focal length {f_px:.0f} px")
     print(f"k1 {cal['k1']:+.4f}, k2 {cal['k2']:+.4f}; card corners fit to rms {cal['rms_mm']:.3f} mm, "
           f"max {cal['max_mm']:.3f} mm")
     out = a.out or os.path.join("lab", "out", os.path.splitext(os.path.basename(a.clip))[0], "matcal.json")

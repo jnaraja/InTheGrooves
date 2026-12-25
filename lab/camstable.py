@@ -34,9 +34,9 @@ def patches(clip, size=(1920, 1080), margin=30):
 
 
 def track(clip, every=30, min_response=0.3):
-    P = patches(clip)
-    win = cv2.createHanningWindow(PATCH, cv2.CV_64F)
     cap = cv2.VideoCapture(clip)
+    P = patches(clip, (int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))))
+    win = cv2.createHanningWindow(PATCH, cv2.CV_64F)
     ref, rows, i = None, [], 0
     while True:
         ok, f = cap.read()
@@ -66,6 +66,7 @@ def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     rows = track(sys.argv[1])
+    fps = cv2.VideoCapture(sys.argv[1]).get(cv2.CAP_PROP_FPS) or 60.0
     ok = [r for r in rows if r[5]]
     if not ok:
         sys.exit("No confident samples: are the picture's corners covered?")
@@ -80,7 +81,7 @@ def main():
     print(f"slide: max |{np.abs(sl).max():.2f}| px")
     bad = [r for r in zoomlike if abs((r[1] + r[2]) / 2) > LIMIT_PCT]
     for r in bad[:10]:
-        print(f"  at {r[0] / 60:6.1f} s: size {r[1]:+.2f}% x, {r[2]:+.2f}% y")
+        print(f"  at {r[0] / fps:6.1f} s: size {r[1]:+.2f}% x, {r[2]:+.2f}% y")
     print("PASS: picture size held within 0.05%" if not bad else
           f"FAIL: {len(bad)} samples changed size by more than {LIMIT_PCT}%")
 

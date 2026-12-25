@@ -114,9 +114,29 @@
   1280x720 at 60: 59.97 fps OK; 640x480 at 60: 24 fps. So only 720p gives 60 fps from the iPhone webcam.
   Clips 001109Z_card and 002355Z_card-iphone (iPhone overhead, 1080p) both ran at 29.99 fps: too few frames for
   gate timing (1'->3' at a firm putt is ~0.8 s = ~24 frames). camstable on 002355Z: FAIL, +0.78% picture size at
-  44.5 s, likely the phone refocusing when the card was raised (only 11 of 109 samples confident). Ball ~80 px wide
+  ~89 s (camstable printed 44.5 s: it assumed 60 fps; fixed below), likely the phone refocusing when the card was raised (only 11 of 109 samples confident). Ball ~80 px wide
   at 1080p, rolling ball sharp enough by eye at the slow end of the roll. Not calibrated (no iPhone lens focal
   length; raised-card stops would also upset matcal). Both clips kept as dev only.
+- 2026-12-24: iPhone webcam at 1280x720, 60 fps (Video Effects off): 003328Z_stability, 003422Z_card,
+  003614Z_roll-and-putt (all dev). 59.98 fps, 0-2 missed frames per clip.
+  Stability: camstable (now reads the clip's size and fps instead of assuming 1080p60) FAILs, but only 12 of 55
+  samples are confident (top-right corner is the out-of-focus phone mount). Better ruler: the painted 5'/8' tick
+  crosses (783 px apart) and the wood floor. Size along the mat wanders about -0.04..+0.12% within the card clip and
+  sits +0.10% in the roll clip vs the stability clip's start (rule 0.05%: FAIL; OBSBOT was ~0.07%). One spike of
+  +0.41% at 25 s in the stability clip (card held up). No exposure/focus lock exists for this camera.
+  At ~50 s in the card clip the MAT slid ~2-3 px (~3 mm, slight turn) when a hand touched its 9' end; the floor
+  held within 0.8 px, so the phone did not move. Gate timing uses distance from the start point, so it is unaffected.
+  matcal (new --f-px; default = OBSBOT guess scaled to the clip width, 1093 px here; the iPhone focal length is not
+  known, so camera height 1247 mm is unconfirmed): 18 stops, rms 0.402 mm, max 1.589 mm. matcal_check on the
+  stability and roll clips: all 5 foot lines (5'-9') found; gaps 303.4/305.2/304.2/306.2 and 303.6/305.2/304.3/306.7,
+  4 ft span 1219.0 and 1219.8 vs 1219.2 mm: PASS (dev clips; same rules as milestone 3).
+  Ball finder at 720p: the ball measures 35-37 px (calibration predicts ~36.5), at the finder's 36 px minimum (a
+  1080p setting): missed in 24-29 frames of each roll's last part. run_ballfinder --size-scale (new) on this dev clip:
+  0.667 (min 24 px) recovers the rolls but picks a ~27 px object near the 9' end over the resting ball; 0.85 (min
+  30.6 px) recovers most frames without that. Gates (Python, --toward left): one putt reached 3 ft + 10 cm:
+  1'->3' 0.6582 s (default), 0.6592 s (0.667), 0.6599 s (0.85); Swift putt-check --gates 0.6579 s (default; 0.05%
+  from Python). No independent reference for these (the iPhone is now the overhead camera). Not tuned further on
+  one clip; the size range should come from the calibration instead (proposed, not built).
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

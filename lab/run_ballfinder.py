@@ -35,6 +35,8 @@ def main():
     ap.add_argument("--roi", help="mat area x,y,w,h in full-res pixels; default: matRegion from the clip's .json")
     ap.add_argument("--subpixel", default="none", help="ball centre method (ballfinder.subpixel_centre); not 'none' "
                     "writes detections_<method>.csv only")
+    ap.add_argument("--size-scale", type=float, default=1.0, help="scale the ball size range (min/max diameter), "
+                    "e.g. 0.667 for 720p clips; default 1 (the 1080p range)")
     args = ap.parse_args()
 
     roi = None
@@ -48,6 +50,8 @@ def main():
     print("mat area:", roi if roi else "none (searching the whole frame)")
 
     p = Params(subpixel=args.subpixel)
+    p.min_diameter_px *= args.size_scale
+    p.max_diameter_px *= args.size_scale
     times = load_frame_times(args.clip)
     name = os.path.splitext(os.path.basename(args.clip))[0]
     out_dir = os.path.join(args.out, name)
