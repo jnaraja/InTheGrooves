@@ -137,6 +137,10 @@
   1'->3' 0.6582 s (default), 0.6592 s (0.667), 0.6599 s (0.85); Swift putt-check --gates 0.6579 s (default; 0.05%
   from Python). No independent reference for these (the iPhone is now the overhead camera). Not tuned further on
   one clip; the size range should come from the calibration instead (proposed, not built).
+- 2026-12-24: Phone lens height tape-measured by Jonathan: 42 in (1067 mm) above the mat. matcal --f-px 935 gives
+  1068 mm (focal length chosen to match; rms unchanged 0.402 mm). Now the calibration for 003422Z. matcal_check
+  unchanged (PASS). Putt 2 1'->3' 0.6582 -> 0.6609 s (+0.4%) from the ball-height correction: a 15% height error
+  moves gate times ~0.4%.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
