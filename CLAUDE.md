@@ -145,12 +145,16 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   mat light >= 25 along the whole mat (a lamp on the 9' end), "Leftmost foot line" set to match the lines found
   (9' at the mat's edge is sometimes missed). Check tools: live-sim, putt-check, lab/live_val/compare.py.
   Limits: one mount, one session, painted foot lines (no-paint timing is the agreed next milestone).
-- Milestone 7 no-paint timing (virtual gates at 1 ft and 3 ft from the ball's start; lab/gates.py, GrooveCore
-  GateTracker, Groove Lab Timing "Gates" + "I putt toward"): In development. Tested: synthetic, Python/Swift parity,
-  false-pick fix (drop points > 100 mm/frame). 240 fps thinning check PASS (2026-12-24, iPhone Slo-Mo, 10 putts,
-  60 fps within 0.08% of 240 fps; lab/slomo_check.py): a step, not validation (shares calibration and finder).
-  Still needed: live check vs an independent side view (webcam unavailable since 2026-12-24; iPhone webcam gives
-  720p60 max, ball ~36 px at the finder's minimum). The painted-line timer lacks the false-pick fix.
+- Milestone 7 no-paint timing: closed, Validated (2026-12-24); tag v0.10-gates. Groove Lab Timing "Distance from
+  start (1'->3')" (lab/gates.py, GrooveCore GateTracker): virtual gates 1 ft and 3 ft from the ball's rest point,
+  1'->3' time and speed at 1', measured; not timed if it stops within 10 cm past 3 ft; false picks (> 100 mm/frame)
+  dropped. "Ball rolls (in the preview)" sets the direction as seen on screen; "Mirror preview" is display only.
+  Validation vs iPhone 240 fps side view (lab/gates_val/compare.py): 15 putts over three sessions within 2% (worst
+  1.05%): 6 timed live (part 3, live = putt-check within 0.0005 s), 9 by the live code on recordings (parts 1-2).
+  Every putt reads short (mean ~-0.6%): cause not established (calibration height 1129 mm vs taped 37 in).
+  Also: 240 fps thinning check PASS (60 fps within 0.08% of 240 fps, iPhone Slo-Mo). Limits: one mount (OBSBOT 1080p60,
+  9' on the picture's left), medium-firm putts, painted-line timer still lacks the false-pick fix and found 7' twice
+  at this mount. iPhone as a Mac webcam: 720p60 max, ball ~36 px (finder minimum 36): not usable yet.
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
