@@ -60,5 +60,5 @@ live_putts,2026-12-22,iPhone 17 Pro Max,1920x1080,240,floor side view from the c
 2026-12-25_slomo-card2,2026-12-25,iPhone 17 Pro Max (Camera app),1920x1080,240,overhead,room+lamp,white,card,dev,,iPhone Slo-Mo; phone moved; matcal f 1458 -> 1078 mm
 2026-12-25_slomo-putts-val3,2026-12-25,iPhone 17 Pro Max (Camera app),1920x1080,240,overhead,room+lamp,white,putts,validation,,iPhone Slo-Mo 240; 10 putts; thinning check PASS 0.08%
 2026-12-25T034246Z_card,2026-12-25,OBSBOT Meet 2 StreamCamera,1920x1080,60,overhead,room,white,card,dev,59a4de379b18889926860b0355ea5c01e0ad1c61f3e4f53c207d3866dd75b5e9,
-2026-12-25T035743Z_putts-gate,2026-12-25,OBSBOT Meet 2 StreamCamera,1920x1080,60,overhead,room,white,putts_gate,validation,a66dbbe42262694224781fb16dce1b6175081aa1bd5fce618ba9c9837f9f65ea,putts_gate,live readout in painted-lines mode; gates via live-sim; with iPhone putts_gate.mov; 6/8 scored
+2026-12-25T035743Z_putts-gate,2026-12-25,OBSBOT Meet 2 StreamCamera,1920x1080,60,overhead,room,white,putts_gate,validation,a66dbbe42262694224781fb16dce1b6175081aa1bd5fce618ba9c9837f9f65ea,putts_gate; live readout in painted-lines mode; gates via live-sim; with iPhone putts_gate.mov; 6/8 scored
 putts_gate,2026-12-25,iPhone 17 Pro Max (Camera app),1920x1080,240,side,room+lamp,white,putts_gate,validation,,side view for 035743Z
