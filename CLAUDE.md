@@ -145,6 +145,12 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   mat light >= 25 along the whole mat (a lamp on the 9' end), "Leftmost foot line" set to match the lines found
   (9' at the mat's edge is sometimes missed). Check tools: live-sim, putt-check, lab/live_val/compare.py.
   Limits: one mount, one session, painted foot lines (no-paint timing is the agreed next milestone).
+- Milestone 7 no-paint timing (virtual gates at 1 ft and 3 ft from the ball's start; lab/gates.py, GrooveCore
+  GateTracker, Groove Lab Timing "Gates" + "I putt toward"): In development. Tested: synthetic, Python/Swift parity,
+  false-pick fix (drop points > 100 mm/frame). 240 fps thinning check PASS (2026-12-24, iPhone Slo-Mo, 10 putts,
+  60 fps within 0.08% of 240 fps; lab/slomo_check.py): a step, not validation (shares calibration and finder).
+  Still needed: live check vs an independent side view (webcam unavailable since 2026-12-24; iPhone webcam gives
+  720p60 max, ball ~36 px at the finder's minimum). The painted-line timer lacks the false-pick fix.
 
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),

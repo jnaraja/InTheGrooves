@@ -172,6 +172,15 @@
   (2) 0.151% PASS. slomo dev unchanged (0.13%). For information only, old validation clip: putt 2 reference now
   0.9686 s (hand check 0.969), all offsets of all 6 scored putts within 0.08%; still 6 of 8 putts.
   "putts_val2" from Jonathan is a byte-identical copy of putts_val (same sha256); a fresh clip is still needed.
+- 2026-12-24: 240 fps thinning check, fresh validation: PASS. Phone moved, so new card clip 2026-12-25_slomo-card2
+  (matcal --f-px 1458, same lens: 1078 mm, rms 0.490 mm, max 2.35 mm). matcal_check on putts-val3: gaps
+  302.8/306.1/305.3/308.1, span +3.2 mm: FAIL narrowly (the 9'-8' foot long again, as in every calibration; tape
+  305); shared by test and reference, so it does not affect this check; absolute distances may be ~0.3% off.
+  2026-12-25_slomo-putts-val3 (Jonathan's putts_val3), method frozen (false-pick fix included) before it was run:
+  10 of 10 putts scored (rolled past the picture's 5' edge), 1'->3' 0.50-0.63 s, speed at 1' 1.14-1.46 m/s; every
+  offset within 0.08% of the 240 fps reference (rule 1%). Means: 60 fps sampling and tracking add < 0.1% to the
+  1'->3' time on medium-firm putts. Does not test: the live app (milestone 6: live = putt-check within 0.13%),
+  shared calibration/finder biases, soft putts. Output: lab/out/slomo_check/val3.txt.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
