@@ -25,6 +25,7 @@ struct GrooveLabApp: App {
 
 struct CameraPreview: NSViewRepresentable {
     let session: AVCaptureSession
+    var mirrored = false
 
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
@@ -33,20 +34,20 @@ struct CameraPreview: NSViewRepresentable {
         layer.backgroundColor = NSColor.black.cgColor
         view.layer = layer
         view.wantsLayer = true
-        Self.unmirror(layer)
+        Self.setMirror(layer, mirrored)
         return view
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
-        if let layer = nsView.layer as? AVCaptureVideoPreviewLayer { Self.unmirror(layer) }
+        if let layer = nsView.layer as? AVCaptureVideoPreviewLayer { Self.setMirror(layer, mirrored) }
     }
 
-    /// Show the picture exactly as recorded and measured: macOS may mirror a webcam preview by itself, which
-    /// flipped left and right against the saved clips and the overlays (2026-12-24).
-    static func unmirror(_ layer: AVCaptureVideoPreviewLayer) {
+    /// Mirroring is chosen by the user ("Mirror preview", display only: recordings and timing use the camera's
+    /// own picture), never left to macOS (2026-12-24).
+    static func setMirror(_ layer: AVCaptureVideoPreviewLayer, _ on: Bool) {
         guard let c = layer.connection, c.isVideoMirroringSupported else { return }
         c.automaticallyAdjustsVideoMirroring = false
-        c.isVideoMirrored = false
+        if c.isVideoMirrored != on { c.isVideoMirrored = on }
     }
 }
 
@@ -54,6 +55,7 @@ struct CameraPreview: NSViewRepresentable {
 struct MatRegionOverlay: View {
     @Binding var region: CGRect?
     let drawing: Bool
+    var mirrored = false
     let onDone: () -> Void
     @State private var dragStart: CGPoint?
     @State private var dragNow: CGPoint?
@@ -63,7 +65,7 @@ struct MatRegionOverlay: View {
             let size = geo.size
             ZStack(alignment: .topLeading) {
                 Color.clear.contentShape(Rectangle())
-                if let r = liveRect(in: size) ?? region.map({ denorm($0, size) }) {
+                if let r = liveRect(in: size) ?? region.map({ denorm(flip($0), size) }) {
                     Rectangle()
                         .path(in: r)
                         .stroke(drawing ? Color.yellow : Color.green, style: StrokeStyle(lineWidth: 2, dash: drawing ? [6, 4] : []))
@@ -82,8 +84,8 @@ struct MatRegionOverlay: View {
                 }
                 .onEnded { _ in
                     if let r = liveRect(in: size), r.width > 20, r.height > 20 {
-                        region = CGRect(x: r.minX / size.width, y: r.minY / size.height,
-                                        width: r.width / size.width, height: r.height / size.height)
+                        region = flip(CGRect(x: r.minX / size.width, y: r.minY / size.height,
+                                             width: r.width / size.width, height: r.height / size.height))
                     }
                     dragStart = nil
                     dragNow = nil
@@ -99,6 +101,11 @@ struct MatRegionOverlay: View {
         return CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
     }
 
+    /// Saved region (camera picture, 0-1) <-> as shown (mirrored preview): the same flip both ways.
+    private func flip(_ r: CGRect) -> CGRect {
+        mirrored ? CGRect(x: 1 - r.maxX, y: r.minY, width: r.width, height: r.height) : r
+    }
+
     private func denorm(_ r: CGRect, _ size: CGSize) -> CGRect {
         CGRect(x: r.minX * size.width, y: r.minY * size.height, width: r.width * size.width, height: r.height * size.height)
     }
@@ -107,20 +114,22 @@ struct MatRegionOverlay: View {
 /// Circle on the ball found by GrooveCore's BallFinder: yellow while moving or just placed, green once at rest.
 struct BallOverlay: View {
     let state: LiveBallState?
+    var mirrored = false
 
     var body: some View {
         GeometryReader { geo in
             if let s = state, let c = s.candidate, s.frameWidth > 0 {
                 let k = geo.size.width / CGFloat(s.frameWidth)
+                let X = { (x: Double) in mirrored ? geo.size.width - CGFloat(x) * k : CGFloat(x) * k }
                 let d = CGFloat(c.diameter) * k + 12
                 let color: Color = s.atRest ? .green : .yellow
                 Circle().stroke(color, lineWidth: 3)
                     .frame(width: d, height: d)
-                    .position(x: CGFloat(c.x) * k, y: CGFloat(c.y) * k)
+                    .position(x: X(Double(c.x)), y: CGFloat(c.y) * k)
                 Text(s.atRest ? String(format: "at rest %.1f s", s.restSeconds) : "ball")
                     .font(.caption.bold()).padding(3)
                     .background(.black.opacity(0.6)).foregroundStyle(color)
-                    .position(x: CGFloat(c.x) * k, y: max(10, CGFloat(c.y) * k - d / 2 - 12))
+                    .position(x: X(Double(c.x)), y: max(10, CGFloat(c.y) * k - d / 2 - 12))
             }
         }
         .allowsHitTesting(false)
@@ -130,25 +139,27 @@ struct BallOverlay: View {
 /// Foot lines the putt readout found (labelled in feet) and the ball it is following.
 struct PuttOverlay: View {
     let state: LivePuttState?
+    var mirrored = false
 
     var body: some View {
         GeometryReader { geo in
             if let s = state, s.frameWidth > 0 {
                 let k = geo.size.width / CGFloat(s.frameWidth)
+                let X = { (x: Double) in mirrored ? geo.size.width - CGFloat(x) * k : CGFloat(x) * k }
                 ForEach(s.lines, id: \.feet) { ln in
                     Path { p in
-                        p.move(to: CGPoint(x: ln.mark.top.x * k, y: ln.mark.top.y * k))
-                        p.addLine(to: CGPoint(x: ln.mark.bottom.x * k, y: ln.mark.bottom.y * k))
+                        p.move(to: CGPoint(x: X(Double(ln.mark.top.x)), y: ln.mark.top.y * k))
+                        p.addLine(to: CGPoint(x: X(Double(ln.mark.bottom.x)), y: ln.mark.bottom.y * k))
                     }
                     .stroke(ln.feet == 8 || ln.feet == 6 ? Color.cyan : Color.cyan.opacity(0.5), lineWidth: 2)
                     Text("\(ln.feet)'").font(.caption.bold()).padding(2)
                         .background(.black.opacity(0.6)).foregroundStyle(.cyan)
-                        .position(x: ln.mark.top.x * k, y: max(10, ln.mark.top.y * k - 14))
+                        .position(x: X(Double(ln.mark.top.x)), y: max(10, ln.mark.top.y * k - 14))
                 }
                 if let c = s.ball {
                     let d = CGFloat(c.diameter) * k + 10
                     Circle().stroke(Color.orange, lineWidth: 2).frame(width: d, height: d)
-                        .position(x: CGFloat(c.x) * k, y: CGFloat(c.y) * k)
+                        .position(x: X(Double(c.x)), y: CGFloat(c.y) * k)
                 }
             }
         }
@@ -205,11 +216,11 @@ struct LabView: View {
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
-                CameraPreview(session: model.camera.session)
+                CameraPreview(session: model.camera.session, mirrored: model.mirrorPreview)
                     .aspectRatio(16.0 / 9.0, contentMode: .fit)
-                    .overlay { MatRegionOverlay(region: $model.matRegion, drawing: drawingMat) { drawingMat = false } }
-                    .overlay { if model.showBall { BallOverlay(state: model.liveBall) } }
-                    .overlay { if model.puttActive { PuttOverlay(state: model.puttState) } }
+                    .overlay { MatRegionOverlay(region: $model.matRegion, drawing: drawingMat, mirrored: model.mirrorPreview) { drawingMat = false } }
+                    .overlay { if model.showBall { BallOverlay(state: model.liveBall, mirrored: model.mirrorPreview) } }
+                    .overlay { if model.puttActive { PuttOverlay(state: model.puttState, mirrored: model.mirrorPreview) } }
                     .overlay(alignment: .bottomLeading) {
                         if model.puttActive { PuttReadout(row: model.putts.first, phase: model.puttState?.phase, gates: model.timingMode == .gates) }
                     }
@@ -297,6 +308,11 @@ struct LabView: View {
                     Button("Rescan") { model.refreshCameras() }.disabled(model.isRunning)
                 }
             }
+            Section("Preview") {
+                Toggle("Mirror preview", isOn: $model.mirrorPreview)
+                Text("Flips the picture on screen only, e.g. to match your stance. Recordings and timing are not flipped.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Section("Ball finder") {
                 Toggle("Show ball live", isOn: $model.showBall)
                 Text("Checks some frames, not all (about 26 ms each in a release build). Run with `swift run -c release GrooveLab`; a debug build is much slower.")
@@ -313,12 +329,14 @@ struct LabView: View {
                 }
                 .disabled(model.puttActive)
                 if model.timingMode == .gates {
-                    Picker("Ball rolls (in the preview)", selection: $model.puttTowardRight) {
+                    Picker("Ball rolls (in the preview)", selection: Binding(
+                        get: { model.puttTowardRight != model.mirrorPreview },
+                        set: { model.puttTowardRight = $0 != model.mirrorPreview })) {
                         Text("Left to right \u{2192}").tag(true)
                         Text("\u{2190} Right to left").tag(false)
                     }
                     .disabled(model.puttActive)
-                    Text("As the camera sees it, not your stance.")
+                    Text("As it moves on screen.")
                         .font(.caption).foregroundStyle(.secondary)
                 } else {
                     Picker("Leftmost foot line", selection: $model.leftmostFeet) {

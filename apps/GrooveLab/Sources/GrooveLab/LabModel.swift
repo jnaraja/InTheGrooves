@@ -33,6 +33,10 @@ final class LabModel: ObservableObject {
         didSet { UserDefaults.standard.set(timingMode.rawValue, forKey: "timingMode") }
     }
     /// The golfer's putting direction in the picture (no-paint timing ignores rolls the other way).
+    /// Show the preview mirrored (display only; recordings, timing and puttTowardRight stay in camera coordinates).
+    @Published var mirrorPreview = UserDefaults.standard.bool(forKey: "mirrorPreview") {
+        didSet { UserDefaults.standard.set(mirrorPreview, forKey: "mirrorPreview") }
+    }
     @Published var puttTowardRight = (UserDefaults.standard.object(forKey: "puttTowardRight") as? Bool) ?? true {
         didSet { UserDefaults.standard.set(puttTowardRight, forKey: "puttTowardRight") }
     }
