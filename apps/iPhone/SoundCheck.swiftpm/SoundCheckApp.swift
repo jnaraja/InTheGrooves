@@ -11,6 +11,7 @@ struct SoundCheckApp: App {
 
 struct ContentView: View {
     @StateObject private var model = SoundCheckModel()
+    @StateObject private var putt = PuttLabModel()
 
     var body: some View {
         HStack(spacing: 0) {
@@ -26,6 +27,14 @@ struct ContentView: View {
                         if !model.exposureText.isEmpty { Text(model.exposureText).font(.caption.monospacedDigit()) }
                         if model.isRecording {
                             Text(String(format: "REC %.0f s", model.recordSeconds)).font(.caption.bold()).foregroundStyle(.red)
+                        }
+                        if putt.readoutOn {
+                            Text(putt.ballSeen ? "ball seen" : "no ball").font(.caption.bold())
+                                .foregroundStyle(putt.ballSeen ? .green : .orange)
+                            if let p = putt.putts.first {
+                                Text("1'→3' \(p.timeText)").font(.title2.monospacedDigit().bold())
+                                Text("speed at 1' \(p.speedText)  (measured)").font(.caption.monospacedDigit())
+                            }
                         }
                     }
                     .padding(6).background(.black.opacity(0.6)).foregroundStyle(.white).padding(8)
@@ -67,6 +76,35 @@ struct ContentView: View {
                     Text("Phone temperature: \(model.thermal)").font(.caption).foregroundStyle(.secondary)
                 }
 
+                Section("Putt readout (1'→3')") {
+                    Text(putt.calText).font(.caption)
+                    if !putt.calProgress.isEmpty { Text(putt.calProgress).font(.caption.monospacedDigit()) }
+                    Picker("Ball rolls (in the preview)", selection: $putt.towardRight) {
+                        Text("Left to right →").tag(true)
+                        Text("← Right to left").tag(false)
+                    }
+                    .disabled(putt.readoutOn)
+                    Button(putt.readoutOn ? "Stop readout" : "Start readout") {
+                        if putt.readoutOn { putt.stop(camera: model.camera) }
+                        else if let m = putt.start(camera: model.camera) { model.status = m }
+                    }
+                    .disabled(!model.isRunning || putt.cal == nil || putt.calibrating)
+                    if putt.readoutOn && !putt.readoutText.isEmpty { Text(putt.readoutText).font(.caption2.monospacedDigit()) }
+                    ForEach(putt.putts) { p in
+                        HStack {
+                            Text(p.when, style: .time).font(.caption2)
+                            Spacer()
+                            Text("\(p.timeText)  \(p.speedText)").font(.caption.monospacedDigit())
+                        }
+                    }
+                    if let u = putt.logURL, FileManager.default.fileExists(atPath: u.path) {
+                        ShareLink(item: u) { Label("Share putt log", systemImage: "square.and.arrow.up") }.font(.caption)
+                    }
+                    if let u = putt.calibrationFile, FileManager.default.fileExists(atPath: u.path) {
+                        ShareLink(item: u) { Label("Share calibration", systemImage: "square.and.arrow.up") }.font(.caption)
+                    }
+                }
+
                 Section("Status") {
                     Text(model.status).font(.caption)
                 }
@@ -81,16 +119,33 @@ struct ContentView: View {
                                         c.summary.framesWritten, c.summary.missedFramesByCount, c.summary.driverDrops,
                                         c.summary.framesSkippedByWriter, Double(c.summary.fileBytes) / 1e6))
                                 .font(.caption2.monospacedDigit())
-                            ShareLink(items: c.files) { Label("Share (AirDrop)", systemImage: "square.and.arrow.up") }
-                                .font(.caption)
+                            HStack {
+                                ShareLink(items: c.files) { Label("Share (AirDrop)", systemImage: "square.and.arrow.up") }
+                                Spacer()
+                                Button("Calibrate from this card clip") { putt.calibrate(from: c) }
+                                    .disabled(putt.calibrating || model.isRecording)
+                            }
+                            .font(.caption).buttonStyle(.borderless)
                         }
                         .swipeActions { Button("Delete", role: .destructive) { model.delete(c) } }
                     }
+                }
+
+                Section("About") {
+                    Text("Card reading uses the AprilTag library (v3.4.5, BSD 2-Clause), APRIL Robotics Laboratory, University of Michigan.")
+                        .font(.caption2).foregroundStyle(.secondary)
                 }
             }
             .frame(width: 360)
         }
         .ignoresSafeArea(edges: .vertical)
-        .task { await model.onAppear() }
+        .task {
+            model.beforeCameraChange = { [weak putt, weak model] in
+                guard let putt, let model, putt.readoutOn else { return }
+                putt.stop(camera: model.camera)
+            }
+            await model.onAppear()
+        }
+        .onReceive(putt.$matArea) { model.matRegion = $0 }
     }
 }

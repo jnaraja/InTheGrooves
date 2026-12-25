@@ -1,0 +1,172 @@
+import AVFoundation
+import Foundation
+import GrooveCore
+import SwiftUI
+
+/// One timed putt on screen.
+struct PhonePuttRow: Identifiable {
+    let id = UUID()
+    let when: Date
+    let timeText: String
+    let speedText: String
+}
+
+/// Milestone 9: calibrate on the phone from a card clip, then the no-paint putt readout (1'->3', speed at 1'),
+/// gate timing on every 4th frame at 240 fps (60 fps processing, as on the Mac).
+@MainActor
+final class PuttLabModel: ObservableObject {
+    @Published var cal: MatCalibration?
+    @Published var matArea: PixelRect?
+    @Published var calText = "No calibration yet. Record a card clip (card slid end to end along the mat), then tap Calibrate on it."
+    @Published var calibrating = false
+    @Published var calProgress = ""
+    @Published var towardRight = UserDefaults.standard.object(forKey: "puttTowardRight") as? Bool ?? false {
+        didSet { UserDefaults.standard.set(towardRight, forKey: "puttTowardRight") }
+    }
+    @Published var readoutOn = false
+    @Published var readoutText = ""
+    @Published var ballSeen = false
+    @Published var putts: [PhonePuttRow] = []
+    @Published var logURL: URL?
+
+    private let timer = LivePuttTimer()
+    private var state: LivePuttState?
+
+    nonisolated static var docs: URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0] }
+    nonisolated static var calFolder: URL { docs.appendingPathComponent("calibration") }
+    nonisolated static var liveFolder: URL { docs.appendingPathComponent("live") }
+
+    init() {
+        timer.onState = { [weak self] s in DispatchQueue.main.async { self?.show(s) } }
+        timer.onGatePutt = { [weak self] r in DispatchQueue.main.async { self?.record(r) } }
+        if let name = UserDefaults.standard.string(forKey: "calibrationFile") {
+            load(Self.calFolder.appendingPathComponent(name))
+        }
+    }
+
+    /// Focal length (px) for a clip, from the field of view of the camera format it was recorded with.
+    static func focalPx(for s: ClipSummary) -> (Double, String)? {
+        guard let d = AVCaptureDevice(uniqueID: s.deviceUniqueID),
+              let f = CameraCatalog.format(on: d, width: s.width, height: s.height, fps: s.nominalFPS) else { return nil }
+        let fov = Double(f.videoFieldOfView)
+        return (ClipCalibration.focalPx(width: s.width, horizontalFOVDeg: fov), String(format: "%.1f deg", fov))
+    }
+
+    func calibrate(from row: ClipRow) {
+        guard !calibrating else { return }
+        guard let (fPx, fovText) = Self.focalPx(for: row.summary) else {
+            calText = "Cannot find the camera format of \(row.id) on this phone, so no focal length."
+            return
+        }
+        calibrating = true
+        calProgress = "Reading \(row.id)..."
+        let clip = row.folder.appendingPathComponent("\(row.id).mov")
+        let id = row.id
+        Task.detached(priority: .userInitiated) {
+            let t0 = Date()
+            do {
+                let r = try ClipCalibration.calibrate(clip: clip, fPx: fPx) { frames, stops in
+                    Task { @MainActor in self.calProgress = "Frame \(frames): \(stops) card stops so far" }
+                }
+                let area = ClipCalibration.matArea(stops: r.stops, width: r.cal.size[0], height: r.cal.size[1], marginPx: 80)
+                try FileManager.default.createDirectory(at: Self.calFolder, withIntermediateDirectories: true)
+                let name = "\(id)_matcal.json"
+                let url = Self.calFolder.appendingPathComponent(name)
+                try r.cal.write(url)
+                if let area { try JSONEncoder().encode(area).write(to: url.deletingPathExtension().appendingPathExtension("area.json")) }
+                let secs = Date().timeIntervalSince(t0)
+                await MainActor.run {
+                    UserDefaults.standard.set(name, forKey: "calibrationFile")
+                    self.load(url)
+                    self.calText += String(format: "\n%d stops, %d frames read in %.0f s; focal %.0f px (format fov %@).",
+                                           r.stops.count, r.framesRead, secs, fPx, fovText)
+                    self.calibrating = false
+                    self.calProgress = ""
+                }
+            } catch {
+                await MainActor.run {
+                    self.calText = "Calibration failed: \(error)"
+                    self.calibrating = false
+                    self.calProgress = ""
+                }
+            }
+        }
+    }
+
+    private func load(_ url: URL) {
+        guard let c = try? MatCalibration.load(url) else { return }
+        cal = c
+        let areaURL = url.deletingPathExtension().appendingPathExtension("area.json")
+        matArea = (try? Data(contentsOf: areaURL)).flatMap { try? JSONDecoder().decode(PixelRect.self, from: $0) }
+        calText = String(format: "From %@: camera %.0f mm above the mat (check with a tape), card fit rms %.2f mm, picture %dx%d.",
+                         c.sourceClip ?? url.lastPathComponent, c.cameraHeightMm ?? 0, c.rmsMm, c.size[0], c.size[1])
+    }
+
+    var calibrationFile: URL? {
+        UserDefaults.standard.string(forKey: "calibrationFile").map { Self.calFolder.appendingPathComponent($0) }
+    }
+
+    /// Start the 1'->3' readout on the running camera. Needs the same picture size as the calibration.
+    func start(camera: CameraSession) -> String? {
+        guard let cal, let area = matArea else { return "Calibrate first." }
+        guard let a = camera.active else { return "Start the camera first." }
+        guard a.width == cal.size[0], a.height == cal.size[1] else {
+            return "The camera is \(a.width)x\(a.height) but the calibration is \(cal.size[0])x\(cal.size[1])."
+        }
+        let stride = max(1, Int((a.fps / 60).rounded()))
+        timer.frameStride = stride
+        timer.configure(cal: cal, roi: area, frameWidth: a.width, frameHeight: a.height)
+        timer.startGates(towardRight: towardRight)
+        camera.puttTimer = timer
+        try? FileManager.default.createDirectory(at: Self.liveFolder, withIntermediateDirectories: true)
+        let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "")
+        logURL = Self.liveFolder.appendingPathComponent("\(stamp)_gates.csv")
+        readoutOn = true
+        return String(format: "Readout on: %.0f fps camera, every %d%@ frame used.", a.fps, stride,
+                      stride == 1 ? "" : stride == 2 ? "nd" : stride == 3 ? "rd" : "th")
+    }
+
+    func stop(camera: CameraSession) {
+        camera.puttTimer = nil
+        timer.stop()
+        readoutOn = false
+        readoutText = ""
+        ballSeen = false
+    }
+
+    private func show(_ s: LivePuttState) {
+        state = s
+        guard readoutOn else { return }
+        ballSeen = s.ball != nil
+        let st = s.stats
+        switch s.phase {
+        case .ready:
+            readoutText = String(format: "search %.1f ms avg, %.1f max; skipped (behind) %d", st.searchMeanMs, st.searchMaxMs, st.skipped)
+        case .failed(let m): readoutText = m
+        default: readoutText = "\(s.phase)"
+        }
+    }
+
+    private func record(_ r: GateResult) {
+        let g1 = r.gatesMm[0], g2 = r.gatesMm[1]
+        let time = r.timeBetween.map { String(format: "%.3f s", $0) }
+            ?? (r.stoppedNearLast ? "stopped near 3'" : r.crossings[g1] != nil ? "stopped before 3'" : "not timed")
+        putts.insert(PhonePuttRow(when: Date(), timeText: time,
+                                  speedText: r.speedAtFirst.map { String(format: "%.2f m/s", $0) } ?? "not timed"), at: 0)
+        if putts.count > 20 { putts.removeLast() }
+        guard let url = logURL else { return }
+        let f = { (v: Double?) in v.map { String(format: "%.4f", $0) } ?? "" }
+        let row = [ISO8601DateFormatter().string(from: Date()), "\(r.firstFrame)", "\(r.lastFrame)",
+                   String(format: "%.1f", r.startMm.x), String(format: "%.1f", r.startMm.y),
+                   f(r.crossings[g1]), f(r.crossings[g2]), f(r.timeBetween), f(r.speedAtFirst),
+                   String(format: "%.0f", r.travelMm), towardRight ? "right" : "left",
+                   calibrationFile?.lastPathComponent ?? "", "\(state?.stats.skipped ?? 0)"].joined(separator: ",")
+        let header = "wall_time,first_frame,last_frame,start_x_mm,start_y_mm,cross_1ft_s,cross_3ft_s,time_1to3_s,speed_at_1ft_mps,travel_mm,toward,calibration,skipped_so_far"
+        if !FileManager.default.fileExists(atPath: url.path) {
+            try? (header + "\n").write(to: url, atomically: true, encoding: .utf8)
+        }
+        if let h = try? FileHandle(forWritingTo: url) {
+            h.seekToEndOfFile(); h.write((row + "\n").data(using: .utf8)!); try? h.close()
+        }
+    }
+}

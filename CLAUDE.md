@@ -163,6 +163,9 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   ball 53 px and sharp in the binned 240 format; finder finds it. Heat over longer sessions not measured.
   Free signing (Personal Team, 7-day installs). Next: Milestone 9, putt readout on the phone (approved 2026-12-24:
   calibrate on the phone from a card clip, record 240 fps, time on every 4th frame, 1'->3' readout).
+- Milestone 9 putt readout on the iPhone: In development (2026-12-24). GrooveCore ClipCalibration (calibrate from a
+  clip) + LivePuttTimer.frameStride; Sound Check "Putt readout (1'->3')" section. Mac check on existing clips: Swift
+  stride-4 chain vs Python 240 fps reference 10/10 putts within 0.13%. Not run on the phone yet. Rules in CHANGELOG.
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
 packages/GrooveCore (Swift core), apps/GrooveLab (Mac lab app; iOS later), docs/.

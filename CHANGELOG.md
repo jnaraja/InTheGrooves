@@ -268,6 +268,20 @@
   live-sim --gates --toward left --stride 4 on slomo-putts-val3 with the Swift calibration vs slomo_check's 240 fps
   reference (Python calibration): 10/10 putts, 1'->3' within 0.13% (+0.05 -0.02 +0.13 +0.02 +0.02 +0.04 +0.08
   +0.10 +0.06 +0.08%). Search 14 ms average on the Mac; phone speed not measured. GrooveCore tests: 11, 0 failures.
+- 2026-12-24: Milestone 9 phone app (In development; builds, not run on the phone yet). Sound Check gets a "Putt
+  readout (1'->3')" section (PuttLabModel.swift): "Calibrate from this card clip" on any recorded clip (focal length
+  from the recording format's field of view: 1920 px / 2 / tan(74.6 deg / 2) ~ 1260 px for the main lens, not
+  measured; the camera height it gives is checked against a tape), mat area = card stops' extent + 80 px; readout uses
+  every round(fps/60)-th frame; putt log Documents/live/<stamp>_gates.csv (Groove Lab's columns; frame numbers are
+  used-frame numbers); clips recorded while calibrated carry the mat area, so live-sim can re-time them. AprilTag
+  credit in an About section.
+  Rules for Milestone 9, set before any new data:
+  (1) phone calibration vs matcal-swift on the Mac on the same card clip, same focal length: grid within 1 mm.
+  (2) live = replay: each live phone putt's 1'->3' within 0.2% of live-sim --stride 4 on the phone's own recording.
+  (3a) phone live vs the full 240 fps reference on the same recording (slomo_check method): within 1%, >= 8 putts.
+  (3b) if the OBSBOT runs the Groove Lab gate readout overhead at the same time (its own card clip): phone vs OBSBOT
+  1'->3' within 2% on the same putts (gates are measured from each camera's own rest point; no clock sync needed).
+  Also reported, no rule: camera height vs tape, frames skipped (behind), search time on the phone, phone heat.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

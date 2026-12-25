@@ -38,6 +38,11 @@ final class SoundCheckModel: ObservableObject {
     @Published var setFPS = 0.0              // what the camera is actually set to (from the device), not the picker
     @Published var recordSeconds = 0.0
 
+    /// Mat area saved with each clip (from the calibration), so the Mac tools can re-time phone recordings.
+    var matRegion: PixelRect?
+    /// Called before the camera starts again or stops (the putt readout turns itself off).
+    var beforeCameraChange: (() -> Void)?
+
     private var recorder: ClipRecorder?
     private var recordStart: Date?
     private var ticker: AnyCancellable?
@@ -116,6 +121,7 @@ final class SoundCheckModel: ObservableObject {
             status = "This lens has no \(size) format at \(Int(fps)) fps."
             return
         }
+        beforeCameraChange?()
         status = "Starting \(d.localizedName) \(size) at \(Int(fps)) fps..."
         let cam = camera, rate = fps
         Task.detached {
@@ -140,6 +146,7 @@ final class SoundCheckModel: ObservableObject {
 
     func stopCamera() {
         if isRecording { stopRecording() }
+        beforeCameraChange?()
         let cam = camera
         Task.detached { cam.stop() }
         isRunning = false
@@ -180,6 +187,7 @@ final class SoundCheckModel: ObservableObject {
                                      fps: a.fps.rounded(), deviceName: a.deviceName, deviceUniqueID: a.deviceUniqueID,
                                      bitRate: bitRate)
             r.matMeanLumaAtStart = liveLuma
+            r.matRegion = matRegion
             recorder = r
             camera.attach(r)
             isRecording = true
