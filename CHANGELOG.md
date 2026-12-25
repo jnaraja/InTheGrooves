@@ -282,6 +282,9 @@
   (3b) if the OBSBOT runs the Groove Lab gate readout overhead at the same time (its own card clip): phone vs OBSBOT
   1'->3' within 2% on the same putts (gates are measured from each camera's own rest point; no clock sync needed).
   Also reported, no rule: camera height vs tape, frames skipped (behind), search time on the phone, phone heat.
+- 2026-12-24: iPhone app renamed "In the Grooves" (was "Sound Check"; Jonathan), with the disco golf ball icon. Bundle
+  id kept (io.inthegrooves.soundcheck) so the phone keeps its clips and calibration. Xcode scheme: "In the Grooves".
+  Folder name apps/iPhone/SoundCheck.swiftpm unchanged; Sound Check stays the name of the camera test inside it.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

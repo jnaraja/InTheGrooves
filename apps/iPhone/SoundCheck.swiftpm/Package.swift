@@ -8,13 +8,13 @@ import PackageDescription
 import AppleProductTypes
 
 let package = Package(
-    name: "Sound Check",
+    name: "In the Grooves",
     platforms: [
         .iOS("17.0")
     ],
     products: [
         .iOSApplication(
-            name: "Sound Check",
+            name: "In the Grooves",
             targets: ["AppModule"],
             bundleIdentifier: "io.inthegrooves.soundcheck",
             teamIdentifier: "PT7TU557RK",
@@ -30,7 +30,7 @@ let package = Package(
                 .landscapeLeft
             ],
             capabilities: [
-                .camera(purposeString: "Sound Check records test clips from the back camera to measure frame rate.")
+                .camera(purposeString: "In the Grooves uses the back camera to record clips and time putts.")
             ]
         )
     ],

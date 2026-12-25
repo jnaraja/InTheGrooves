@@ -92,7 +92,7 @@ final class SoundCheckModel: ObservableObject {
 
     func onAppear() async {
         guard await CameraCatalog.ensureAccess() else {
-            status = "Camera access is off. Allow it in Settings > Privacy & Security > Camera > Sound Check."
+            status = "Camera access is off. Allow it in Settings > Privacy & Security > Camera > In the Grooves."
             return
         }
         devices = CameraCatalog.devices().filter { $0.position == .back }
