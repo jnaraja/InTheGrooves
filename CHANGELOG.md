@@ -141,6 +141,15 @@
   1068 mm (focal length chosen to match; rms unchanged 0.402 mm). Now the calibration for 003422Z. matcal_check
   unchanged (PASS). Putt 2 1'->3' 0.6582 -> 0.6609 s (+0.4%) from the ball-height correction: a 15% height error
   moves gate times ~0.4%.
+- 2026-12-24: Gate timing check with one iPhone (Jonathan chose this; the side-view live check waits for the webcam).
+  iPhone Camera app slow motion (240 fps) from the overhead spot: card clip, dev putts, validation putts.
+  Reference: gate times from all 240 fps frames. Test: the same clip thinned to every 4th frame (60 fps), all 4
+  offsets, run through the 60 fps gate method. Rule set before recording: on >= 8 validation putts that reach
+  3 ft + 10 cm, every offset's 1'->3' within 1% of the 240 fps reference. Limits: shares calibration and ball finder
+  with the reference (catches 60 fps sampling and tracking errors, not shared biases); not the live app (live =
+  putt-check within 0.13% in milestone 6). Counts as a step toward milestone 7 validation, not validation.
+  The 240 fps reference needs per-frame settings (moving threshold, gaps, tail) changed to per-second; that is set on
+  the dev putts only.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
