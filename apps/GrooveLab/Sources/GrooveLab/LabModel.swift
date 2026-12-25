@@ -177,7 +177,7 @@ final class LabModel: ObservableObject {
     var fpsOptions: [Double] {
         guard let device, formatID < device.formats.count else { return [] }
         let f = device.formats[formatID]
-        return [120, 60, 50, 30, 25, 24].filter { CameraCatalog.supports(f, fps: $0) }
+        return [240, 120, 60, 50, 30, 25, 24].filter { CameraCatalog.supports(f, fps: $0) }
     }
 
     func startCamera() {

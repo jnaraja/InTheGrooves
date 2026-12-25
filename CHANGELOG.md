@@ -107,6 +107,9 @@
   0.151%. Step 4: Groove Lab "Timing: Distance from start (1'->3')" + "I putt toward"; live-sim --gates on 050035Z
   (dev): same 3 putts as putt-check --gates --local, 1'->3' within 0.0001 s; speed at 1' up to 0.9% different from
   the full search (no rule). Live gates mode not yet used with the camera.
+- 2026-12-24: Webcam unavailable (Jonathan). iPhone 17 Pro Max as a Mac webcam (Continuity Camera, soundcheck list):
+  640x480, 1280x720, 1920x1080, 1920x1440, each at up to 60 fps; no 240 fps; macOS reports no exposure or focus
+  control for it. Groove Lab's frame-rate menu now also lists 240 (shown only for a camera that offers it).
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
