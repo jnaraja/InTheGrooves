@@ -11,3 +11,6 @@ data/clips/
 tools/soundcheck/probe-output/
 lab/out/
 data/live/
+
+# Xcode state inside iPhone app packages
+apps/iPhone/*.swiftpm/.swiftpm/

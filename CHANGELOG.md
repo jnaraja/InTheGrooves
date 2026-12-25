@@ -222,6 +222,14 @@
 - 2026-12-24: MILESTONE 7 CLOSED, Validated (Jonathan chose to close on all three sessions rather than record a
   fourth live session). 15 putts within 2% of the iPhone (6 live, 9 live code on recordings), worst 1.05%, systematic
   ~-0.6%. Tag v0.10-gates.
+- 2026-12-24: Milestone 8 started (Jonathan): iPhone app, Sound Check first; project as a Swift app package
+  (Jonathan's choice). apps/iPhone/SoundCheck.swiftpm (open in Xcode): back camera per lens (main, ultra wide,
+  telephoto), size and rate pickers (240/120/60/30 where offered), focus/exposure/white-balance lock, live fps,
+  camera drops, light, shutter and ISO, phone temperature; records test clips with GrooveCore's ClipRecorder (same
+  .mov + .frames.csv + .json as Groove Lab; HEVC 40 Mbps at 60 fps scaled with the rate, max 160 Mbps); share clips
+  and a full format list by AirDrop. GrooveCore CameraCatalog on iOS now lists the ultra wide and telephoto lenses
+  too (macOS unchanged). Status: Implemented (builds for iOS 17+ with xcodebuild, unsigned; not run on the phone).
+  Signing: free Apple ID (Personal Team), no paid program; app must be reinstalled from Xcode every 7 days.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

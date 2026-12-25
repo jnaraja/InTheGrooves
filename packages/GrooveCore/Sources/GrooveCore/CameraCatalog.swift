@@ -66,7 +66,8 @@ public enum CameraCatalog {
         #if os(macOS)
         let types: [AVCaptureDevice.DeviceType] = [.builtInWideAngleCamera, .external, .continuityCamera]
         #else
-        let types: [AVCaptureDevice.DeviceType] = [.builtInWideAngleCamera]
+        // iPhone: each back lens on its own (main, ultra wide, telephoto), so formats and rates are per lens.
+        let types: [AVCaptureDevice.DeviceType] = [.builtInWideAngleCamera, .builtInUltraWideCamera, .builtInTelephotoCamera]
         #endif
         return AVCaptureDevice.DiscoverySession(deviceTypes: types, mediaType: .video, position: .unspecified).devices
     }
