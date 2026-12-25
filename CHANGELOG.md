@@ -240,6 +240,13 @@
   rounding). Fixes: lens/size/rate changes restart the camera; overlay shows the rate the camera is set to (red if
   not the one asked); CameraSession re-applies the rate if the session start reset it; on iOS the frame output
   gets the pixel format only (no width/height keys). Builds; not yet re-run on the phone.
+- 2026-12-24: Sound Check iPhone, second run (fixed app; main lens, 1920x1080, focus/exposure locked, overhead,
+  ~30 s each): 240 fps (065627Z, binned format): 239.902 fps, 7337 frames, 0 camera drops, 0 encoder skips, every
+  step 4.168 ms (none over 1.5x), 613 MB; 120 fps (065751Z): 119.951 fps, 3634 frames, 0/0, every step 8.337 ms;
+  60 fps (065853Z): 59.976 fps, 1839 frames, 0/0, every step 16.673 ms. "missed" 3/1/1 is the counter assuming
+  exactly 240/120/60 while the camera runs at 239.90/119.95/59.98 (no gaps in the stamps). Frame arrival 9-22 ms
+  after capture (p99 within 26 ms). Status: Milestone 8 Tested (one phone, one session, 30 s runs, room light).
+  Not measured: longer runs (heat), picture-size steadiness with the lock, sharpness of the binned 240 format.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

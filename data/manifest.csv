@@ -69,3 +69,6 @@ putts_gate3,2026-12-25,iPhone 17 Pro Max (Camera app),1920x1080,240,side,room+la
 2026-12-25T064554Z_test,2026-12-25,iPhone 17 Pro Max Back Camera (Sound Check app),1920x1080,60,overhead,room,white,fps_test,dev,,Sound Check iPhone test; meant 240 but camera at 60; 100 drops; gaps 0.8 and 5.4 s
 2026-12-25T064747Z_test,2026-12-25,iPhone 17 Pro Max Back Camera (Sound Check app),1920x1080,60,overhead,room,white,fps_test,dev,,Sound Check iPhone test; meant 120 but camera at 60; 0 drops
 2026-12-25T064931Z_test,2026-12-25,iPhone 17 Pro Max Back Camera (Sound Check app),1920x1080,60,overhead,room,white,fps_test,dev,,Sound Check iPhone test; 60 fps; 0 drops
+2026-12-25T065627Z_test,2026-12-25,iPhone 17 Pro Max Back Camera (Sound Check app),1920x1080,240,overhead,room,white,fps_test,dev,,Sound Check iPhone; binned 1080p240; 239.90 fps; 0 drops; 0 skips
+2026-12-25T065751Z_test,2026-12-25,iPhone 17 Pro Max Back Camera (Sound Check app),1920x1080,120,overhead,room,white,fps_test,dev,,Sound Check iPhone; 119.95 fps; 0 drops; 0 skips
+2026-12-25T065853Z_test,2026-12-25,iPhone 17 Pro Max Back Camera (Sound Check app),1920x1080,60,overhead,room,white,fps_test,dev,,Sound Check iPhone; 59.98 fps; 0 drops; 0 skips
