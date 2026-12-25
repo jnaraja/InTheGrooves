@@ -54,3 +54,6 @@ live_putts,2026-12-22,iPhone 17 Pro Max,1920x1080,240,floor side view from the c
 2026-12-25T003328Z_stability,2026-12-25,Jonathan’s iPhone Camera,1280x720,60,overhead,room,white,stability,dev,bb3b2890b562fa95ebb2ab01f6a4e081a3dd55cfbf7866f0bdc6991e9665e965,iPhone webcam 720p60; picture size spike +0.41% at 25 s (card raised)
 2026-12-25T003422Z_card,2026-12-25,Jonathan’s iPhone Camera,1280x720,60,overhead,room,white,card,dev,0e330df6c4d74bf15b89b3f086770ab47f84c06b1636728ba481086ca06d158a,iPhone webcam 720p60; mat slid ~3 mm at ~50 s (hand at 9' end); matcal rms 0.40 mm
 2026-12-25T003614Z_roll-and-putt,2026-12-25,Jonathan’s iPhone Camera,1280x720,60,overhead,room,white,roll_and_putt,dev,338bfcdbc7518ad885c713477db8b080ba340f26837269de5d9d929f1ca5fad2,iPhone webcam 720p60; ball ~36 px (finder minimum); 1 roll + 2 putts; 1 reaches 3 ft
+2026-12-25_slomo-card,2026-12-25,iPhone 17 Pro Max (Camera app),1920x1080,240,overhead,room+lamp,white,card,dev,,iPhone Camera app Slo-Mo; matcal f 1458 px for 42 in
+2026-12-25_slomo-putts-dev,2026-12-25,iPhone 17 Pro Max (Camera app),1920x1080,240,overhead,room+lamp,white,putts,dev,,iPhone Slo-Mo 240; 3 putts
+2026-12-25_slomo-putts-val,2026-12-25,iPhone 17 Pro Max (Camera app),1920x1080,240,overhead,room+lamp,white,putts,validation,,iPhone Slo-Mo 240; 10 putts; 6 reach 3 ft + 10 cm; check FAIL (false pick)

@@ -150,6 +150,19 @@
   putt-check within 0.13% in milestone 6). Counts as a step toward milestone 7 validation, not validation.
   The 240 fps reference needs per-frame settings (moving threshold, gaps, tail) changed to per-second; that is set on
   the dev putts only.
+- 2026-12-24: 240 fps thinning check, run (lab/slomo_prep.py writes frame times and mat area for Camera-app clips;
+  lab/slomo_check.py). Clips 2026-12-25_slomo-card / -putts-dev / -putts-val (Jonathan's card, putts_dev, putts_val;
+  renamed), 1920x1080, 239.90 fps, no dropped frames. Lens 42 in: matcal --f-px 1458 gives 1074 mm; rms 0.530 mm,
+  max 3.22 mm; matcal_check on both putt clips: gaps 303.6/305.3/305.6/307.6, span +2.9 mm: PASS (9'-8' long
+  again). The planned per-second run settings were not needed: putts are found on the thinned frames and the
+  reference re-measures them from all frames. Dev (3 putts): all offsets within 0.13%.
+  VALIDATION: FAIL (and short: 6 putts reached 3 ft + 10 cm, 8 needed). 5 of 6 putts: all offsets within 0.08%.
+  Putt 2 (t 11.05 s): offsets 0/2/3 +1.84..+1.89%, offset 1 -0.65% vs the reference. Cause found after the fact:
+  one false ball pick for one frame (frame 2937, at the picture's bottom-right edge, likely a foot) 740 mm from the
+  ball, inside the +/-0.1 s fit window of the 3' crossing. moving_runs accepts any step over 2 mm/frame, however big,
+  so the point joins the run and pulls the quadratic. It hit the reference and offset 1 (the frames containing it);
+  by plain two-frame interpolation the true 1'->3' is 0.969 s: offsets 0/2/3 right within 0.1%, the reference 1.9%
+  short, offset 1 ~2.5% short. The 60 fps method shares the weakness (offset 1). Output: lab/out/slomo_check/.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
