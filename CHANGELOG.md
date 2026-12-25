@@ -181,6 +181,23 @@
   offset within 0.08% of the 240 fps reference (rule 1%). Means: 60 fps sampling and tracking add < 0.1% to the
   1'->3' time on medium-firm putts. Does not test: the live app (milestone 6: live = putt-check within 0.13%),
   shared calibration/finder biases, soft putts. Output: lab/out/slomo_check/val3.txt.
+- 2026-12-24: Groove Lab: putting-direction picker relabelled "Ball rolls (in the preview)"; new "Mirror preview"
+  switch (display only; overlays, mat area and the picker follow it; recordings and timing unchanged). Preview
+  mirroring is no longer left to macOS.
+- 2026-12-24: LIVE GATE VALIDATION, part 1: INCOMPLETE (6 of 8 putts). Webcam back. Card clip 2026-12-25T034246Z
+  (camera turned: 9' on the picture's left; 17 stops, rms 0.492 mm; height 1129 mm at the assumed f 1640, Jonathan
+  taped 37 in = 940 mm: unresolved). Overhead 2026-12-25T035743Z_putts-gate (60.08 fps, 0 missed, mat light 49) +
+  iPhone putts_gate.mov (240 fps side view, from the webcam-tripod side). The live readout ran in painted-lines
+  mode, not gates (log data/live/2026-12-25T035408Z_putts.csv; it also found 7' twice, so its labels past 7' were one
+  foot off). Gate times therefore from live-sim (the recording through LivePuttTimer, gates, toward right): same as
+  putt-check --gates --local within 0.0001 s, 0 skipped. 17 rolls, 7 reached 3 ft + 10 cm (several stopped at
+  ~1.0 m, inside the margin). iPhone checker (lab/gates_val/: tick points from 7 ticks, residual 3.8 px at f1460;
+  ball tracked against the frame 0.5 s earlier, because the mat light drifted and resting balls spoiled a median
+  background; a person walked in front of the phone for a while). Clock fit on 14 putts' 1' crossings: slope
+  1.000041, residuals within 4.7 ms. 6 putts scored, all within 2% at all three focal lengths: live minus iPhone
+  -0.38..-0.90% (every one negative, mean ~-0.6%). Putt 9 not seen by the phone at a gate. Observation only (not
+  acted on): with the taped 37 in height instead of 1129 mm the ball-height correction would lengthen live times by
+  ~0.4%. Rule needs >= 8: 2 more putts (or a part 2). Output: lab/out/gates_live/compare.txt.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
