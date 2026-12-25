@@ -20,7 +20,7 @@ let package = Package(
             teamIdentifier: "PT7TU557RK",
             displayVersion: "0.1",
             bundleVersion: "1",
-            appIcon: .placeholder(icon: .camera),
+            appIcon: .asset("AppIcon"),
             accentColor: .presetColor(.green),
             supportedDeviceFamilies: [
                 .phone
