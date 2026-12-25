@@ -110,6 +110,13 @@
 - 2026-12-24: Webcam unavailable (Jonathan). iPhone 17 Pro Max as a Mac webcam (Continuity Camera, soundcheck list):
   640x480, 1280x720, 1920x1080, 1920x1440, each at up to 60 fps; no 240 fps; macOS reports no exposure or focus
   control for it. Groove Lab's frame-rate menu now also lists 240 (shown only for a camera that offers it).
+- 2026-12-24: iPhone webcam, delivered rates (Sound Check, 1080p asked at 60): 30.0 fps steady ("steady but slow");
+  1280x720 at 60: 59.97 fps OK; 640x480 at 60: 24 fps. So only 720p gives 60 fps from the iPhone webcam.
+  Clips 001109Z_card and 002355Z_card-iphone (iPhone overhead, 1080p) both ran at 29.99 fps: too few frames for
+  gate timing (1'->3' at a firm putt is ~0.8 s = ~24 frames). camstable on 002355Z: FAIL, +0.78% picture size at
+  44.5 s, likely the phone refocusing when the card was raised (only 11 of 109 samples confident). Ball ~80 px wide
+  at 1080p, rolling ball sharp enough by eye at the slow end of the roll. Not calibrated (no iPhone lens focal
+  length; raised-card stops would also upset matcal). Both clips kept as dev only.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
