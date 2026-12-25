@@ -247,6 +247,15 @@
   exactly 240/120/60 while the camera runs at 239.90/119.95/59.98 (no gaps in the stamps). Frame arrival 9-22 ms
   after capture (p99 within 26 ms). Status: Milestone 8 Tested (one phone, one session, 30 s runs, room light).
   Not measured: longer runs (heat), picture-size steadiness with the lock, sharpness of the binned 240 format.
+- 2026-12-24: Sound Check iPhone, check clip 2026-12-25T070235Z_test (Jonathan's check240; main lens, 1080p240
+  binned, lock on, overhead; clear mat, card slid, walking and leaning, a step onto the mat at ~100 s, putts):
+  162 s, 38855 frames, 239.903 fps in every 30 s stretch, 0 camera drops, 0 encoder skips, steps 4.166-4.171 ms,
+  3.2 GB; frames arrive 10.6 ms after capture (p99 17.6, max 39 ms). Heat: no slowdown in 2.7 min (thermal state
+  not logged). Picture size (phase correlation, every 0.5 s, vs 5 s): wood floor -0.01..+0.105%, painted 8'-5'
+  ticks agree (median +0.06%): a slow creep to ~+0.07% over 2.5 min, no jumps (the iPhone as a Mac webcam jumped
+  0.4-0.8% on refocus). Rule 0.05%: FAIL narrowly (OBSBOT ~0.07%). Shift under 1 px. Ball: 52.7 px wide (median),
+  crisp edges and visible alignment line while rolling (binned format sharp enough by eye); ball finder found it in
+  781 of 839 samples at 20 Hz over 118-160 s. Milestone 8 complete within these limits.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

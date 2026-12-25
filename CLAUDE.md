@@ -159,7 +159,8 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
 - Milestone 8 iPhone Sound Check (apps/iPhone/SoundCheck.swiftpm, Swift app package; GrooveCore shared): Tested
   (2026-12-24). iPhone 17 Pro Max main lens 1080p: 240 fps (binned format) 239.90 fps, 120 at 119.95, 60 at 59.98,
   0 drops, 0 encoder skips, perfectly even stamps, 30 s each. Formats: data/iphone_formats_2026-12-24.txt.
-  Not measured: heat on long runs, picture steadiness with focus/exposure locked, binned 240 sharpness.
+  Check clip 070235Z (162 s at 240, lock on): 0 drops; picture size creeps to ~+0.07% (no jumps; rule 0.05%);
+  ball 53 px and sharp in the binned 240 format; finder finds it. Heat over longer sessions not measured.
   Free signing (Personal Team, 7-day installs). Next after it: the putt readout on the phone (Milestone 9).
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
