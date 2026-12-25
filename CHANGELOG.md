@@ -256,6 +256,8 @@
   0.4-0.8% on refocus). Rule 0.05%: FAIL narrowly (OBSBOT ~0.07%). Shift under 1 px. Ball: 52.7 px wide (median),
   crisp edges and visible alignment line while rolling (binned format sharp enough by eye); ball finder found it in
   781 of 839 samples at 20 Hz over 118-160 s. Milestone 8 complete within these limits.
+- 2026-12-24: MILESTONE 8 CLOSED, Tested (Jonathan). Tag v0.11-iphone. Milestone 9 approved: putt readout on the
+  iPhone (calibration on the phone from a card clip, 240 fps recording, gate timing on every 4th frame, 1'->3').
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

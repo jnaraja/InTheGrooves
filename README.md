@@ -18,6 +18,7 @@ starting with the Dance Floor Putting Lab.
 | Milestone 5: rolling ball speed (Python lab) | Closed; overhead timing Validated narrowly (7 putts within 0.46% of iPhone slow motion) |
 | Milestone 6: live putt readout in Groove Lab | Closed; Validated on one session (10 putts, live 8'→6' within 0.67% of iPhone slow motion) |
 | Milestone 7: no-paint timing (distance from where the ball started, 1'→3') | Closed; Validated (15 putts over three sessions within 1.05% of iPhone slow motion; reads ~0.6% short) |
+| Milestone 8: iPhone Sound Check app | Closed; Tested (iPhone 17 Pro Max 1080p at 240/120/60 fps, 0 drops; 162 s at 240 clean) |
 
 ## Layout
 

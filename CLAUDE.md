@@ -156,12 +156,13 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   9' on the picture's left), medium-firm putts, painted-line timer still lacks the false-pick fix and found 7' twice
   at this mount. iPhone as a Mac webcam: 720p60 max, ball ~36 px (finder minimum 36): not usable yet.
 
-- Milestone 8 iPhone Sound Check (apps/iPhone/SoundCheck.swiftpm, Swift app package; GrooveCore shared): Tested
-  (2026-12-24). iPhone 17 Pro Max main lens 1080p: 240 fps (binned format) 239.90 fps, 120 at 119.95, 60 at 59.98,
+- Milestone 8 iPhone Sound Check (apps/iPhone/SoundCheck.swiftpm, Swift app package; GrooveCore shared): closed,
+  Tested (2026-12-24); tag v0.11-iphone. iPhone 17 Pro Max main lens 1080p: 240 fps (binned format) 239.90 fps, 120 at 119.95, 60 at 59.98,
   0 drops, 0 encoder skips, perfectly even stamps, 30 s each. Formats: data/iphone_formats_2026-12-24.txt.
   Check clip 070235Z (162 s at 240, lock on): 0 drops; picture size creeps to ~+0.07% (no jumps; rule 0.05%);
   ball 53 px and sharp in the binned 240 format; finder finds it. Heat over longer sessions not measured.
-  Free signing (Personal Team, 7-day installs). Next after it: the putt readout on the phone (Milestone 9).
+  Free signing (Personal Team, 7-day installs). Next: Milestone 9, putt readout on the phone (approved 2026-12-24:
+  calibrate on the phone from a card clip, record 240 fps, time on every 4th frame, 1'->3' readout).
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
 packages/GrooveCore (Swift core), apps/GrooveLab (Mac lab app; iOS later), docs/.
