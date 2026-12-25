@@ -34,3 +34,20 @@ for noise in (0.0, 1.0):
     if noise == 0:
         worst = max(et.max(), ev.max())
 print("rule: noise-free within 0.1% ->", "PASS" if worst <= 0.1 else "FAIL")
+
+# False picks (added 2026-12-24): one frame 740 mm off the roll, a few frames before the 3' crossing (as on
+# slomo-putts-val putt 2), and one 2 frames after the 1' crossing. Rule: noise-free result as without them (0.1%).
+worst_fp = 0.0
+for v0 in (1150.0, 1400.0, 1800.0):
+    for ang in np.radians([0, 25, 90, 200]):
+        rows, t, dt, v1 = roll(v0, ang, 0.0, rng)
+        p_clean = putts(rows, t)[0]
+        for g in GATES_MM:
+            k = next(i for i, r in enumerate(rows) if np.hypot(r[1] - 120, r[2] + 40) >= g)
+            for off in (-6, 2):
+                bad = list(rows); f = bad[k + off][0]
+                bad[k + off] = (f, bad[k + off][1] + 740.0, bad[k + off][2] + 300.0)
+                p = putts(bad, t)
+                assert len(p) == 1 and p[0]["dt"], (v0, ang, g, off, p)
+                worst_fp = max(worst_fp, abs(100 * (p[0]["dt"] / p_clean["dt"] - 1)))
+print(f"false pick near a gate: worst change {worst_fp:.4f}% ->", "PASS" if worst_fp <= 0.1 else "FAIL")

@@ -18,6 +18,9 @@ MOVING_MM = 2.0      # per frame, as the foot-line timing
 MAX_GAP = 3          # frames
 MIN_FRAMES = 6
 MIN_TRAVEL_MM = 200  # a putt must get this far from its start
+MAX_STEP_MM = 100.0  # per frame (6 m/s at 60 fps, faster than any putt): a point that far from the last kept point
+                     # is a false pick and is dropped like a missed frame. Added 2026-12-24 after a one-frame pick on
+                     # a foot, 740 mm away, pulled a 3' crossing ~2% (validation clip slomo-putts-val, putt 2)
 REST_S = 0.5         # rest point: positions in this time before the putt starts ...
 REST_TOL_MM = 4.0    # ... within this of their median
 REST_MIN = 5
@@ -30,6 +33,20 @@ TAIL_FRAMES = 60     # how far it rolled also counts the 1 s after the moving ru
 PAST_LAST_MM = 100   # a putt is timed only if it rolled this far past the last gate: near its stop the ball is
                      # slow and a 1 mm start error moves the gate time by ms (043522Z frame 4783 stopped 5-17 mm past
                      # 3 ft: 0.34% between searches, +1.05% vs iPhone). Chosen after seeing it (Jonathan, 2026-12-22).
+
+
+def drop_jumps(rows, max_step=MAX_STEP_MM, max_gap=MAX_GAP):
+    """Drop points that jump more than max_step per frame from the last kept point (false picks). After more than
+    max_gap frames without a kept point, the next point is kept whatever its place (the ball was picked up and set
+    down, or the first pick was the false one). Streaming: the live tracker does the same frame by frame."""
+    out = []
+    for r in rows:
+        if out:
+            q = out[-1]; df = r[0] - q[0]
+            if df <= max_gap and np.hypot(r[1] - q[1], r[2] - q[2]) > max_step * df:
+                continue
+        out.append(r)
+    return out
 
 
 def moving_runs(rows):
@@ -115,6 +132,7 @@ def putts(rows, times, gates=GATES_MM, forward=None):
     """All putts in a clip: rows (frame, x_mm, y_mm) of ball contact points, times = steady time per frame.
     forward: unit vector (toward_mm); a roll counts only if its farthest point lies that way from the start."""
     out = []
+    rows = drop_jumps(rows)
     for run in moving_runs(rows):
         p0 = rest_point(rows, run[0][0], times)
         if p0 is None:

@@ -163,6 +163,15 @@
   so the point joins the run and pulls the quadratic. It hit the reference and offset 1 (the frames containing it);
   by plain two-frame interpolation the true 1'->3' is 0.969 s: offsets 0/2/3 right within 0.1%, the reference 1.9%
   short, offset 1 ~2.5% short. The 60 fps method shares the weakness (offset 1). Output: lab/out/slomo_check/.
+- 2026-12-24: False-pick fix (after the validation failure, so that clip no longer counts): a ball point farther than
+  100 mm per frame (6 m/s at 60 fps) from the last kept point is dropped like a missed frame (gates.drop_jumps,
+  MAX_STEP_MM; Swift GateTracker.maxStepMm; slomo_check reference: 25 mm per 240 fps frame, gaps 12 frames).
+  Painted-line timer (PuttTracker, milestone 6) not changed; it has the same weakness.
+  Checks: test_gates.py new case (740 mm pick 6 frames before or 2 after each gate, 12 rolls): 0.0000% change with
+  the fix, up to 99% without; old rule PASS. GrooveCore tests 11/0 failures. gates_parity unchanged (1) 0.109%
+  (2) 0.151% PASS. slomo dev unchanged (0.13%). For information only, old validation clip: putt 2 reference now
+  0.9686 s (hand check 0.969), all offsets of all 6 scored putts within 0.08%; still 6 of 8 putts.
+  "putts_val2" from Jonathan is a byte-identical copy of putts_val (same sha256); a fresh clip is still needed.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

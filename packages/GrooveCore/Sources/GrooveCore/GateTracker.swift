@@ -30,6 +30,9 @@ public final class GateTracker {
     public var forward: P2?
     public var movingMm = 2.0
     public var maxGap = 3
+    /// A point farther than this per frame from the last kept point is a false pick and is dropped like a missed
+    /// frame (6 m/s at 60 fps; gates.MAX_STEP_MM; added 2026-12-24 after a one-frame pick on a foot moved a 3' time ~2%).
+    public var maxStepMm = 100.0
     public var minFrames = 6
     public var minTravelMm = 200.0
     public var restS = 0.5
@@ -68,7 +71,12 @@ public final class GateTracker {
     /// One frame: its index, capture stamp and the ball's image centre (nil if not found).
     public func add(frame: Int, pts: Double, ball: P2?) {
         clock.add(frame: frame, pts: pts)
-        if let c = ball, let p = cal.ballOnMatMm(c) {
+        var point: P2? = ball.flatMap { cal.ballOnMatMm($0) }
+        if let p = point, let l = last, frame - l.frame <= maxGap,
+           simd_length(p - l.p) > maxStepMm * Double(frame - l.frame) {
+            point = nil  // false pick: as if no ball was found this frame
+        }
+        if let p = point {
             if let l = last {
                 let df = frame - l.frame
                 if df <= maxGap && simd_length(p - l.p) / Double(df) > movingMm {

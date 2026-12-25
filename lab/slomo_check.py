@@ -52,7 +52,7 @@ def main():
 
     # reference from all frames, one per offset-0 putt
     byframe = {r[0]: r for r in rows}
-    allrows = sorted(byframe.values())
+    allrows = gates.drop_jumps(sorted(byframe.values()), gates.MAX_STEP_MM / STEP, gates.MAX_GAP * STEP)
     refs = []
     for p in tests[0]:
         f0, f1 = p["first240"] - STEP, p["last240"]
