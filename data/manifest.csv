@@ -64,3 +64,5 @@ live_putts,2026-12-22,iPhone 17 Pro Max,1920x1080,240,floor side view from the c
 putts_gate,2026-12-25,iPhone 17 Pro Max (Camera app),1920x1080,240,side,room+lamp,white,putts_gate,validation,,side view for 035743Z
 2026-12-25T044316Z_putts-gate,2026-12-25,OBSBOT Meet 2 StreamCamera,1920x1080,60,overhead,room,white,putts_gate,validation,b60258bac7e560ea7f3131ff88c5cb89cfac2ae5526d2260146823a39cdfe4d6,putts_gate; part 2; painted-lines mode live; gates via live-sim; yellow ball; with putts_gate2.mov; 3 scored
 putts_gate2,2026-12-25,iPhone 17 Pro Max (Camera app),1920x1080,240,side,room+lamp,yellow,putts_gate,validation,,side view for 044316Z (phone moved since part 1)
+2026-12-25T051948Z_gates-live3,2026-12-25,OBSBOT Meet 2 StreamCamera,1920x1080,60,overhead,room,white,gates_live3,validation,80bbf81e95da2e8d3224931926edac46f31ab2ecbe36fa286afdb11217ea328e,part 3; live gates mode; log 051736Z_gates.csv; with putts_gate3.mov; 6 scored
+putts_gate3,2026-12-25,iPhone 17 Pro Max (Camera app),1920x1080,240,side,room+lamp,white+yellow,putts_gate,validation,,side view for 051948Z (phone moved since part 2)

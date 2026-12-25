@@ -42,6 +42,18 @@ for m in re.finditer(r"gate putt (\d+): frames (\d+)-(\d+) .*?1' at (\S+) s\s+1'
     pc[int(m.group(2))] = dict(t1=None if m.group(4) == "-" else float(m.group(4)),
                                dt=None if m.group(5) == "-" else float(m.group(5)),
                                start=np.array([float(m.group(6)), float(m.group(7))]))
+if len(sys.argv) > 3:  # part 3: the live readout's own gates log (argv[2]) and the overhead clip's frames.csv (argv[3])
+    import csv
+    pts0 = float(open(sys.argv[3]).readlines()[1].split(",")[2])
+    live = []
+    for k, row in enumerate(csv.DictReader(open(sys.argv[2]))):
+        t1 = float(row["cross_1ft_s"]) - pts0
+        m = [a_ for a_, q in pc.items() if q["t1"] is not None and abs(q["t1"] - t1) < 0.05]
+        if not m:
+            print(f"live putt {k + 1}: no matching putt in the recording (1' at {t1:.3f} s)"); continue
+        live.append(dict(n=k + 1, a=m[0], b=m[0] + 200, rolled=int(float(row["travel_mm"])),
+                         dt=float(row["time_1to3_s"]) if row["time_1to3_s"] else None))
+    print(f"live log: {len(live)} putts matched to the recording")
 dump = np.loadtxt(S + "local_vpeak.csv", delimiter=",")
 fr = dump[:, 0].astype(int); P = ball_on_mat_mm(cal, dump[:, 1:3])
 
@@ -118,7 +130,8 @@ cl = np.polyfit(c1[:, 0], c1[:, 1], 1)
 print(f"clock: first guess offset {off0:.3f} s ({hist.max()} of {len(rows)} putts agree); iPhone = {cl[0]:.6f} x camera "
       f"+ {cl[1]:.3f} s on {len(c1)} putts; 1' residuals ms {np.round((c1[:, 1] - np.polyval(cl, c1[:, 0])) * 1000, 1).tolist()}")
 print()
-print("putt  rolled  live-sim 1'->3'  putt-check  iPhone (f1460)   live vs iPhone: f1400   f1460   f1550")
+print(("putt  rolled  live 1'->3'      putt-check" if len(sys.argv) > 3 else "putt  rolled  live-sim 1'->3'  putt-check")
+      + "  iPhone (f1460)   live vs iPhone: f1400   f1460   f1550")
 worst, n_ok, n_scored, out = 0.0, 0, 0, []
 for r in rows:
     if r["dt"] is None:

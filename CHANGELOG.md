@@ -210,6 +210,15 @@
   cause not established (the camera height is a candidate: calibration 1129 mm vs Jonathan's taped 940 mm).
   Caveat: the live readout never ran in gates mode during either session; the gate times are the live code run on
   the recordings (live-sim). Output: lab/out/gates_live/part2/compare.txt.
+- 2026-12-24: LIVE GATE VALIDATION, part 3 (readout in distance-from-start mode, live): overhead
+  2026-12-25T051948Z_gates-live3 (60.08 fps, 0 missed, mat light 40), live log data/live/2026-12-25T051736Z_gates.csv
+  (8 putts, 0 skipped), iPhone putts_gate3.mov (phone moved again: new tick boxes, residual 4.1 px at f1460; ball(s)
+  white and yellow: --yellow test). Live = putt-check --local within 0.0005 s on all 8. Clock on 8 putts: slope
+  1.000005, residuals within 0.6 ms. 6 putts scored: live minus iPhone -0.14..-0.70% at all three focal lengths
+  (worst 0.70%). Putts 7 and 8: the phone tracker lost the ball for 25-33 ms at the 3' gate (checker needs a sample
+  within 20 ms each side; not relaxed). Live session alone: 6 of 8: INCOMPLETE.
+  All three parts: 15 putts within 2% (6 live, 9 live code on recordings), worst 1.05%, all negative (mean ~-0.6%).
+  lab/gates_val/compare.py now takes a live gates log (part 3).
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

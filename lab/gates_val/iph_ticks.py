@@ -37,8 +37,20 @@ T2 = {  # part 2 (putts_gate2.mov): the phone had moved; 9' near hidden by somet
  "5' far":  ((1510, 1556, 604, 636), (1580, 1840, 616, 636)),
  "5' near": ((1572, 1625, 662, 700), (1640, 1840, 680, 698)),
 }
+T3 = {  # part 3 (putts_gate3.mov, live gates mode): phone moved again; 5' near cut off at the right edge; a white
+       # cable crosses the near line just right of 9' (its line box starts past the cable)
+ "9' far":  ((322, 368, 550, 588), (385, 660, 562, 580)),
+ "9' near": ((230, 292, 612, 652), (355, 620, 628, 644)),
+ "8' far":  ((675, 710, 550, 588), (720, 880, 558, 575)),
+ "8' near": ((620, 665, 612, 655), (680, 880, 625, 642)),
+ "6' far":  ((1405, 1442, 543, 582), (1470, 1800, 553, 570)),
+ "6' near": ((1443, 1485, 608, 655), (1520, 1850, 621, 638)),
+ "5' far":  ((1795, 1852, 540, 580), (1500, 1780, 554, 570)),
+}
 if "part2" in S:
     T = T2
+elif "part3" in S:
+    T = T3
 out = {}
 for k, (tb, lb) in T.items():
     tk = fitline(*tb); ln = fitline(*lb)
