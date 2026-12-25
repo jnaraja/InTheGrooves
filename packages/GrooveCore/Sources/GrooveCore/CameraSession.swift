@@ -89,10 +89,14 @@ public final class CameraSession: NSObject, AVCaptureVideoDataOutputSampleBuffer
             }
             session.addOutput(output)
         }
+        #if os(macOS)
         var settings: [String: Any] = [
             kCVPixelBufferWidthKey as String: info.width,
             kCVPixelBufferHeightKey as String: info.height,
         ]
+        #else
+        var settings: [String: Any] = [:]  // iOS output takes the pixel format only; size comes from activeFormat
+        #endif
         let native = CMFormatDescriptionGetMediaSubType(format.formatDescription)
         if output.availableVideoPixelFormatTypes.contains(native) {
             settings[kCVPixelBufferPixelFormatTypeKey as String] = native
@@ -116,6 +120,16 @@ public final class CameraSession: NSObject, AVCaptureVideoDataOutputSampleBuffer
         }
         session.startRunning()
         device.unlockForConfiguration()
+        // Some cameras fall back to their default rate when the session starts: check, and set it once more if so.
+        if abs(1.0 / device.activeVideoMinFrameDuration.seconds - fps) > 0.5,
+           let range = format.videoSupportedFrameRateRanges.first(where: { fps >= $0.minFrameRate - 0.001 && fps <= $0.maxFrameRate + 0.001 }),
+           (try? device.lockForConfiguration()) != nil {
+            if device.activeFormat != format { device.activeFormat = format }
+            let duration = range.minFrameRate == range.maxFrameRate ? range.minFrameDuration : CMTime(value: 1, timescale: CMTimeScale(fps.rounded()))
+            device.activeVideoMinFrameDuration = duration
+            device.activeVideoMaxFrameDuration = duration
+            device.unlockForConfiguration()
+        }
 
         let after = FormatInfo(device.activeFormat)
         active = ActiveCameraSettings(

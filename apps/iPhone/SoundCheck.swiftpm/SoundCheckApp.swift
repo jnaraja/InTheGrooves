@@ -20,6 +20,8 @@ struct ContentView: View {
                 if model.isRunning {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(String(format: "%.2f fps", model.liveFPS)).font(.title3.monospacedDigit().bold())
+                        Text(String(format: "camera set to %.0f fps", model.setFPS))
+                            .font(.caption.bold()).foregroundStyle(abs(model.setFPS - model.fps) > 0.5 ? .red : .green)
                         Text("camera drops \(model.liveDrops)  light \(Int(model.liveLuma))").font(.caption.monospacedDigit())
                         if !model.exposureText.isEmpty { Text(model.exposureText).font(.caption.monospacedDigit()) }
                         if model.isRecording {

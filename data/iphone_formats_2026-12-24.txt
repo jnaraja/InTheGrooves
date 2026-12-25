@@ -1,0 +1,209 @@
+Sound Check format list, iPhone, iOS 27.3, 2026-12-25T06:42:40Z
+
+Back Camera [AVCaptureDeviceTypeBuiltInWideAngleCamera]
+  192x144 420v rates 1-60 fov 69.5 deg
+  192x144 420f rates 1-60 fov 69.5 deg
+  352x288 420v rates 1-60 fov 64.9 deg
+  352x288 420f rates 1-60 fov 64.9 deg
+  480x360 420v rates 1-60 fov 69.5 deg
+  480x360 420f rates 1-60 fov 69.5 deg
+  640x480 420v rates 1-60 fov 69.5 deg
+  640x480 420f rates 1-60 fov 69.5 deg
+  640x480 420v rates 1-60 binned fov 69.5 deg
+  640x480 420f rates 1-60 binned fov 69.5 deg
+  960x540 420v rates 1-60 fov 74.6 deg
+  960x540 420f rates 1-60 fov 74.6 deg
+  1024x768 420v rates 1-60 fov 69.5 deg
+  1024x768 420f rates 1-60 fov 69.5 deg
+  1024x768 420v rates 1-60 binned fov 69.5 deg
+  1024x768 420f rates 1-60 binned fov 69.5 deg
+  1280x720 420v rates 1-30 fov 74.6 deg
+  1280x720 420f rates 1-30 fov 74.6 deg
+  1280x720 x420 rates 1-30 fov 74.6 deg
+  1280x720 420v rates 1-60 fov 74.6 deg
+  1280x720 420f rates 1-60 fov 74.6 deg
+  1280x720 x420 rates 1-60 fov 74.6 deg
+  1280x720 420v rates 1-60 binned fov 74.6 deg
+  1280x720 420f rates 1-60 binned fov 74.6 deg
+  1280x720 420v rates 1-240 binned fov 74.6 deg
+  1280x720 420f rates 1-240 binned fov 74.6 deg
+  1440x1080 420v rates 1-60 binned fov 69.5 deg
+  1440x1080 420f rates 1-60 binned fov 69.5 deg
+  1920x1080 420v rates 1-30 fov 74.6 deg
+  1920x1080 420f rates 1-30 fov 74.6 deg
+  1920x1080 x420 rates 1-30 fov 74.6 deg
+  1920x1080 x422 rates 1-30 fov 74.6 deg
+  1920x1080 420v rates 1-60 fov 74.6 deg
+  1920x1080 420f rates 1-60 fov 74.6 deg
+  1920x1080 x420 rates 1-60 fov 74.6 deg
+  1920x1080 x422 rates 1-60 fov 74.6 deg
+  1920x1080 420v rates 1-60 binned fov 74.6 deg
+  1920x1080 420f rates 1-60 binned fov 74.6 deg
+  1920x1080 420v rates 1-120 fov 74.6 deg
+  1920x1080 420f rates 1-120 fov 74.6 deg
+  1920x1080 x420 rates 1-120 fov 74.6 deg
+  1920x1080 x422 rates 1-120 fov 74.6 deg
+  1920x1080 420v rates 1-240 binned fov 74.6 deg
+  1920x1080 420f rates 1-240 binned fov 74.6 deg
+  1920x1440 x422 rates 1-30 fov 72.0 deg
+  1920x1440 420v rates 1-60 fov 72.0 deg
+  1920x1440 420f rates 1-60 fov 72.0 deg
+  1920x1440 x420 rates 1-60 fov 72.0 deg
+  1920x1440 x422 rates 1-60 fov 72.0 deg
+  1920x1440 420v rates 1-60 binned fov 72.0 deg
+  1920x1440 420f rates 1-60 binned fov 72.0 deg
+  2592x1944 420v rates 1-30 fov 72.0 deg
+  2592x1944 420f rates 1-30 fov 72.0 deg
+  3264x2448 420v rates 1-30 fov 72.0 deg
+  3264x2448 420f rates 1-30 fov 72.0 deg
+  3840x2160 420v rates 1-30 fov 74.6 deg
+  3840x2160 420f rates 1-30 fov 74.6 deg
+  3840x2160 x420 rates 1-30 fov 74.6 deg
+  3840x2160 x422 rates 1-30 fov 74.6 deg
+  3840x2160 420v rates 1-60 fov 74.6 deg
+  3840x2160 420f rates 1-60 fov 74.6 deg
+  3840x2160 x420 rates 1-60 fov 74.6 deg
+  3840x2160 x422 rates 1-60 fov 74.6 deg
+  3840x2160 420v rates 1-120 fov 74.6 deg
+  3840x2160 420f rates 1-120 fov 74.6 deg
+  3840x2160 x420 rates 1-120 fov 74.6 deg
+  3840x2160 x422 rates 1-120 fov 74.6 deg
+  4224x2240 btp2 rates 1-60 fov 74.6 deg
+  4224x2240 btp2 rates 1-120 fov 74.6 deg
+  4032x3024 420v rates 1-30 fov 72.0 deg
+  4032x3024 420f rates 1-30 fov 72.0 deg
+  4224x3024 btp2 rates 1-60 fov 74.6 deg
+
+Back Ultra Wide Camera [AVCaptureDeviceTypeBuiltInUltraWideCamera]
+  192x144 420v rates 1-60 fov 101.0 deg
+  192x144 420f rates 1-60 fov 101.0 deg
+  352x288 420v rates 1-60 fov 96.1 deg
+  352x288 420f rates 1-60 fov 96.1 deg
+  480x360 420v rates 1-60 fov 101.0 deg
+  480x360 420f rates 1-60 fov 101.0 deg
+  640x480 420v rates 1-60 fov 101.0 deg
+  640x480 420f rates 1-60 fov 101.0 deg
+  640x480 420v rates 1-60 binned fov 101.0 deg
+  640x480 420f rates 1-60 binned fov 101.0 deg
+  960x540 420v rates 1-60 fov 106.2 deg
+  960x540 420f rates 1-60 fov 106.2 deg
+  1024x768 420v rates 1-60 fov 101.0 deg
+  1024x768 420f rates 1-60 fov 101.0 deg
+  1024x768 420v rates 1-60 binned fov 101.0 deg
+  1024x768 420f rates 1-60 binned fov 101.0 deg
+  1280x720 420v rates 1-30 fov 106.2 deg
+  1280x720 420f rates 1-30 fov 106.2 deg
+  1280x720 x420 rates 1-30 fov 106.2 deg
+  1280x720 420v rates 1-60 fov 106.2 deg
+  1280x720 420f rates 1-60 fov 106.2 deg
+  1280x720 x420 rates 1-60 fov 106.2 deg
+  1280x720 420v rates 1-60 binned fov 106.2 deg
+  1280x720 420f rates 1-60 binned fov 106.2 deg
+  1280x720 420v rates 1-240 binned fov 106.2 deg
+  1280x720 420f rates 1-240 binned fov 106.2 deg
+  1440x1080 420v rates 1-60 binned fov 101.0 deg
+  1440x1080 420f rates 1-60 binned fov 101.0 deg
+  1920x1080 420v rates 1-30 fov 106.2 deg
+  1920x1080 420f rates 1-30 fov 106.2 deg
+  1920x1080 x420 rates 1-30 fov 106.2 deg
+  1920x1080 x422 rates 1-30 fov 106.2 deg
+  1920x1080 420v rates 1-60 fov 106.2 deg
+  1920x1080 420f rates 1-60 fov 106.2 deg
+  1920x1080 x420 rates 1-60 fov 106.2 deg
+  1920x1080 x422 rates 1-60 fov 106.2 deg
+  1920x1080 420v rates 1-60 binned fov 106.2 deg
+  1920x1080 420f rates 1-60 binned fov 106.2 deg
+  1920x1080 420v rates 1-120 fov 106.2 deg
+  1920x1080 420f rates 1-120 fov 106.2 deg
+  1920x1080 420v rates 1-240 binned fov 106.2 deg
+  1920x1080 420f rates 1-240 binned fov 106.2 deg
+  1920x1440 x422 rates 1-30 fov 103.6 deg
+  1920x1440 420v rates 1-60 fov 103.6 deg
+  1920x1440 420f rates 1-60 fov 103.6 deg
+  1920x1440 x420 rates 1-60 fov 103.6 deg
+  1920x1440 x422 rates 1-60 fov 103.6 deg
+  1920x1440 420v rates 1-60 binned fov 103.6 deg
+  1920x1440 420f rates 1-60 binned fov 103.6 deg
+  2592x1944 420v rates 1-30 fov 103.6 deg
+  2592x1944 420f rates 1-30 fov 103.6 deg
+  3264x2448 420v rates 1-30 fov 103.6 deg
+  3264x2448 420f rates 1-30 fov 103.6 deg
+  3840x2160 420v rates 1-30 fov 106.2 deg
+  3840x2160 420f rates 1-30 fov 106.2 deg
+  3840x2160 x420 rates 1-30 fov 106.2 deg
+  3840x2160 x422 rates 1-30 fov 106.2 deg
+  3840x2160 420v rates 1-60 fov 106.2 deg
+  3840x2160 420f rates 1-60 fov 106.2 deg
+  3840x2160 x420 rates 1-60 fov 106.2 deg
+  3840x2160 x422 rates 1-60 fov 106.2 deg
+  4224x2240 btp2 rates 1-60 fov 106.2 deg
+  4032x3024 420v rates 1-30 fov 103.6 deg
+  4032x3024 420f rates 1-30 fov 103.6 deg
+  4224x3024 btp2 rates 1-60 fov 106.2 deg
+
+Back Telephoto Camera [AVCaptureDeviceTypeBuiltInTelephotoCamera]
+  192x144 420v rates 1-60 fov 18.1 deg
+  192x144 420f rates 1-60 fov 18.1 deg
+  352x288 420v rates 1-60 fov 16.6 deg
+  352x288 420f rates 1-60 fov 16.6 deg
+  480x360 420v rates 1-60 fov 18.1 deg
+  480x360 420f rates 1-60 fov 18.1 deg
+  640x480 420v rates 1-60 fov 18.1 deg
+  640x480 420f rates 1-60 fov 18.1 deg
+  640x480 420v rates 1-60 binned fov 18.1 deg
+  640x480 420f rates 1-60 binned fov 18.1 deg
+  960x540 420v rates 1-60 fov 19.9 deg
+  960x540 420f rates 1-60 fov 19.9 deg
+  1024x768 420v rates 1-60 fov 18.1 deg
+  1024x768 420f rates 1-60 fov 18.1 deg
+  1024x768 420v rates 1-60 binned fov 18.1 deg
+  1024x768 420f rates 1-60 binned fov 18.1 deg
+  1280x720 420v rates 1-30 fov 19.9 deg
+  1280x720 420f rates 1-30 fov 19.9 deg
+  1280x720 x420 rates 1-30 fov 19.9 deg
+  1280x720 420v rates 1-60 fov 19.9 deg
+  1280x720 420f rates 1-60 fov 19.9 deg
+  1280x720 x420 rates 1-60 fov 19.9 deg
+  1280x720 420v rates 1-60 binned fov 19.9 deg
+  1280x720 420f rates 1-60 binned fov 19.9 deg
+  1280x720 420v rates 1-240 binned fov 19.9 deg
+  1280x720 420f rates 1-240 binned fov 19.9 deg
+  1440x1080 420v rates 1-60 binned fov 18.1 deg
+  1440x1080 420f rates 1-60 binned fov 18.1 deg
+  1920x1080 420v rates 1-30 fov 19.9 deg
+  1920x1080 420f rates 1-30 fov 19.9 deg
+  1920x1080 x420 rates 1-30 fov 19.9 deg
+  1920x1080 x422 rates 1-30 fov 19.9 deg
+  1920x1080 420v rates 1-60 fov 19.9 deg
+  1920x1080 420f rates 1-60 fov 19.9 deg
+  1920x1080 x420 rates 1-60 fov 19.9 deg
+  1920x1080 x422 rates 1-60 fov 19.9 deg
+  1920x1080 420v rates 1-60 binned fov 19.9 deg
+  1920x1080 420f rates 1-60 binned fov 19.9 deg
+  1920x1080 420v rates 1-120 fov 19.9 deg
+  1920x1080 420f rates 1-120 fov 19.9 deg
+  1920x1080 420v rates 1-240 binned fov 19.9 deg
+  1920x1080 420f rates 1-240 binned fov 19.9 deg
+  1920x1440 x422 rates 1-30 fov 19.0 deg
+  1920x1440 420v rates 1-60 fov 19.0 deg
+  1920x1440 420f rates 1-60 fov 19.0 deg
+  1920x1440 x420 rates 1-60 fov 19.0 deg
+  1920x1440 x422 rates 1-60 fov 19.0 deg
+  1920x1440 420v rates 1-60 binned fov 19.0 deg
+  1920x1440 420f rates 1-60 binned fov 19.0 deg
+  2592x1944 420v rates 1-30 fov 19.0 deg
+  2592x1944 420f rates 1-30 fov 19.0 deg
+  3264x2448 420v rates 1-30 fov 19.0 deg
+  3264x2448 420f rates 1-30 fov 19.0 deg
+  3840x2160 420v rates 1-30 fov 19.9 deg
+  3840x2160 420f rates 1-30 fov 19.9 deg
+  3840x2160 x420 rates 1-30 fov 19.9 deg
+  3840x2160 x422 rates 1-30 fov 19.9 deg
+  3840x2160 420v rates 1-60 fov 19.9 deg
+  3840x2160 420f rates 1-60 fov 19.9 deg
+  3840x2160 x420 rates 1-60 fov 19.9 deg
+  3840x2160 x422 rates 1-60 fov 19.9 deg
+  4224x2240 btp2 rates 1-60 fov 19.9 deg
+  4032x3024 420v rates 1-30 fov 19.0 deg
+  4032x3024 420f rates 1-30 fov 19.0 deg
+  4224x3024 btp2 rates 1-60 fov 19.9 deg

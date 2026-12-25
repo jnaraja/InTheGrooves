@@ -19,9 +19,9 @@ final class SoundCheckModel: ObservableObject {
     let camera = CameraSession()
 
     @Published var devices: [AVCaptureDevice] = []
-    @Published var deviceID: String? { didSet { if oldValue != deviceID { pickSize() } } }
+    @Published var deviceID: String? { didSet { if oldValue != deviceID { pickSize(); restartIfRunning() } } }
     @Published var size: String = ""          // "1920x1080"
-    @Published var fps: Double = 60
+    @Published var fps: Double = 60 { didSet { if oldValue != fps { restartIfRunning() } } }
     @Published var scene = "test"
     @Published var lockFocusExposure = false { didSet { applyLock() } }
 
@@ -35,6 +35,7 @@ final class SoundCheckModel: ObservableObject {
     @Published var exposureText = ""
     @Published var thermal = ""
     @Published var clips: [ClipRow] = []
+    @Published var setFPS = 0.0              // what the camera is actually set to (from the device), not the picker
     @Published var recordSeconds = 0.0
 
     private var recorder: ClipRecorder?
@@ -99,7 +100,15 @@ final class SoundCheckModel: ObservableObject {
         if !ratesForSize.contains(fps) { fps = ratesForSize.first ?? 30 }
     }
 
-    func sizeChanged() { if !ratesForSize.contains(fps) { fps = ratesForSize.first ?? 30 } }
+    func sizeChanged() {
+        if !ratesForSize.contains(fps) { fps = ratesForSize.first ?? 30 } else { restartIfRunning() }
+    }
+
+    /// A lens, size or rate change takes effect at once (first test: the rate picker changed nothing until a
+    /// restart, so three "240/120/60" clips were all 60 fps, 2026-12-24).
+    private func restartIfRunning() {
+        if isRunning && !isRecording { startCamera() }
+    }
 
     func startCamera() {
         guard let d = device, let (w, h) = parsedSize,
@@ -116,7 +125,11 @@ final class SoundCheckModel: ObservableObject {
                     self.isRunning = true
                     UIApplication.shared.isIdleTimerDisabled = true
                     let a = cam.active
-                    self.status = "Running: \(a?.deviceName ?? "") \(a?.width ?? 0)x\(a?.height ?? 0) \(a?.pixelFormat ?? "") at \(String(format: "%.2f", a?.fps ?? 0)) fps set"
+                    let now = 1.0 / d.activeVideoMinFrameDuration.seconds
+                    self.setFPS = now
+                    self.status = "Running: \(a?.deviceName ?? "") \(a?.width ?? 0)x\(a?.height ?? 0) \(a?.pixelFormat ?? "")"
+                        + String(format: ", camera set to %.2f fps", now)
+                        + (abs(now - rate) > 0.5 ? String(format: " (asked for %.0f: the camera did not take it)", rate) : "")
                     self.applyLock()
                 }
             } catch {
@@ -231,6 +244,7 @@ final class SoundCheckModel: ObservableObject {
     private func tick() {
         if let s = recordStart, isRecording { recordSeconds = Date().timeIntervalSince(s) }
         if let d = device, isRunning {
+            setFPS = 1.0 / d.activeVideoMinFrameDuration.seconds
             let dur = d.exposureDuration.seconds
             exposureText = dur > 0 ? String(format: "shutter 1/%.0f s, ISO %.0f", 1 / dur, d.iso) : ""
         }

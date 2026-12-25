@@ -230,6 +230,16 @@
   and a full format list by AirDrop. GrooveCore CameraCatalog on iOS now lists the ultra wide and telephoto lenses
   too (macOS unchanged). Status: Implemented (builds for iOS 17+ with xcodebuild, unsigned; not run on the phone).
   Signing: free Apple ID (Personal Team), no paid program; app must be reinstalled from Xcode every 7 days.
+- 2026-12-24: Sound Check on the iPhone 17 Pro Max (iOS 27.3), first run: the app installed and ran (Jonathan).
+  Format list (data/iphone_formats_2026-12-24.txt, measured from the device): main lens 1920x1080 up to 120 fps
+  unbinned and up to 240 fps binned, 1280x720 to 240 binned, 3840x2160 to 120; ultra wide (106 deg) and telephoto
+  (19.9 deg) also 1080p to 240 binned. Three 30 s test clips meant as 240/120/60 (064554Z, 064747Z, 064931Z) were
+  ALL recorded at 60 fps (16.67 ms steps): the app started at its default 60 and a rate change while running did
+  nothing until "Restart camera" (likely; not confirmed). 064554Z also: 47.7 fps mean, 100 camera drops, gaps of
+  0.83 s and 5.4 s (cause unknown). 064747Z / 064931Z: 59.98 fps, 0 drops, 0 encoder skips, 1 "missed" each (count
+  rounding). Fixes: lens/size/rate changes restart the camera; overlay shows the rate the camera is set to (red if
+  not the one asked); CameraSession re-applies the rate if the session start reset it; on iOS the frame output
+  gets the pixel format only (no width/height keys). Builds; not yet re-run on the phone.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
