@@ -31,6 +31,10 @@ final class SoundCheckModel: ObservableObject {
     @Published var status = "Pick a lens, size and rate, then Start camera."
     @Published var liveFPS = 0.0
     @Published var liveDrops = 0
+    @Published var dropReasons = ""          // "late 3, buffers 0, other 0"
+    @Published var formatListURL: URL?
+    /// Latest camera stats, for the putt log.
+    private(set) var lastStats = LiveStats()
     @Published var liveLuma = 0.0
     @Published var exposureText = ""
     @Published var thermal = ""
@@ -83,6 +87,8 @@ final class SoundCheckModel: ObservableObject {
             DispatchQueue.main.async {
                 self?.liveFPS = s.recentFPS
                 self?.liveDrops = s.driverDrops
+                self?.lastStats = s
+                self?.dropReasons = "late \(s.dropsLate), buffers \(s.dropsOutOfBuffers), other \(s.dropsOther)"
                 self?.liveLuma = s.meanLuma
             }
         }

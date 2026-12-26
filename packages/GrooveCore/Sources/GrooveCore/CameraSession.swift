@@ -7,6 +7,9 @@ import CoreMedia
 public struct LiveStats {
     public var framesTotal = 0
     public var driverDrops = 0
+    /// Why the camera dropped them: our frame callback was too slow ("late"), no free picture buffers (frames held
+    /// too long by the encoder or by us), or another reason.
+    public var dropsLate = 0, dropsOutOfBuffers = 0, dropsOther = 0
     /// Frame rate over the last ~2 s of timestamps.
     public var recentFPS = 0.0
     /// Standard deviation of frame intervals over the same window, in ms.
@@ -41,7 +44,8 @@ public final class CameraSession: NSObject, AVCaptureVideoDataOutputSampleBuffer
     public var puttTimer: LivePuttTimer?
 
     private let output = AVCaptureVideoDataOutput()
-    private let queue = DispatchQueue(label: "groovecore.camera.frames")
+    // Frame delivery above the processing queues (putt timer, ball finder), so a slow search cannot hold frames.
+    private let queue = DispatchQueue(label: "groovecore.camera.frames", qos: .userInteractive)
     private var input: AVCaptureDeviceInput?
     // Touched only on `queue`:
     private var recorder: ClipRecorder?
@@ -186,6 +190,11 @@ public final class CameraSession: NSObject, AVCaptureVideoDataOutputSampleBuffer
 
     public func captureOutput(_ output: AVCaptureOutput, didDrop sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         stats.driverDrops += 1
+        let reason = CMGetAttachment(sampleBuffer, key: kCMSampleBufferAttachmentKey_DroppedFrameReason,
+                                     attachmentModeOut: nil) as? String
+        if reason == (kCMSampleBufferDroppedFrameReason_FrameWasLate as String) { stats.dropsLate += 1 }
+        else if reason == (kCMSampleBufferDroppedFrameReason_OutOfBuffers as String) { stats.dropsOutOfBuffers += 1 }
+        else { stats.dropsOther += 1 }
         recorder?.noteDriverDrop()
     }
 }

@@ -50,7 +50,7 @@ public final class LivePuttTimer {
     /// the trackers' per-frame rules (made at 60 fps) hold as on the Mac; times come from the frames' own stamps.
     public var frameStride = 1
 
-    private let queue = DispatchQueue(label: "groovecore.putttimer", qos: .userInteractive)
+    private let queue: DispatchQueue
     private let lock = NSLock()
     // Guarded by lock (read on the camera queue):
     private var running = false
@@ -72,7 +72,11 @@ public final class LivePuttTimer {
     private var recentMs: [(Double, Double)] = []
     private let lineEvery = 6, lineCount = 40
 
-    public init() {}
+    /// qos: the timer queue's priority. The Mac keeps .userInteractive (as validated); the phone uses
+    /// .userInitiated so frame delivery and the encoder come first.
+    public init(qos: DispatchQoS = .userInteractive) {
+        queue = DispatchQueue(label: "groovecore.putttimer", qos: qos)
+    }
 
     /// Calibration and mat area (full-res pixels). Stops the readout; find the foot lines again afterwards.
     public func configure(cal: MatCalibration, roi: PixelRect, frameWidth: Int, frameHeight: Int) {

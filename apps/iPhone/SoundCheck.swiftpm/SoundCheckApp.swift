@@ -24,6 +24,8 @@ struct ContentView: View {
                         Text(String(format: "camera set to %.0f fps", model.setFPS))
                             .font(.caption.bold()).foregroundStyle(abs(model.setFPS - model.fps) > 0.5 ? .red : .green)
                         Text("camera drops \(model.liveDrops)  light \(Int(model.liveLuma))").font(.caption.monospacedDigit())
+                        if model.liveDrops > 0 { Text("drops: \(model.dropReasons)").font(.caption.monospacedDigit()) }
+                        if putt.readoutOn && !putt.readoutText.isEmpty { Text(putt.readoutText).font(.caption2.monospacedDigit()) }
                         if !model.exposureText.isEmpty { Text(model.exposureText).font(.caption.monospacedDigit()) }
                         if model.isRecording {
                             Text(String(format: "REC %.0f s", model.recordSeconds)).font(.caption.bold()).foregroundStyle(.red)
@@ -61,8 +63,12 @@ struct ContentView: View {
                     }
                     .buttonStyle(.borderless)
                     Toggle("Lock focus & exposure", isOn: $model.lockFocusExposure).disabled(!model.isRunning)
-                    ShareLink(item: model.formatReport()) { Label("Share format list", systemImage: "list.bullet") }
-                        .disabled(model.devices.isEmpty)
+                    if let u = model.formatListURL {
+                        ShareLink(item: u) { Label("Share format list", systemImage: "list.bullet") }
+                    } else {
+                        Button("Make format list") { model.formatListURL = model.formatReport() }
+                            .disabled(model.devices.isEmpty)
+                    }
                 }
                 .disabled(model.isRecording)
 
@@ -86,7 +92,7 @@ struct ContentView: View {
                     .disabled(putt.readoutOn)
                     Button(putt.readoutOn ? "Stop readout" : "Start readout") {
                         if putt.readoutOn { putt.stop(camera: model.camera) }
-                        else if let m = putt.start(camera: model.camera) { model.status = m }
+                        else if let m = putt.start(camera: model.camera, stats: { [weak model] in model?.lastStats }) { model.status = m }
                     }
                     .disabled(!model.isRunning || putt.cal == nil || putt.calibrating)
                     if putt.readoutOn && !putt.readoutText.isEmpty { Text(putt.readoutText).font(.caption2.monospacedDigit()) }

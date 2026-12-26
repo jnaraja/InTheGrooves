@@ -29,8 +29,10 @@ final class PuttLabModel: ObservableObject {
     @Published var putts: [PhonePuttRow] = []
     @Published var logURL: URL?
 
-    private let timer = LivePuttTimer()
+    // Below the camera's frame queue: frames and the encoder come first (first phone session dropped frames in bursts).
+    private let timer = LivePuttTimer(qos: .userInitiated)
     private var state: LivePuttState?
+    private var cameraStats: (() -> LiveStats?)?
 
     nonisolated static var docs: URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0] }
     nonisolated static var calFolder: URL { docs.appendingPathComponent("calibration") }
@@ -107,7 +109,8 @@ final class PuttLabModel: ObservableObject {
     }
 
     /// Start the 1'->3' readout on the running camera. Needs the same picture size as the calibration.
-    func start(camera: CameraSession) -> String? {
+    func start(camera: CameraSession, stats: (() -> LiveStats?)? = nil) -> String? {
+        cameraStats = stats
         guard let cal, let area = matArea else { return "Calibrate first." }
         guard let a = camera.active else { return "Start the camera first." }
         guard a.width == cal.size[0], a.height == cal.size[1] else {
@@ -155,13 +158,18 @@ final class PuttLabModel: ObservableObject {
                                   speedText: r.speedAtFirst.map { String(format: "%.2f m/s", $0) } ?? "not timed"), at: 0)
         if putts.count > 20 { putts.removeLast() }
         guard let url = logURL else { return }
+        let cam = cameraStats?()
         let f = { (v: Double?) in v.map { String(format: "%.4f", $0) } ?? "" }
         let row = [ISO8601DateFormatter().string(from: Date()), "\(r.firstFrame)", "\(r.lastFrame)",
                    String(format: "%.1f", r.startMm.x), String(format: "%.1f", r.startMm.y),
                    f(r.crossings[g1]), f(r.crossings[g2]), f(r.timeBetween), f(r.speedAtFirst),
                    String(format: "%.0f", r.travelMm), towardRight ? "right" : "left",
-                   calibrationFile?.lastPathComponent ?? "", "\(state?.stats.skipped ?? 0)"].joined(separator: ",")
+                   calibrationFile?.lastPathComponent ?? "", "\(state?.stats.skipped ?? 0)",
+                   String(format: "%.1f", state?.stats.searchMeanMs ?? 0), String(format: "%.1f", state?.stats.searchMaxMs ?? 0),
+                   "\(cam?.driverDrops ?? 0)", "\(cam?.dropsLate ?? 0)", "\(cam?.dropsOutOfBuffers ?? 0)", "\(cam?.dropsOther ?? 0)",
+                   "\(ProcessInfo.processInfo.thermalState.rawValue)"].joined(separator: ",")
         let header = "wall_time,first_frame,last_frame,start_x_mm,start_y_mm,cross_1ft_s,cross_3ft_s,time_1to3_s,speed_at_1ft_mps,travel_mm,toward,calibration,skipped_so_far"
+            + ",search_mean_ms,search_max_ms,camera_drops,drops_late,drops_out_of_buffers,drops_other,thermal_state"
         if !FileManager.default.fileExists(atPath: url.path) {
             try? (header + "\n").write(to: url, atomically: true, encoding: .utf8)
         }

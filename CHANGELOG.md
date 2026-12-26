@@ -285,6 +285,18 @@
 - 2026-12-24: iPhone app renamed "In the Grooves" (was "Sound Check"; Jonathan), with the disco golf ball icon. Bundle
   id kept (io.inthegrooves.soundcheck) so the phone keeps its clips and calibration. Xcode scheme: "In the Grooves".
   Folder name apps/iPhone/SoundCheck.swiftpm unchanged; Sound Check stays the name of the camera test inside it.
+- 2026-12-25: Milestone 9 first phone session (Jonathan): card clip 2026-12-26T053229Z_card (240 fps, 52.9 s,
+  0 drops) and putts 2026-12-26T054258Z_putts recorded with the readout on. The putt log and the phone calibration
+  were not sent. PROBLEM: the putts clip has 2973 camera drops (207.65 fps mean): 21 bursts of 0.50-0.88 s lost,
+  ~every 4 s (about twice per putt), clean in between. The card clip (no readout) and the earlier check clip 070235Z
+  (putts, no readout) had none, so the readout (or the screen updates it drives) is the suspect; not proven.
+  Mac check, for information: matcal-swift on the card clip with f 1258.6 (the phone uses its exact format field
+  of view, ~1260): 24 stops, rms 0.550 mm, camera 1035 mm. live-sim --stride 4 --toward right on the putts clip:
+  11 runs, 9 timed (0.88-1.12 s 1'->3'), speed at 1' missing on 3 (drops near the gate). Not scored.
+  Changes (not yet tested on the phone): camera frame queue at .userInteractive; the phone's putt timer queue at
+  .userInitiated (LivePuttTimer(qos:); the Mac keeps .userInteractive); the camera now counts drop reasons (late /
+  out of buffers / other), shown in the overlay and written to the phone putt log with search mean/max ms and the
+  thermal state; the format list is built only on tap (it was rebuilt on every screen refresh).
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
