@@ -297,6 +297,11 @@
   .userInitiated (LivePuttTimer(qos:); the Mac keeps .userInteractive); the camera now counts drop reasons (late /
   out of buffers / other), shown in the overlay and written to the phone putt log with search mean/max ms and the
   thermal state; the format list is built only on tap (it was rebuilt on every screen refresh).
+- 2026-12-25: M9 rule (1) PASS. Phone calibration from 053229Z_card (data/clips/2026-12-26T053229Z_card_matcal.json,
+  copied to lab/out/2026-12-26T053229Z_card/matcal_phone.json) vs matcal-swift on the Mac, same clip, same focal
+  length (1260.25 px from the format's field of view, 74.59 deg): identical (k1, k2, rms 0.550 mm, camera 1036.3 mm;
+  grid over the mat area 0.0000 mm, rule 1 mm). Camera height still to be checked against a tape. The phone putt log
+  from the first session did not reach the Mac.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
