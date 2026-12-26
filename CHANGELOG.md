@@ -327,6 +327,13 @@
   blocked during bursts. Only seen with the readout on. Cause unknown. Changes: screen refreshes from the readout and
   camera stats cut to at most 2 a second and only on change (each refresh redraws the whole panel; the calibration
   lens was re-read from disk on every refresh, now cached); "Share all logs" shares every log in Documents/live.
+- 2026-12-25: Logs show the 064025Z run was still a Debug build (search ~300 ms in camera log 064020Z). First Release
+  run (camera log 064603Z, clip 2026-12-26T064639Z_putts, throttled screen): search 4.4-5.1 ms average, 0 frames
+  behind, 0 drops during 45 s of readout + recording. Drops only at moments: 49 + 6 before the readout, and one
+  0.46 s gap (103 frames) at the very start of the recording. Arrival lag p99 11.7 ms. The drop problem is solved
+  for running (Release build; whether the screen throttle also mattered is not separated).
+  No putt timed (phone or Mac replay): the camera had moved since card clip 053229Z (mat ~230 px higher in the
+  picture; the ball path ran along the top edge of the calibrated mat area). Needs a new card clip.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
