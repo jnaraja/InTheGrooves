@@ -311,6 +311,16 @@
   reason, recording, heat, light, readout timer frames / skipped / search ms / backlog / ball seen), shareable from
   Status; the readout refuses to start on a lens other than the calibration's ("Calibrated on" shown green/red); the
   putt log is created when the readout starts, so it can always be shared.
+- 2026-12-25: M9 drop test (camera log data/live/2026-12-26T062459Z_camera.csv; clips 062618Z_rec-only, 062754Z_putts;
+  putt log 062751Z_gates.csv empty). Main lens, 240 fps. Every drop is "out of buffers" (0 late, 0 other).
+  A, readout on, not recording (~35 s): ~1900 drops; ball search 270-360 ms per search on the phone, timer behind on
+  ~92% of frames. B, recording only (started 2 s after the readout stopped): 302 drops, all in the first 6.5 s, then
+  24 s clean. C, both: 2333 drops (121.29 fps), searches up to 2.5 s, no putt timed live. Also 608 drops with
+  neither on (06:25:23-31; probably the calibration being re-run: not confirmed).
+  CAUSE (strong evidence): the phone app runs a Debug build (Xcode's default for Run). Same timer on the Mac,
+  062754Z in real time with the phone's calibration: Debug 548.8 ms per search, behind on 1855/1909 frames; Release
+  6.7 ms, behind on 0, 1 putt timed. ~80x. The Mac tools have always been run in Release (-c release).
+  Fix: Xcode scheme Run -> Build Configuration: Release, then repeat the test.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
