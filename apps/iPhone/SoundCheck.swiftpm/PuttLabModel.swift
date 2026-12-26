@@ -109,10 +109,30 @@ final class PuttLabModel: ObservableObject {
     }
 
     /// Start the 1'->3' readout on the running camera. Needs the same picture size as the calibration.
+    /// Lens the calibration's card clip was recorded with (from that clip's summary, if it is still on the phone).
+    var calibrationLens: (id: String, name: String)? {
+        guard let src = cal?.sourceClip else { return nil }
+        let base = (src as NSString).deletingPathExtension
+        let url = Self.docs.appendingPathComponent("clips").appendingPathComponent("\(base).json")
+        guard let d = try? Data(contentsOf: url), let s = try? JSONDecoder().decode(ClipSummary.self, from: d) else { return nil }
+        return (s.deviceUniqueID, s.deviceName)
+    }
+
+    /// For the camera log: header and row of the readout's state.
+    func diag() -> (String, String) {
+        let st = state?.stats ?? LivePuttStats()
+        return ("readout_on,timer_frames,skipped_behind,idle,search_mean_ms,search_max_ms,backlog,ball_seen",
+                [readoutOn ? "1" : "0", "\(st.frames)", "\(st.skipped)", "\(st.idle)", String(format: "%.1f", st.searchMeanMs),
+                 String(format: "%.1f", st.searchMaxMs), "\(st.backlog)", ballSeen ? "1" : "0"].joined(separator: ","))
+    }
+
     func start(camera: CameraSession, stats: (() -> LiveStats?)? = nil) -> String? {
         cameraStats = stats
         guard let cal, let area = matArea else { return "Calibrate first." }
         guard let a = camera.active else { return "Start the camera first." }
+        if let lens = calibrationLens, lens.id != a.deviceUniqueID {
+            return "The calibration was made with \(lens.name), but the camera is \(a.deviceName). Pick that lens (or calibrate again)."
+        }
         guard a.width == cal.size[0], a.height == cal.size[1] else {
             return "The camera is \(a.width)x\(a.height) but the calibration is \(cal.size[0])x\(cal.size[1])."
         }
@@ -124,6 +144,7 @@ final class PuttLabModel: ObservableObject {
         try? FileManager.default.createDirectory(at: Self.liveFolder, withIntermediateDirectories: true)
         let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "")
         logURL = Self.liveFolder.appendingPathComponent("\(stamp)_gates.csv")
+        try? (Self.logHeader + "\n").write(to: logURL!, atomically: true, encoding: .utf8)  // shareable from the start
         readoutOn = true
         return String(format: "Readout on: %.0f fps camera, every %d%@ frame used.", a.fps, stride,
                       stride == 1 ? "" : stride == 2 ? "nd" : stride == 3 ? "rd" : "th")
@@ -168,8 +189,7 @@ final class PuttLabModel: ObservableObject {
                    String(format: "%.1f", state?.stats.searchMeanMs ?? 0), String(format: "%.1f", state?.stats.searchMaxMs ?? 0),
                    "\(cam?.driverDrops ?? 0)", "\(cam?.dropsLate ?? 0)", "\(cam?.dropsOutOfBuffers ?? 0)", "\(cam?.dropsOther ?? 0)",
                    "\(ProcessInfo.processInfo.thermalState.rawValue)"].joined(separator: ",")
-        let header = "wall_time,first_frame,last_frame,start_x_mm,start_y_mm,cross_1ft_s,cross_3ft_s,time_1to3_s,speed_at_1ft_mps,travel_mm,toward,calibration,skipped_so_far"
-            + ",search_mean_ms,search_max_ms,camera_drops,drops_late,drops_out_of_buffers,drops_other,thermal_state"
+        let header = Self.logHeader
         if !FileManager.default.fileExists(atPath: url.path) {
             try? (header + "\n").write(to: url, atomically: true, encoding: .utf8)
         }
@@ -177,4 +197,7 @@ final class PuttLabModel: ObservableObject {
             h.seekToEndOfFile(); h.write((row + "\n").data(using: .utf8)!); try? h.close()
         }
     }
+
+    static let logHeader = "wall_time,first_frame,last_frame,start_x_mm,start_y_mm,cross_1ft_s,cross_3ft_s,time_1to3_s,speed_at_1ft_mps,travel_mm,toward,calibration,skipped_so_far"
+        + ",search_mean_ms,search_max_ms,camera_drops,drops_late,drops_out_of_buffers,drops_other,thermal_state"
 }

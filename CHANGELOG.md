@@ -302,6 +302,15 @@
   length (1260.25 px from the format's field of view, 74.59 deg): identical (k1, k2, rms 0.550 mm, camera 1036.3 mm;
   grid over the mat area 0.0000 mm, rule 1 mm). Camera height still to be checked against a tape. The phone putt log
   from the first session did not reach the Mac.
+- 2026-12-25: M9 second phone session, 2026-12-26T061827Z_putts: recorded on the ULTRA WIDE lens (calibration is from
+  the main lens), so not usable for timing; no putt was timed, so no putt log existed. Drops worse: 4338 (170.25 fps):
+  a 5.7 s gap at the start, then 0.72-0.90 s bursts every ~2.9 s, slowly lengthening. Looking again at the first
+  session, its bursts were also roughly periodic (every 3-5 s), not tied to putts as first thought. Cause unknown.
+  Changes (not yet tested on the phone): drop reasons saved in each clip's .json (dropsLate / dropsOutOfBuffers /
+  dropsOther); camera log Documents/live/<stamp>_camera.csv, one row a second whenever the camera runs (rate, drops by
+  reason, recording, heat, light, readout timer frames / skipped / search ms / backlog / ball seen), shareable from
+  Status; the readout refuses to start on a lens other than the calibration's ("Calibrated on" shown green/red); the
+  putt log is created when the readout starts, so it can always be shared.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

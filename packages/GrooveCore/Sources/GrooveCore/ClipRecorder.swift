@@ -37,6 +37,10 @@ public struct ClipSummary: Codable {
     /// Optional context, set by the app before recording.
     public var matRegion: PixelRect?
     public var matMeanLumaAtStart: Double?
+    /// Why the camera dropped frames during the clip (added 2026-12-25; absent in older summaries).
+    public var dropsLate: Int?
+    public var dropsOutOfBuffers: Int?
+    public var dropsOther: Int?
 }
 
 public final class ClipRecorder {
@@ -66,6 +70,7 @@ public final class ClipRecorder {
     private var written = 0
     private var skipped = 0
     private var driverDrops = 0
+    private var dropsLate = 0, dropsOutOfBuffers = 0, dropsOther = 0
     private var csv = "frame,written,pts_s,t_rel_s,arrival_s\n"
 
     /// - Parameters:
@@ -128,7 +133,15 @@ public final class ClipRecorder {
         received += 1
     }
 
-    public func noteDriverDrop() { driverDrops += 1 }
+    public enum DropReason { case late, outOfBuffers, other }
+    public func noteDriverDrop(_ reason: DropReason = .other) {
+        driverDrops += 1
+        switch reason {
+        case .late: dropsLate += 1
+        case .outOfBuffers: dropsOutOfBuffers += 1
+        case .other: dropsOther += 1
+        }
+    }
 
     /// Call after the recorder is detached from the camera. Writes the movie, CSV and JSON.
     public func finish() async throws -> ClipSummary {
@@ -151,7 +164,8 @@ public final class ClipRecorder {
             durationSeconds: span, meanFPS: span > 0 ? Double(received - 1) / span : 0,
             missedFramesByCount: max(0, expected - received),
             fileBytes: bytes, sha256: try sha256Hex(of: movieURL),
-            matRegion: matRegion, matMeanLumaAtStart: matMeanLumaAtStart)
+            matRegion: matRegion, matMeanLumaAtStart: matMeanLumaAtStart,
+            dropsLate: dropsLate, dropsOutOfBuffers: dropsOutOfBuffers, dropsOther: dropsOther)
         try csv.write(to: csvURL, atomically: true, encoding: .utf8)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

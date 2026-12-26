@@ -84,6 +84,10 @@ struct ContentView: View {
 
                 Section("Putt readout (1'→3')") {
                     Text(putt.calText).font(.caption)
+                    if let lens = putt.calibrationLens {
+                        Text("Calibrated on: \(lens.name)").font(.caption.bold())
+                            .foregroundStyle(lens.id == model.deviceID ? .green : .red)
+                    }
                     if !putt.calProgress.isEmpty { Text(putt.calProgress).font(.caption.monospacedDigit()) }
                     Picker("Ball rolls (in the preview)", selection: $putt.towardRight) {
                         Text("Left to right →").tag(true)
@@ -113,6 +117,9 @@ struct ContentView: View {
 
                 Section("Status") {
                     Text(model.status).font(.caption)
+                    if let u = model.cameraLogURL {
+                        ShareLink(item: u) { Label("Share camera log", systemImage: "square.and.arrow.up") }.font(.caption)
+                    }
                 }
 
                 Section("Clips (send to the Mac's data/clips)") {
@@ -146,6 +153,7 @@ struct ContentView: View {
         }
         .ignoresSafeArea(edges: .vertical)
         .task {
+            model.readoutDiag = { [weak putt] in putt?.diag() ?? ("", "") }
             model.beforeCameraChange = { [weak putt, weak model] in
                 guard let putt, let model, putt.readoutOn else { return }
                 putt.stop(camera: model.camera)

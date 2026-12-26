@@ -44,6 +44,12 @@ final class SoundCheckModel: ObservableObject {
 
     /// Mat area saved with each clip (from the calibration), so the Mac tools can re-time phone recordings.
     var matRegion: PixelRect?
+    /// Camera log: one row a second while the camera runs (drops by reason, rate, heat, readout state), so a drop
+    /// problem can be traced without a putt being timed. Documents/live/<stamp>_camera.csv.
+    @Published var cameraLogURL: URL?
+    /// Extra columns from the putt readout for the camera log (header, row).
+    var readoutDiag: (() -> (String, String))?
+    private var logTick = 0
     /// Called before the camera starts again or stops (the putt readout turns itself off).
     var beforeCameraChange: (() -> Void)?
 
@@ -143,6 +149,7 @@ final class SoundCheckModel: ObservableObject {
                         + String(format: ", camera set to %.2f fps", now)
                         + (abs(now - rate) > 0.5 ? String(format: " (asked for %.0f: the camera did not take it)", rate) : "")
                     self.applyLock()
+                    self.startCameraLog()
                 }
             } catch {
                 await MainActor.run { self.status = error.localizedDescription }
@@ -255,7 +262,33 @@ final class SoundCheckModel: ObservableObject {
         return url
     }
 
+    private func startCameraLog() {
+        let folder = PuttLabModel.liveFolder
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "")
+        let url = folder.appendingPathComponent("\(stamp)_camera.csv")
+        let extra = readoutDiag?().0 ?? ""
+        let header = "wall_time,lens,size,set_fps,live_fps,camera_drops,drops_late,drops_out_of_buffers,drops_other,"
+            + "recording,thermal_state,light," + extra + "\n"
+        try? header.write(to: url, atomically: true, encoding: .utf8)
+        cameraLogURL = url
+        logTick = 0
+    }
+
+    private func writeCameraLogRow() {
+        guard isRunning, let url = cameraLogURL, let h = try? FileHandle(forWritingTo: url) else { return }
+        let s = lastStats
+        let row = [ISO8601DateFormatter().string(from: Date()), device?.localizedName ?? "", size,
+                   String(format: "%.2f", setFPS), String(format: "%.2f", s.recentFPS), "\(s.driverDrops)",
+                   "\(s.dropsLate)", "\(s.dropsOutOfBuffers)", "\(s.dropsOther)", isRecording ? "1" : "0",
+                   "\(ProcessInfo.processInfo.thermalState.rawValue)", String(format: "%.0f", s.meanLuma),
+                   readoutDiag?().1 ?? ""].joined(separator: ",")
+        h.seekToEndOfFile(); h.write((row + "\n").data(using: .utf8)!); try? h.close()
+    }
+
     private func tick() {
+        logTick += 1
+        if logTick % 2 == 0 { writeCameraLogRow() }
         if let s = recordStart, isRecording { recordSeconds = Date().timeIntervalSince(s) }
         if let d = device, isRunning {
             setFPS = 1.0 / d.activeVideoMinFrameDuration.seconds

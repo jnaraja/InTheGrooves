@@ -192,9 +192,12 @@ public final class CameraSession: NSObject, AVCaptureVideoDataOutputSampleBuffer
         stats.driverDrops += 1
         let reason = CMGetAttachment(sampleBuffer, key: kCMSampleBufferAttachmentKey_DroppedFrameReason,
                                      attachmentModeOut: nil) as? String
-        if reason == (kCMSampleBufferDroppedFrameReason_FrameWasLate as String) { stats.dropsLate += 1 }
-        else if reason == (kCMSampleBufferDroppedFrameReason_OutOfBuffers as String) { stats.dropsOutOfBuffers += 1 }
-        else { stats.dropsOther += 1 }
-        recorder?.noteDriverDrop()
+        if reason == (kCMSampleBufferDroppedFrameReason_FrameWasLate as String) {
+            stats.dropsLate += 1; recorder?.noteDriverDrop(.late)
+        } else if reason == (kCMSampleBufferDroppedFrameReason_OutOfBuffers as String) {
+            stats.dropsOutOfBuffers += 1; recorder?.noteDriverDrop(.outOfBuffers)
+        } else {
+            stats.dropsOther += 1; recorder?.noteDriverDrop(.other)
+        }
     }
 }
