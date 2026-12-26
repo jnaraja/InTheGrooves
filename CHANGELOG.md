@@ -321,6 +321,12 @@
   062754Z in real time with the phone's calibration: Debug 548.8 ms per search, behind on 1855/1909 frames; Release
   6.7 ms, behind on 0, 1 putt timed. ~80x. The Mac tools have always been run in Release (-c release).
   Fix: Xcode scheme Run -> Build Configuration: Release, then repeat the test.
+- 2026-12-25: Repeat after Jonathan set Release (not confirmed: no camera log sent): 2026-12-26T064025Z_putts still
+  3397 drops (187.03 fps), all out of buffers, in 0.51-0.87 s bursts every ~3 s, slowly lengthening. Frames reached
+  the app up to 525 ms late (p99 418 ms; median 7.8 ms; the M8 check clip: p99 17.6 ms), so frame delivery itself is
+  blocked during bursts. Only seen with the readout on. Cause unknown. Changes: screen refreshes from the readout and
+  camera stats cut to at most 2 a second and only on change (each refresh redraws the whole panel; the calibration
+  lens was re-read from disk on every refresh, now cached); "Share all logs" shares every log in Documents/live.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

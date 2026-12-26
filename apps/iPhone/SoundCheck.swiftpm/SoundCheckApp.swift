@@ -120,6 +120,8 @@ struct ContentView: View {
                     if let u = model.cameraLogURL {
                         ShareLink(item: u) { Label("Share camera log", systemImage: "square.and.arrow.up") }.font(.caption)
                     }
+                    ShareLink(items: model.allLogs) { Label("Share all logs (every session)", systemImage: "square.and.arrow.up") }
+                        .font(.caption)
                 }
 
                 Section("Clips (send to the Mac's data/clips)") {

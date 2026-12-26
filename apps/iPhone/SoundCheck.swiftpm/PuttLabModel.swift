@@ -100,6 +100,7 @@ final class PuttLabModel: ObservableObject {
         cal = c
         let areaURL = url.deletingPathExtension().appendingPathExtension("area.json")
         matArea = (try? Data(contentsOf: areaURL)).flatMap { try? JSONDecoder().decode(PixelRect.self, from: $0) }
+        calibrationLensCached = readCalibrationLens()
         calText = String(format: "From %@: camera %.0f mm above the mat (check with a tape), card fit rms %.2f mm, picture %dx%d.",
                          c.sourceClip ?? url.lastPathComponent, c.cameraHeightMm ?? 0, c.rmsMm, c.size[0], c.size[1])
     }
@@ -110,12 +111,17 @@ final class PuttLabModel: ObservableObject {
 
     /// Start the 1'->3' readout on the running camera. Needs the same picture size as the calibration.
     /// Lens the calibration's card clip was recorded with (from that clip's summary, if it is still on the phone).
-    var calibrationLens: (id: String, name: String)? {
+    /// Cached (read once per calibration): the screen asks for it on every refresh.
+    @Published private(set) var calibrationLensCached: CalLens?
+    struct CalLens: Equatable { let id: String; let name: String }
+    var calibrationLens: CalLens? { calibrationLensCached }
+
+    private func readCalibrationLens() -> CalLens? {
         guard let src = cal?.sourceClip else { return nil }
         let base = (src as NSString).deletingPathExtension
         let url = Self.docs.appendingPathComponent("clips").appendingPathComponent("\(base).json")
         guard let d = try? Data(contentsOf: url), let s = try? JSONDecoder().decode(ClipSummary.self, from: d) else { return nil }
-        return (s.deviceUniqueID, s.deviceName)
+        return CalLens(id: s.deviceUniqueID, name: s.deviceName)
     }
 
     /// For the camera log: header and row of the readout's state.
@@ -158,17 +164,26 @@ final class PuttLabModel: ObservableObject {
         ballSeen = false
     }
 
+    private var lastShown = Date.distantPast
+
+    /// The timer reports ~10 times a second; the screen is refreshed at most twice a second, and only on a change
+    /// (each refresh redraws the whole panel; a busy screen was a suspect for the camera's frame drops).
     private func show(_ s: LivePuttState) {
         state = s
         guard readoutOn else { return }
-        ballSeen = s.ball != nil
+        let seen = s.ball != nil
+        if seen != ballSeen { ballSeen = seen }
+        guard Date().timeIntervalSince(lastShown) >= 0.5 else { return }
+        lastShown = Date()
         let st = s.stats
+        let text: String
         switch s.phase {
         case .ready:
-            readoutText = String(format: "search %.1f ms avg, %.1f max; skipped (behind) %d", st.searchMeanMs, st.searchMaxMs, st.skipped)
-        case .failed(let m): readoutText = m
-        default: readoutText = "\(s.phase)"
+            text = String(format: "search %.1f ms avg, %.1f max; skipped (behind) %d", st.searchMeanMs, st.searchMaxMs, st.skipped)
+        case .failed(let m): text = m
+        default: text = "\(s.phase)"
         }
+        if text != readoutText { readoutText = text }
     }
 
     private func record(_ r: GateResult) {

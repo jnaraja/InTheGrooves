@@ -50,6 +50,14 @@ final class SoundCheckModel: ObservableObject {
     /// Extra columns from the putt readout for the camera log (header, row).
     var readoutDiag: (() -> (String, String))?
     private var logTick = 0
+    private var lastStatsShown = Date.distantPast
+
+    /// Every log in Documents/live (camera logs and putt logs from all sessions), newest first.
+    var allLogs: [URL] {
+        let folder = PuttLabModel.liveFolder
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        return names.filter { $0.hasSuffix(".csv") }.sorted(by: >).map { folder.appendingPathComponent($0) }
+    }
     /// Called before the camera starts again or stops (the putt readout turns itself off).
     var beforeCameraChange: (() -> Void)?
 
@@ -89,13 +97,19 @@ final class SoundCheckModel: ObservableObject {
     }
 
     init() {
+        // Stats come 16 times a second at 240 fps; the screen shows them twice a second (lastStats stays current).
         camera.onStats = { [weak self] s in
             DispatchQueue.main.async {
-                self?.liveFPS = s.recentFPS
-                self?.liveDrops = s.driverDrops
-                self?.lastStats = s
-                self?.dropReasons = "late \(s.dropsLate), buffers \(s.dropsOutOfBuffers), other \(s.dropsOther)"
-                self?.liveLuma = s.meanLuma
+                guard let self else { return }
+                self.lastStats = s
+                guard Date().timeIntervalSince(self.lastStatsShown) >= 0.5 else { return }
+                self.lastStatsShown = Date()
+                self.liveFPS = s.recentFPS
+                if self.liveDrops != s.driverDrops {
+                    self.liveDrops = s.driverDrops
+                    self.dropReasons = "late \(s.dropsLate), buffers \(s.dropsOutOfBuffers), other \(s.dropsOther)"
+                }
+                self.liveLuma = s.meanLuma
             }
         }
         ticker = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect().sink { [weak self] _ in self?.tick() }
