@@ -423,7 +423,7 @@
   within 1 px, height 1016.9 vs 1020.5 mm; phone calibration identical to matcal-swift). A first putts recording
   (035606Z, 10 putts timed live) was lost: the app stopped ~24 s after Stop recording, before the movie was closed
   (no moov atom; no crash report on the phone; cause unknown; Jonathan "got it to work" after). Putt log
-  003948Z-style runs at 03:29 (10 putts, no recording) not scoreable.
+  2026-12-27T032948Z (03:29, 10 putts, no recording) not scoreable.
   Scored: clip 2026-12-27T040158Z_putts (85.2 s, 239.90 fps, 0 drops, checksum verified), putt log
   data/live/2026-12-27T040122Z_gates.csv, lab/speed_val.py (output lab/out/2026-12-27T040158Z_putts/speed_val.txt).
   (B) speed at 3 ft: 10 putts, worst 1.21% (rule 2%): PASS.
