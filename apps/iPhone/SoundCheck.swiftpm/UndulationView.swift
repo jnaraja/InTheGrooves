@@ -614,7 +614,7 @@ struct UndulationView: View {
                     if args.contains("-preview3ft") {   // the early path at 3 ft, as the live ball does on the phone
                         let v0 = (2 * greenDecel * e).squareRoot(), a = greenDecel
                         let t3 = (v0 - (max(v0 * v0 - 2 * a * 3, 0)).squareRoot()) / a
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 1 + t3) { startPreview(ft: 3, speedFtS: v0 - a * t3) }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1 + t3) { startPreview(ft: 3, speedAt3Mps: (v0 - a * t3) * 0.3048) }
                     }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1 + ls) { finish(with: p) }
                 } else {
@@ -625,7 +625,7 @@ struct UndulationView: View {
         }
         .onDisappear { putt.greenShowing = false }
         .onChange(of: live.rollID) { _, _ in route.reset(aim: putt.aimRad); trail.reset(); mode = .live; animating = true }
-        .onChange(of: live.at3ftID) { _, _ in startPreview(ft: live.ft, speedFtS: live.speedAt3FtS) }
+        .onChange(of: putt.speedAt3ID) { _, _ in startPreview(ft: live.ft, speedAt3Mps: putt.speedAt3Mps) }
         .onChange(of: live.endID) { _, _ in
             guard case .live = mode else { return }
             let t0 = Date()
@@ -675,13 +675,16 @@ struct UndulationView: View {
     /// The live ball passed 3 ft: roll the putt now on the set green, from the live speed there, the same way the
     /// scored result will (flat estimate from the speed at 3 ft, launch speed that rolls it, PuttSim along the aim),
     /// and play that path from where the ball is. The scored result then only corrects it slightly.
-    private func startPreview(ft: Double, speedFtS: Double) {
+    /// `ft`: how far the drawn ball has rolled now; `speedAt3Mps`: the readout's speed at 3 ft. The estimate is worked
+    /// out exactly as the scored one (RollEstimate from the 3 ft speed), so the result only confirms this path.
+    private func startPreview(ft: Double, speedAt3Mps: Double) {
         switch mode { case .live, .carry: break; default: return }
         let now = Date()
         let cur = ball(now)
         let a = RollEstimate.deceleration(stimpFt: putt.stimpFt), m = 0.3048
         let sNowM = max(ft, 3) * m
-        let estM = RollEstimate.distanceFromStartM(speedAtFirstMps: speedFtS * m, deceleration: a, firstGateM: sNowM)
+        guard let estM = RollEstimate.distanceFromStartM(speedAtFirstMps: nil, speedAtSecondMps: speedAt3Mps, deceleration: a)
+        else { return }
         let sim = PuttSim.roll(on: putt.surface, speed: (2 * a * estM).squareRoot(), aim: putt.aimRad, rollDecel: a,
                                holeM: putt.targetFt * m)
         guard sim.path.count > 1 else { return }

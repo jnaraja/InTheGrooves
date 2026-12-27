@@ -41,6 +41,8 @@ var putts: [PuttResult] = []
 timer.onPutt = { r in stateLock.lock(); putts.append(r); stateLock.unlock() }
 var gatePutts: [GateResult] = []
 timer.onGatePutt = { r in stateLock.lock(); gatePutts.append(r); stateLock.unlock() }
+var earlySpeeds: [Double] = []
+timer.onLastGateSpeed = { v in stateLock.lock(); earlySpeeds.append(v); stateLock.unlock() }
 // --live-ball: the phone app's live green follower (LiveBall.swift, linked from the app) on every searched frame.
 var ballSamples: [(Double, P2?)] = []
 if args.contains("--live-ball") { timer.onBall = { t, p in stateLock.lock(); ballSamples.append((t, p)); stateLock.unlock() } }
@@ -88,10 +90,11 @@ for (k, r) in putts.enumerated() {
     print(String(format: "putt %d: frames %d-%d  8'->6' %@ s  speed at 8' %@ m/s", k + 1, r.firstFrame, r.lastFrame,
                  r.time8to6.map { String(format: "%.4f", $0) } ?? "-", r.speedAt8.map { String(format: "%.3f", $0) } ?? "-"))
 }
+print("early 3' speeds (m/s): " + earlySpeeds.map { String(format: "%.4f", $0) }.joined(separator: " "))
 for (k, r) in gatePutts.enumerated() {
     print(String(format: "gate putt %d: frames %d-%d  rolled %.0f mm  cross 1' %@  1'->3' %@ s  speed at 1' %@ m/s", k + 1, r.firstFrame,
                  r.lastFrame, r.travelMm, r.crossings[304.8].map { String(format: "%.4f", $0) } ?? "-", r.timeBetween.map { String(format: "%.4f", $0) } ?? "-",
-                 r.speedAtFirst.map { String(format: "%.3f", $0) } ?? "-") + "  speed at 3' " + (r.speedAtSecond.map { String(format: "%.3f", $0) } ?? "-") + " m/s")
+                 r.speedAtFirst.map { String(format: "%.3f", $0) } ?? "-") + "  speed at 3' " + (r.speedAtSecond.map { String(format: "%.3f", $0) } ?? "-") + " m/s" + (r.speedAtSecond.map { v in earlySpeeds.min(by: { abs($0 - v) < abs($1 - v) }).map { String(format: "  early %.4f (%+.3f%%)", $0, ($0 / v - 1) * 100) } ?? "" } ?? ""))
 }
 stateLock.unlock()
 
@@ -99,9 +102,14 @@ if args.contains("--live-ball") { MainActor.assumeIsolated {  // top-level code 
     let live = LiveBall()
     live.configure(cal: cal, towardRight: (option("--toward") ?? "right") == "right")
     stateLock.lock(); let samples = ballSamples; stateLock.unlock()
-    var lastRoll = 0, lastEnd = 0, startT = 0.0
+    var lastRoll = 0, lastEnd = 0, startT = 0.0, last3 = 0
     for (t, p) in samples {
         live.add(pts: t, pixel: p)
+        if live.at3ftID != last3 {
+            last3 = live.at3ftID
+            print(String(format: "live roll %d: passed 3 ft at %.3f s, live speed %.4f m/s (the old preview's speed)",
+                         live.rollID, t, live.speedAt3FtS * 0.3048))
+        }
         if live.rollID != lastRoll { lastRoll = live.rollID; startT = t }
         if live.endID != lastEnd {
             lastEnd = live.endID

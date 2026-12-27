@@ -58,6 +58,13 @@ public final class GateTracker {
     private var pending: [(run: [(frame: Int, p: P2)], before: [(frame: Int, p: P2)], need: Int)] = []
     public private(set) var results: [GateResult] = []
     public var onPutt: ((GateResult) -> Void)?
+    /// Early speed at the last gate (m/s), once per run, as soon as the fit window past it has been seen (~0.1 s
+    /// after the crossing): the same crossing and fit as the putt's `speedAtSecond`, on the frame times known so far
+    /// (the final result uses times 2 s later; they differ by under 0.4 ms). For display only (2026-12-27: the
+    /// green's early path used a different speed and the ball slid to the scored stop when the result came).
+    public var onLastGateSpeed: ((Double) -> Void)?
+    private var earlyDone = false
+    private var earlyRest: P2?
 
     public init(cal: MatCalibration, forward: P2? = nil, clock: SteadyClock = SteadyClock(historyS: 20)) {
         self.cal = cal; self.forward = forward; self.clock = clock
@@ -86,8 +93,11 @@ public final class GateTracker {
                     if run.isEmpty {
                         run.append(l)
                         runBefore = history.filter { $0.frame < l.frame && $0.frame >= l.frame - 120 }
+                        earlyDone = false
+                        earlyRest = nil
                     }
                     run.append((frame, p))
+                    if onLastGateSpeed != nil, !earlyDone { earlySpeed() }
                 } else {
                     closeRun()
                 }
@@ -115,6 +125,46 @@ public final class GateTracker {
             pending.append((run, runBefore, max(need + lookAheadFrames, run.last!.frame + tailFrames)))
         }
         run = []
+    }
+
+    private func earlySpeed() {
+        guard let g = gatesMm.last, run.count >= minFrames else { return }
+        if earlyRest == nil {
+            let t0 = clock.times(for: runBefore.map(\.frame) + [run[0].frame])
+            earlyRest = restPoint(runBefore, first: run[0].frame, times: t0)
+            if earlyRest == nil { earlyDone = true; return }   // no rest point: the result will not be timed either
+        }
+        guard let p0 = earlyRest else { return }
+        let d = run.map { simd_length($0.p - p0) }
+        guard let dl = d.last, dl >= g else { return }
+        let t = clock.times(for: run.map(\.frame))
+        guard let tc = crossing(run, d, t, g: g), let tNow = t[run.last!.frame],
+              tNow >= tc + max(fitHalfS, crossHalfS) + 0.02 else { return }
+        earlyDone = true
+        if let v = speedFit(run, d, t, at: tc) { onLastGateSpeed?(v) }
+    }
+
+    /// Time the distance first reaches g (linear between frames, then smoothed); nil if it does not.
+    private func crossing(_ r: [(frame: Int, p: P2)], _ d: [Double], _ t: [Int: Double], g: Double) -> Double? {
+        for j in 0..<(d.count - 1) where d[j] < g && d[j + 1] >= g {
+            guard let a = t[r[j].frame], let b = t[r[j + 1].frame] else { return nil }
+            let tl = a + (g - d[j]) / (d[j + 1] - d[j]) * (b - a)
+            return smoothCrossing(r, d, t, g: g, tl: tl)
+        }
+        return nil
+    }
+
+    /// Speed (m/s) at time tc: slope of a quadratic of distance vs time over +/- fitHalfS.
+    private func speedFit(_ r: [(frame: Int, p: P2)], _ d: [Double], _ t: [Int: Double], at tc: Double) -> Double? {
+        var xs: [Double] = [], ys: [Double] = []
+        for (q, dq) in zip(r, d) { if let tq = t[q.frame], abs(tq - tc) <= fitHalfS { xs.append(tq - tc); ys.append(dq) } }
+        guard xs.count >= speedMin, xs.min()! <= -fitHalfS * 0.8, xs.max()! >= fitHalfS * 0.8 else { return nil }
+        var A = [[Double]](repeating: [0, 0, 0], count: 3), gv = [0.0, 0, 0]
+        for (x, y) in zip(xs, ys) {
+            let b = [1, x, x * x]
+            for i in 0..<3 { gv[i] += b[i] * y; for j in 0..<3 { A[i][j] += b[i] * b[j] } }
+        }
+        return solveLinear(A, gv).map { $0[1] / 1000 }
     }
 
     private func flush(now: Int, force: Bool) {
@@ -173,26 +223,8 @@ public final class GateTracker {
         guard dRun >= minTravelMm else { return nil }  // as gates.putts: the moving run only
         if let f = forward, let k = d.firstIndex(of: dRun), simd_dot(r[k].p - p0, f) <= 0 { return nil }
         var cross: [Double: Double] = [:]
-        for g in gatesMm {
-            for j in 0..<(d.count - 1) where d[j] < g && d[j + 1] >= g {
-                guard let a = t[r[j].frame], let b = t[r[j + 1].frame] else { break }
-                let tl = a + (g - d[j]) / (d[j + 1] - d[j]) * (b - a)
-                cross[g] = smoothCrossing(r, d, t, g: g, tl: tl)
-                break
-            }
-        }
-        func speed(at g: Double) -> Double? {
-            guard let tc = cross[g] else { return nil }
-            var xs: [Double] = [], ys: [Double] = []
-            for (q, dq) in zip(r, d) { if let tq = t[q.frame], abs(tq - tc) <= fitHalfS { xs.append(tq - tc); ys.append(dq) } }
-            guard xs.count >= speedMin, xs.min()! <= -fitHalfS * 0.8, xs.max()! >= fitHalfS * 0.8 else { return nil }
-            var A = [[Double]](repeating: [0, 0, 0], count: 3), gv = [0.0, 0, 0]
-            for (x, y) in zip(xs, ys) {
-                let b = [1, x, x * x]
-                for i in 0..<3 { gv[i] += b[i] * y; for j in 0..<3 { A[i][j] += b[i] * b[j] } }
-            }
-            return solveLinear(A, gv).map { $0[1] / 1000 }
-        }
+        for g in gatesMm { cross[g] = crossing(r, d, t, g: g) }
+        func speed(at g: Double) -> Double? { cross[g].flatMap { speedFit(r, d, t, at: $0) } }
         let v1 = gatesMm.first.flatMap { speed(at: $0) }
         let nearStop = gatesMm.last.map { cross[$0] != nil && dmax < $0 + pastLastMm } ?? false
         var between: Double?

@@ -72,6 +72,11 @@ final class PuttLabModel: ObservableObject {
         didSet { UserDefaults.standard.set(Int(truncatingIfNeeded: greenSeed), forKey: "greenSeed"); aimRad = 0 }
     }
     @Published var aimRad = 0.0
+    /// The readout's speed at 3 ft (m/s), ~0.1 s after the ball passes 3 ft: the same number the scored result uses.
+    /// The green starts the putt's path from it (2026-12-27 "snap_right": an earlier, different speed made the drawn
+    /// ball stop in one place and slide to the scored stop when the result came).
+    @Published private(set) var speedAt3ID = 0
+    private(set) var speedAt3Mps = 0.0
     /// Realistic greens (2026-12-27): the whole green; the hole is cut for this putt's distance (same seed = same
     /// green, a new distance cuts a new hole). Cached: placing the hole takes a few hundred tries.
     var surface: GreenSurface {
@@ -114,6 +119,9 @@ final class PuttLabModel: ObservableObject {
     init() {
         timer.onState = { [weak self] s in DispatchQueue.main.async { self?.show(s) } }
         timer.onGatePutt = { [weak self] r in DispatchQueue.main.async { self?.record(r) } }
+        timer.onLastGateSpeed = { [weak self] v in
+            DispatchQueue.main.async { self?.speedAt3Mps = v; self?.speedAt3ID += 1 }
+        }
         timer.onBall = { [weak self] pts, px in DispatchQueue.main.async { self?.live.add(pts: pts, pixel: px) } }
         if let name = UserDefaults.standard.string(forKey: "calibrationFile") {
             load(Self.calFolder.appendingPathComponent(name))

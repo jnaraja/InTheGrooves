@@ -41,6 +41,8 @@ public final class LivePuttTimer {
     public var onPutt: ((PuttResult) -> Void)?
     /// No-paint timing (Milestone 7): putts timed between distance gates from where the ball started.
     public var onGatePutt: ((GateResult) -> Void)?
+    /// Early speed at the last gate (m/s), ~0.1 s after the ball passes it (GateTracker.onLastGateSpeed). Display only.
+    public var onLastGateSpeed: ((Double) -> Void)?
     /// Display only (Milestone 11 live green): every searched frame's capture time (s) and ball centre in full-frame
     /// pixels, nil if not found. Frames not searched (skipped, or idle while no ball is followed) are not reported.
     /// Called on the timer's queue. Timing does not use it.
@@ -120,6 +122,7 @@ public final class LivePuttTimer {
             wantLines = false; picked = []; tracker = nil
             let g = GateTracker(cal: cal, forward: GateTracker.toward(cal, right: towardRight))
             g.onPutt = { [weak self] r in self?.onGatePutt?(r) }
+            g.onLastGateSpeed = { [weak self] v in self?.onLastGateSpeed?(v) }
             gateTracker = g
             var f = BallFollower(roi: roi)
             f.params.subpixel = subpixel

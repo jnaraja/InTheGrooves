@@ -607,6 +607,18 @@
   3D demo putt) look right; phone build succeeds; not run on the phone. Simulator crashed once in its audio service
   when the result sound played (Simulator only; rerun with sounds off). Open: the ground outside the green keeps
   the green's tilt (no fade in 3D); real-green slope figures are generated, not measured.
+- 2026-12-27: Fix: Undulation ball went right, stopped, then slid back toward the line when the result came
+  (Jonathan's screen recording data/clips/snap_right.MP4: 5 ft hole, medium green; the drawn ball stopped ~1.2 ft right
+  of the hole, sat ~2 s, then slid in ~0.4 s to the scored stop, "Off Beat, 2.2 ft"). Cause: the early 3 ft path used
+  LiveBall's speed (a fit over the 0.1 s before 3 ft) and its current distance, while the score uses the readout's
+  fitted speed at 3 ft (+/-0.084 s around the crossing). On clip 040158Z (stride 4, 10 timed putts) LiveBall's speed
+  read 0.6-2.8% high, so the early path rolled farther and broke more. The phone log of the snap putt is not on the
+  Mac, so its own numbers are not confirmed. Fix: GrooveCore GateTracker.onLastGateSpeed (LivePuttTimer passes it on)
+  reports the readout's own speed at 3 ft ~0.1 s after the crossing (same crossing and fit code as the result, on the
+  frame times known so far); the green's path starts from it, and the estimate is worked out as the score's
+  (RollEstimate from the 3 ft speed). Check, live-sim on 040158Z: early vs scored speed at 3 ft within 0.19%
+  (9 of 10 within 0.08%); readout results identical to before the change (11 runs). Phone build OK; not yet on the phone.
+  Still a slide if the score falls back to the 1 ft speed (ball stopped within 10 cm past 3 ft).
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
