@@ -2,11 +2,6 @@
 
 ## Unreleased
 
-- M11 fix (built, not run on the phone): Jonathan reported the putt direction reads backwards whichever way it is
-  set (arrow points against his putts flipped or not). Found: "Flip direction" was greyed out while the readout was
-  on, so a flip during play did nothing. Flip now works at any time and restarts the gates in the new direction
-  (a roll in progress is dropped). Not yet confirmed as the cause; the arrow itself still to be checked flipping
-  while stopped.
 - 2026-12-20: Swift putt timing (GrooveCore PuttTracker.swift: FootLineFinder (port of matmarks.find_marks),
   height-corrected contact points, putt runs, 8'/6' crossings on steady times (2 s look-ahead), speed at 8';
   BallFollower: small search window that follows the ball) + putt-check + lab/putt_parity.py, on 6 clips (2 putt
@@ -461,6 +456,11 @@
   empty). On all phone logs it removes exactly those 5, the foot at 04:02:02 (video-checked) and the fixed-spot run
   at 02:23:50, and no real putt. With it, session 1's best streak would have been 5. Threshold set from these logs:
   the next session is its test. GrooveCore 17 tests, 0 failures. Built, not run.
+- 2026-12-26: M11 fix (built, not run on the phone): Jonathan reported the putt direction reads backwards whichever way it is
+  set (arrow points against his putts flipped or not). Found: "Flip direction" was greyed out while the readout was
+  on, so a flip during play did nothing. Flip now works at any time and restarts the gates in the new direction
+  (a roll in progress is dropped). Not yet confirmed as the cause; the arrow itself still to be checked flipping
+  while stopped.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
