@@ -534,6 +534,13 @@
   with the side slope (the break), light-blue dots on the forward-back lines with the up/down slope; speed 2 ft/s
   at 4 % of that part of the slope (capped 3 ft/s); 110 dots; key added to the legend. Reading aid, not a ball
   simulation. Simulator screenshot only; not run on the phone.
+- 2026-12-27: Undulation ball follows its curving route while the real ball rolls (Jonathan: "travel the route it
+  takes instead of a straight line"). Before, the drawn ball went straight along the aim until the putt was timed,
+  then jumped onto PuttSim's path. Now the live distance and speed drive it and the slope bends its heading
+  (sideways pull (5/7) g x side slope, curvature = pull / speed^2); the trail is drawn as it goes; when the putt is
+  timed it slides onto the simulated path over 0.6 s. Display only; the score is still PuttSim's. Simulator demo
+  `-liveSeconds <s>` (with -undulationDemo) plays the rolling part first. Simulator screenshots (medium seed 7,
+  11 ft, -3 deg): curve during the roll continues smoothly into the final path. Not run on the phone.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

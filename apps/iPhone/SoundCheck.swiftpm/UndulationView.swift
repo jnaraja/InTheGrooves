@@ -223,6 +223,32 @@ private final class FlowDots {
     }
 }
 
+/// The drawn ball's route while the real ball is still rolling (Jonathan, 2026-12-27: "travel the route it takes
+/// instead of a straight line"). Distance and speed come from the live ball; the green's slope bends the heading:
+/// sideways pull of a rolling ball (5/7) g dh across the line, curvature = pull / speed^2. Display only; the scored
+/// result is still PuttSim's path, which the ball blends onto when the putt is timed.
+private final class LiveRoute {
+    private(set) var x = 0.0, z = 0.0      // ft
+    private(set) var points: [(Double, Double)] = [(0, 0)]
+    private var heading = 0.0, s = 0.0
+
+    func reset(aim: Double) { x = 0; z = 0; heading = aim; s = 0; points = [(0, 0)] }
+
+    /// Move along to distance `to` (ft) at speed `v` (ft/s).
+    func advance(_ L: GreenLayout, to: Double, v: Double) {
+        let g = 9.81 / 0.3048, vv = max(v, 0.5)     // ft/s^2; floor keeps a near-stopped reading from spinning it
+        while s < to - 1e-9 {
+            let ds = min(0.05, to - s)
+            let grad = L.surface.gradient(x / GreenLayout.ftPerM, z / GreenLayout.ftPerM)
+            // Unit side direction (d heading moves the ball this way): (cos, -sin).
+            let pull = -(5.0 / 7.0) * g * (grad.0 * cos(heading) - grad.1 * sin(heading))
+            heading += pull / (vv * vv) * ds
+            x += sin(heading) * ds; z += cos(heading) * ds; s += ds
+            if let last = points.last, hypot(x - last.0, z - last.1) > 0.1 { points.append((x, z)) }
+        }
+    }
+}
+
 struct UndulationView: View {
     @ObservedObject var putt: PuttLabModel
     @ObservedObject var live: LiveBall
@@ -233,14 +259,16 @@ struct UndulationView: View {
         case idle
         case live
         case carry(s0: Double, v0: Double, t0: Date)
-        case final(row: PhonePuttRow, cum: [Double], i0: Int, t0: Date, speedup: Double)
+        case final(row: PhonePuttRow, cum: [Double], i0: Int, t0: Date, speedup: Double, off: (Double, Double))
     }
     @State private var mode: Mode = .idle
     @State private var animating = false
     @State private var dots = FlowDots()
+    @State private var route = LiveRoute()
 
     private static let ballR = 0.07
     private static let maxPlayS = 8.0
+    private static let blendS = 0.6   // s to slide from the live route onto the simulated path
 
     private var latest: PhonePuttRow? { putt.putts.first { $0.speedMps != nil && $0.estimateFt != nil && $0.undulation } }
     private var greenDecel: Double { RollEstimate.deceleration(stimpFt: putt.stimpFt) / RollEstimate.metersPerFoot }
@@ -277,12 +305,21 @@ struct UndulationView: View {
                 p.speedMps = 1; p.estimateFt = e; p.targetFt = putt.targetFt; p.undulation = true; p.simPath = sim.path
                 p.holed = sim.holed; p.fromHoleFt = sim.holed ? 0 : hypot(sim.end.0, sim.end.1 - holeM) / 0.3048
                 p.tier = GrooveTier.forMiss(ft: p.fromHoleFt ?? 0)
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { finish(with: p) }
+                if let k = args.firstIndex(of: "-liveSeconds"), k + 1 < args.count, let ls = Double(args[k + 1]) {
+                    // Also play the rolling part first, as if the live ball were carried, then the timed result.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                        route.reset(aim: putt.aimRad); animating = true
+                        mode = .carry(s0: 0, v0: (2 * greenDecel * e).squareRoot(), t0: Date())
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1 + ls) { finish(with: p) }
+                } else {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { finish(with: p) }
+                }
             }
             #endif
         }
         .onDisappear { putt.greenShowing = false }
-        .onChange(of: live.rollID) { _, _ in mode = .live; animating = true }
+        .onChange(of: live.rollID) { _, _ in route.reset(aim: putt.aimRad); mode = .live; animating = true }
         .onChange(of: live.endID) { _, _ in
             guard case .live = mode else { return }
             let t0 = Date()
@@ -309,7 +346,16 @@ struct UndulationView: View {
 
     // MARK: motion
 
-    /// Distance rolled along the aim before the timed result (live, then carried at the green's slowing).
+    /// Speed (ft/s) behind `straightS`.
+    private func straightV(_ now: Date) -> Double {
+        switch mode {
+        case .live: return live.speedFtS
+        case .carry(_, let v0, let t0): return max(v0 - greenDecel * max(now.timeIntervalSince(t0), 0), 0)
+        default: return 0
+        }
+    }
+
+    /// Distance rolled before the timed result (live, then carried at the green's slowing).
     private func straightS(_ now: Date) -> Double {
         switch mode {
         case .live: return live.ft
@@ -324,21 +370,31 @@ struct UndulationView: View {
     private func finish(with p: PhonePuttRow) {
         guard p.simPath.count > 1 else { return }
         let now = Date()
-        let sNow = straightS(now) * 0.3048   // m
+        var sNow = 0.0, off = (0.0, 0.0)
+        switch mode {
+        case .live, .carry:
+            route.advance(layout, to: straightS(now), v: straightV(now))
+            sNow = straightS(now) * 0.3048   // m
+        default: route.reset(aim: putt.aimRad)
+        }
         var cum = [0.0]
         for i in 1..<p.simPath.count {
             let a = p.simPath[i - 1], b = p.simPath[i]
             cum.append(cum[i - 1] + hypot(b.0 - a.0, b.1 - a.1))
         }
         let i0 = cum.firstIndex { $0 >= sNow } ?? (cum.count - 1)
+        if sNow > 0 {   // where the drawn ball is vs the simulated path at the same distance: faded out
+            let q = p.simPath[i0]
+            off = (route.x - q.0 / 0.3048, route.z - q.1 / 0.3048)
+        }
         let remaining = Double(cum.count - 1 - i0) * PuttSim.dt
         let speedup = max(1, remaining / Self.maxPlayS)
-        mode = .final(row: p, cum: cum, i0: i0, t0: now, speedup: speedup)
+        mode = .final(row: p, cum: cum, i0: i0, t0: now, speedup: speedup, off: off)
         animating = true
         let end = remaining / speedup + (p.holed ? GreenRoll.dropS : 0)
         let id = p.id
         DispatchQueue.main.asyncAfter(deadline: .now() + end + 0.05) {
-            guard case .final(let q, _, _, _, _) = mode, q.id == id else { return }
+            guard case .final(let q, _, _, _, _, _) = mode, q.id == id else { return }
             animating = false
             putt.playArrival(p, cup: p.holed)
         }
@@ -349,10 +405,12 @@ struct UndulationView: View {
         switch mode {
         case .idle: return (0, 0, 0)
         case .live, .carry:
-            let s = straightS(now)
-            return (s * sin(putt.aimRad), s * cos(putt.aimRad), 0)
-        case .final(let row, _, let i0, let t0, let speedup):
-            let t = max(now.timeIntervalSince(t0), 0) * speedup  // the timeline's date can be just before t0
+            route.advance(layout, to: straightS(now), v: straightV(now))
+            return (route.x, route.z, 0)
+        case .final(let row, _, let i0, let t0, let speedup, let off):
+            let real = max(now.timeIntervalSince(t0), 0)  // the timeline's date can be just before t0
+            let t = real * speedup
+            let k = max(1 - real / Self.blendS, 0)
             let i = min(i0 + Int(t / PuttSim.dt), row.simPath.count - 1)
             let p = row.simPath[i]
             var drop = 0.0
@@ -361,7 +419,7 @@ struct UndulationView: View {
                 drop = min(max((t - tEnd) / speedup / GreenRoll.dropS, 0), 1)
             }
             let ft = 1 / 0.3048
-            return (p.0 * ft, p.1 * ft, drop)
+            return (p.0 * ft + off.0 * k, p.1 * ft + off.1 * k, drop)
         }
     }
 
@@ -380,15 +438,29 @@ struct UndulationView: View {
         }
         // Path rolled so far (final mode), then the ball.
         let b = ball(now)
-        if case .final(let row, _, let i0, let t0, let speedup) = mode {
+        var trail = Path()
+        func add(_ x: Double, _ z: Double) {
+            let pt = cam.p(x, z, L.y(x, z) + 0.02)
+            if trail.isEmpty { trail.move(to: pt) } else { trail.addLine(to: pt) }
+        }
+        switch mode {
+        case .live, .carry:
+            for q in route.points { add(q.0, q.1) }
+            add(b.x, b.z)
+        case .final(let row, _, let i0, let t0, let speedup, _):
             let t = max(now.timeIntervalSince(t0), 0) * speedup  // the timeline's date can be just before t0
             let iNow = min(i0 + Int(t / PuttSim.dt), row.simPath.count - 1)
-            var trail = Path()
             let ft = 1 / 0.3048
-            for i in stride(from: 0, through: iNow, by: 4) {
-                let q = row.simPath[i], pt = cam.p(q.0 * ft, q.1 * ft, L.y(q.0 * ft, q.1 * ft) + 0.02)
-                if i == 0 { trail.move(to: pt) } else { trail.addLine(to: pt) }
+            if i0 > 0, route.points.count > 1 {
+                for q in route.points { add(q.0, q.1) }   // the part drawn live, then the simulated rest
+            } else {
+                for i in stride(from: 0, to: i0, by: 4) { add(row.simPath[i].0 * ft, row.simPath[i].1 * ft) }
             }
+            if iNow > i0 { for i in stride(from: i0, through: iNow, by: 4) { add(row.simPath[i].0 * ft, row.simPath[i].1 * ft) } }
+            add(b.x, b.z)
+        case .idle: break
+        }
+        if !trail.isEmpty {
             ctx.stroke(trail, with: .color(.white.opacity(0.45)), style: StrokeStyle(lineWidth: 2, dash: [3, 5]))
         }
         if b.drop >= 1 { return }
@@ -441,7 +513,7 @@ struct UndulationView: View {
             Text(String(format: "Hole %.1f ft · %@ green", putt.targetFt, putt.severity.rawValue))
                 .font(.headline.monospacedDigit())
             Text(aimText).font(.callout.monospacedDigit())
-            if case .final(let row, _, _, _, _) = mode, !animating {
+            if case .final(let row, _, _, _, _, _) = mode, !animating {
                 if row.holed { Text("In the cup!").font(.headline) }
                 Text(row.tier?.name ?? "").font(.title.bold()).foregroundStyle(tierColor(row.tier))
                 if !row.holed, let d = row.fromHoleFt {
