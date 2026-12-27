@@ -654,6 +654,15 @@
   Expected launch delay from the recorded sessions (1'->3' 0.43-0.71 s): about 0.6-1.0 s after the roll starts
   (estimate; the phone log measures it). Phone build OK; not run on the phone. Not done in 14: cup lip-outs (15),
   start line from the camera, Stimp/mat calibration, engine split and replay (16). The 3D camera still follows the ball.
+- 2026-12-27: Milestone 14 first phone sessions (logs 211109Z and 212737Z, copied to data/live; severe green, 5 ft
+  hole, Stimp 10, 3D on, 240 fps readout). 14 timed putts, all launched from the 3 ft speed and scored on the roll the
+  ball played (path_from early_3ft 14/14; 0 results ignored, 0 putts launched late from the result). Camera events
+  ignored during putts: 3 and 5 (counts per session; in the old code each could have reset the drawn ball). 6 untimed
+  runs (hand/foot, no 1 ft crossing) logged, not scored. Launch delay 0.667-0.966 s (median 0.82 s), inside the
+  0.6-1.0 s estimate; faster putts launch sooner. Camera drops 0, thermal nominal, 3D render median 60.0 fps, lowest
+  0.5 s 40.9 once (else >= 59.2). Memory 394 -> 486 MB in the first session (jump at 21:12:37), 409-412 MB in the
+  second: growth not explained (M13 rule open). "Ball never moves after stopping": met by construction on all 14
+  (scored path = played path); Jonathan's eyes on the phone are the check of that, not the log.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
