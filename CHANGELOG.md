@@ -663,6 +663,8 @@
   0.5 s 40.9 once (else >= 59.2). Memory 394 -> 486 MB in the first session (jump at 21:12:37), 409-412 MB in the
   second: growth not explained (M13 rule open). "Ball never moves after stopping": met by construction on all 14
   (scored path = played path); Jonathan's eyes on the phone are the check of that, not the log.
+- 2026-12-27: Jonathan: "it never snapped from what I noticed. It looks good so far." Milestone 14 closed, Tested
+  (one session, one green, 5 ft hole); tag v0.14-lifecycle. Open: memory jump in the first session; cup model (15).
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
