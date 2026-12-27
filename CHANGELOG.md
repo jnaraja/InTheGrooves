@@ -431,6 +431,9 @@
   The script printed PASS by counting an 11th "putt" at 04:02:02 (2.83 m/s, 798 mm): checked on video, it is
   Jonathan's foot (sandal) walking across the mat, no ball in view; the live readout and the 240 fps finder both
   took it for a ball. Excluded as not a putt. A user-facing problem: the Dance Floor showed it as a putt.
+- 2026-12-26: Jonathan accepted rule (A) with 4 firm putts instead of 5 (all 10 within 1.52%). Speed fix closed,
+  Validated narrowly: one session, one mount, putts 1.03-1.75 m/s at 1 ft. Roll estimate past 3 ft on firm putts
+  still not checked against stops (the mat slows faster balls more than 0.4418; open).
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

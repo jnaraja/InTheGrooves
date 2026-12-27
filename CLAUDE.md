@@ -179,7 +179,9 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   from 022244Z; validation 025626Z 12/12 stops predicted within 3.1% (rule 5%). Limits: stops 0.48-0.88 m only,
   one session, one mat/mount; real-green distances are estimates. Tracklist filter built after the session, not run.
   Found after closing (2026-12-26): firm putts still slide at 1 ft, so the 1 ft estimate read up to 43% long past
-  3 ft. Fix In development: speed fit +/-0.084 s, roll estimate from the 3 ft speed (CHANGELOG; rules A/B set).
+  3 ft. Fixed, Validated narrowly (2026-12-26, 040158Z): speed fit +/-0.084 s, roll estimate from the 3 ft speed;
+  live 1 ft within 1.52%, 3 ft within 1.21% of 240 fps (Jonathan accepted 4 firm putts of 5). Open: firm-putt roll
+  past 3 ft unverified (mat slows fast balls 0.55-0.74 m/s^2); a foot crossing the mat was timed as a putt.
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
 packages/GrooveCore (Swift core), apps/GrooveLab (Mac lab app; iOS later), docs/.
