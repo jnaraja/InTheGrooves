@@ -21,6 +21,8 @@ struct PhonePuttRow: Identifiable {
     /// Milestone 14: seconds from the camera seeing the roll start to the virtual launch; camera events ignored so far.
     var launchDelayS: Double? = nil
     var ignoredEvents: Int? = nil
+    /// Milestone 15: the cup's events on this putt, e.g. "lip_out" or "roll_over+captured"; "" if it never reached it.
+    var cupEvents: String? = nil
     /// Target game (Milestone 11): estimated roll (ft) at the green speed then set, the target, the result.
     var estimateFt: Double? = nil
     var targetFt: Double? = nil
@@ -86,6 +88,7 @@ final class PuttLabModel: ObservableObject {
         let id: Int
         let path: [(Double, Double)]      // m, every PuttSim.dt from the launch
         let holed: Bool
+        let cupEvents: [String]           // milestone 15: what the cup did ("lip_out", "roll_over", "captured")
         let launchedAt: Date
         let launchDelayS: Double?         // from the camera seeing the roll start to the launch
         let source: String                // "early_3ft" or "result"
@@ -127,7 +130,7 @@ final class PuttLabModel: ObservableObject {
         let now = Date()
         guard lifecycle.launch(crossingS: crossingS, durationS: sim.duration, now: Self.clock(now)) else { return nil }
         virtualCount += 1
-        let vp = VirtualPutt(id: virtualCount, path: sim.path, holed: sim.holed, launchedAt: now,
+        let vp = VirtualPutt(id: virtualCount, path: sim.path, holed: sim.holed, cupEvents: sim.cupEvents, launchedAt: now,
                              launchDelayS: cameraRollAt.map { now.timeIntervalSince($0) }, source: source, speed3Mps: v)
         virtualPutt = vp
         lifecyclePhase = lifecycle.phase
@@ -408,7 +411,7 @@ final class PuttLabModel: ObservableObject {
                     let d = vp.holed ? 0 : hypot(end.0, end.1 - holeM) / RollEstimate.metersPerFoot
                     row.undulation = true; row.aimRad = aimRad; row.simPath = vp.path; row.holed = vp.holed
                     row.fromHoleFt = d; row.pathFrom = vp.source; row.earlySpeed3Mps = vp.source == "early_3ft" ? vp.speed3Mps : nil
-                    row.launchDelayS = vp.launchDelayS
+                    row.launchDelayS = vp.launchDelayS; row.cupEvents = vp.cupEvents.joined(separator: "+")
                     row.tier = game.add(distanceFromHoleFt: d)
                     if lifecycle.phase == .result { if greenShowing { playArrival(row, cup: row.holed) } }
                     else { pendingArrival = row }
@@ -452,7 +455,8 @@ final class PuttLabModel: ObservableObject {
                  stats.map { String(format: "%.1f", $0.median) } ?? "", stats.map { String(format: "%.1f", $0.low) } ?? "",
                  RenderStats.memoryMB().map { String(format: "%.0f", $0) } ?? "",
                  row.undulation ? "realistic" : "", row.pathFrom ?? "", f(row.earlySpeed3Mps),
-                 f(row.launchDelayS), row.ignoredEvents.map { "\($0)" } ?? ""]
+                 f(row.launchDelayS), row.ignoredEvents.map { "\($0)" } ?? "",
+                 row.undulation ? "rim2025" : "", row.cupEvents ?? ""]
         let line = cols.joined(separator: ",")
         let header = Self.logHeader
         if !FileManager.default.fileExists(atPath: url.path) {
@@ -466,5 +470,5 @@ final class PuttLabModel: ObservableObject {
     static let logHeader = "wall_time,first_frame,last_frame,start_x_mm,start_y_mm,cross_1ft_s,cross_3ft_s,time_1to3_s,speed_at_1ft_mps,travel_mm,toward,calibration,skipped_so_far"
         + ",search_mean_ms,search_max_ms,camera_drops,drops_late,drops_out_of_buffers,drops_other,thermal_state,speed_at_3ft_mps,stimp_ft,target_ft,estimate_ft,points"
         + ",mode,green_seed,severity,aim_deg,end_x_ft,end_z_ft,holed,from_hole_ft"
-        + ",green_view,render_fps_median,render_fps_low,memory_mb,green_model,path_from,early_speed_3ft_mps,launch_delay_s,ignored_events"
+        + ",green_view,render_fps_median,render_fps_low,memory_mb,green_model,path_from,early_speed_3ft_mps,launch_delay_s,ignored_events,cup_model,cup_events"
 }

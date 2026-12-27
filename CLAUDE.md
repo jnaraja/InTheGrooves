@@ -212,6 +212,9 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   PuttSim.sample, PuttScenarioTests; app waits for the readout's 3 ft speed then rolls PuttSim from the start line;
   camera events ignored during a putt; Physics debug toggle. Phone rules: 0 resets of an active putt, ball never moves
   after stopping on timed putts; launch delay reported (log launch_delay_s). Next: 15 cup model, 16 engine split/replay.
+- Milestone 15 cup model: In development (2026-12-27). GrooveCore CupPhysics (Hogan & Antali 2025 rim model after
+  Holmes 1991; literature values, not measured): drop / fly-over / lip-out; PuttSim cup .rim default (.speedLimit kept
+  for old logs); CupPhysicsTests reproduce the paper's numbers. Log cup_events. Next: phone check, then 16.
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
 packages/GrooveCore (Swift core), apps/GrooveLab (Mac lab app; iOS later), docs/.

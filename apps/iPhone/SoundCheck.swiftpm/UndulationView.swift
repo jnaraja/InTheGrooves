@@ -607,6 +607,9 @@ struct UndulationView: View {
                 Text(String(format: "speed %.2f m/s   accel %+.2f m/s²", s?.speed ?? 0, s?.accel ?? 0))
                 Text(String(format: "slope %.1f%%   elevation %+.0f mm", slope, elev))
                 Text(String(format: "resistance %.3f m/s² (Stimp %.1f)", a, putt.stimpFt))
+                if let vp, !vp.cupEvents.isEmpty, t >= vp.duration {   // after the roll: no spoilers
+                    Text("cup: " + vp.cupEvents.map { $0.replacingOccurrences(of: "_", with: " ") }.joined(separator: ", then "))
+                }
                 if let vp { Text(String(format: "from %@%@", vp.source, vp.launchDelayS.map { String(format: ", launched %.2f s after roll", $0) } ?? "")) }
             }
             .font(.caption2.monospacedDigit())

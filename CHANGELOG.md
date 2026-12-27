@@ -665,6 +665,24 @@
   (scored path = played path); Jonathan's eyes on the phone are the check of that, not the log.
 - 2026-12-27: Jonathan: "it never snapped from what I noticed. It looks good so far." Milestone 14 closed, Tested
   (one session, one green, 5 ft hole); tag v0.14-lifecycle. Open: memory jump in the first session; cup model (15).
+- 2026-12-27: Milestone 15 cup model started, In development (Jonathan: "yes start"). GrooveCore CupPhysics from
+  S. J. Hogan & M. Antali, "Mechanics of the golf lip out", R. Soc. Open Sci. 12: 250907 (2025), spin-free rim model
+  after B. W. Holmes, Am. J. Phys. 59, 129-136 (1991): literature values, not measured. When the ball's centre reaches
+  the rim (0.054 m from the hole's centre): above the separation speed sqrt(g r/(1 - offset^2/R^2)) it flies across
+  and drops if it falls far enough before the far edge (set so dead centre drops up to Holmes's 1.626 m/s), else rolls
+  over; slower, it rolls on the rim (paper eq. 4.11): drops if it tips all the way in, else lips out, going round the
+  hole by the paper's sweep integral and leaving with the same speed and offset. PuttSim cup .rim is the default;
+  .speedLimit (the 1.3 m/s rule) kept for old logs. Result.cupEvents; log columns cup_model, cup_events; debug readout
+  shows the cup's events after the roll. Rules set before (CupPhysicsTests): paper's lip-out boundary at 0.94 R:
+  0.318 vs 0.316 m/s PASS; separation speed 0.590 / 0.684 vs 0.594 / 0.689 PASS; lip-out example sweep 1.016 vs
+  1.058 rad PASS (4%); dead centre 1.62 in / 1.63 over PASS; PuttSim straight putts at 0.3/1.0/1.6 m/s drop, 1.7 rolls
+  over and stops 2.6 m past PASS; lip-out keeps offset (50.2 mm in and out) PASS and turns 0.380 vs 0.367 rad PASS;
+  speed kept: first check FAILED as written (-1.1% vs 1%) because the speeds were read one step either side of the rim
+  and include 1-2 steps of green resistance; check corrected for that (the model sets the exit speed to the entry speed
+  exactly): PASS. Holes still all holeable. GrooveCore 48 tests pass. Simulator: a lip-out on severe seed 7 (aim
+  -5.5 deg, 8 ft pace) curls round the cup and stops ~1 ft right. Capture is wider than before (1.626 vs 1.3 m/s dead
+  centre). Not modelled: spin, slope at the cup, the far edge slowing a fly-over, the ball dipping while on the rim
+  (drawn on the rim circle), flagstick. Phone build OK; not run on the phone.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
