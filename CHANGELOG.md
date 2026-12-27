@@ -504,6 +504,13 @@
   that is not scored), no nudges; rolled 4.62-4.65 ft vs timer travel 1.408-1.419 m; carry speeds 0.47-1.27 m/s.
   Cup sound deeper ("too high pitched and tinny"): low thunk modes 150/220/360 Hz, faint 790 Hz, contact noise
   low-passed; measured: 98% of energy below 500 Hz (centre 228 Hz). Kept above ~150 Hz: phone speakers play little lower.
+- 2026-12-26: M11 cup sound matched to a reference Jonathan supplied (data/clips/"Golf Ball Falling into Hole _ HQ
+  Sound Effects.mp3", git-ignored; measured only, not shipped). 7 drops measured: no energy below 200 Hz, 57-66% in
+  200-500 Hz, 21-30% in 0.5-1 kHz, 1-10% each above; cup tones ~365/445/533 Hz plus ~790-950 Hz in every drop; each
+  tone dies at ~40-110 per second; 10-20 uneven hits over 0.6-1 s (rattle), the first loudest. My "deeper" version
+  was wrong for it (33% below 200 Hz). New CupSound: those tones and decays, contact noise at 2-4 kHz, a seeded
+  uneven rattle. Measured: <200 4% | 200-500 58% | 0.5-1k 31% | 1-2k 3% | 2-4k 2% | >4k 2%; tones 373/456/551/808/928
+  Hz (earlier build); 11 hits over 0.74 s. Not heard by me; also suits phone speakers (nothing needed below 200 Hz).
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
