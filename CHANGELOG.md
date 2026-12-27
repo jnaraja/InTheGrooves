@@ -419,6 +419,18 @@
   RULES for a fresh validation session (set before it): phone live vs speed1_eval truth on the phone's own 240 fps
   recording: (A) speed at 1 ft within 3%, >= 8 putts of which >= 5 above 1.2 m/s; (B) speed at 3 ft within 2%, >= 8.
   Built, not run on the phone.
+- 2026-12-26: Speed validation session. New card clip 2026-12-27T034757Z (Jonathan; camera had not moved: nadir
+  within 1 px, height 1016.9 vs 1020.5 mm; phone calibration identical to matcal-swift). A first putts recording
+  (035606Z, 10 putts timed live) was lost: the app stopped ~24 s after Stop recording, before the movie was closed
+  (no moov atom; no crash report on the phone; cause unknown; Jonathan "got it to work" after). Putt log
+  003948Z-style runs at 03:29 (10 putts, no recording) not scoreable.
+  Scored: clip 2026-12-27T040158Z_putts (85.2 s, 239.90 fps, 0 drops, checksum verified), putt log
+  data/live/2026-12-27T040122Z_gates.csv, lab/speed_val.py (output lab/out/2026-12-27T040158Z_putts/speed_val.txt).
+  (B) speed at 3 ft: 10 putts, worst 1.21% (rule 2%): PASS.
+  (A) speed at 1 ft: 10 real putts all within 1.52% (rule 3%), but only 4 above 1.2 m/s (rule asks 5): INCOMPLETE.
+  The script printed PASS by counting an 11th "putt" at 04:02:02 (2.83 m/s, 798 mm): checked on video, it is
+  Jonathan's foot (sandal) walking across the mat, no ball in view; the live readout and the 240 fps finder both
+  took it for a ball. Excluded as not a putt. A user-facing problem: the Dance Floor showed it as a putt.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
