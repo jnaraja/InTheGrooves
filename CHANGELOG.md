@@ -551,6 +551,12 @@
   the green and collar; soft sheen on the far green; vignette; ball shadow on the grass; flagstick shadow now points
   away from the sun like the others. The aim line is its own light layer, so tapping to aim no longer redraws the
   scenery. Scenery draw time on the phone not measured. Simulator screenshots only.
+- 2026-12-27: Undulation grass, third pass ("more realistic grass"): the ground is one picture computed per pixel
+  (GroundImage): each pixel traced back onto the green's drawn heights, then cut grass with soft mowing bands,
+  coarser collar with a ragged edge, streaky long rough with dry patches, smooth light from the slopes (no tiles),
+  haze far away; heights fade to level ground over ~1 ft-wide ring outside the collar (a steeper fade showed a false
+  dark bank). Slope colours keep the grass texture. Near rough keeps a few drawn blade clumps. 33-37 ms per picture
+  in the Simulator (Mac); phone time not measured.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

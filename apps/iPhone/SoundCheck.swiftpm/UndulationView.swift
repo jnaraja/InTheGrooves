@@ -70,15 +70,137 @@ private struct SplitMix: RandomNumberGenerator {
 
 /// Slope colours, flat to steep: green, yellow-green, yellow, orange, red (0, 1.5, 3, 4.5, 6 %).
 private func slopeColor(_ pct: Double) -> Color {
+    let c = slopeRGB(pct)
+    return Color(red: c.0, green: c.1, blue: c.2)
+}
+
+private func slopeRGB(_ pct: Double) -> (Double, Double, Double) {
     let stops: [(Double, (Double, Double, Double))] = [(0, (0.13, 0.50, 0.24)), (1.5, (0.42, 0.68, 0.20)),
                                                        (3, (0.88, 0.80, 0.16)), (4.5, (0.95, 0.52, 0.12)), (6, (0.85, 0.22, 0.15))]
     let p = min(max(pct, 0), 6)
     for i in 1..<stops.count where p <= stops[i].0 {
         let (p0, c0) = stops[i - 1], (p1, c1) = stops[i]
         let t = (p - p0) / (p1 - p0)
-        return Color(red: c0.0 + (c1.0 - c0.0) * t, green: c0.1 + (c1.1 - c0.1) * t, blue: c0.2 + (c1.2 - c0.2) * t)
+        return (c0.0 + (c1.0 - c0.0) * t, c0.1 + (c1.1 - c0.1) * t, c0.2 + (c1.2 - c0.2) * t)
     }
-    return Color(red: 0.85, green: 0.22, blue: 0.15)
+    return (0.85, 0.22, 0.15)
+}
+
+/// The ground as one picture, computed pixel by pixel (Jonathan, 2026-12-27: "more realistic grass"). Each pixel is
+/// traced back to the ground (the green's heights included), then given grass: fine cut grass with soft mowing bands
+/// on the green, coarser collar, streaky long rough; light from the slope; haze far away. Heights fade to flat a
+/// little outside the collar, so the green sits in level ground. Same heights as everything drawn on top (L.y).
+private enum GroundImage {
+    static func render(_ L: GreenLayout, size: CGSize, scale px: Double, showMap: Bool) -> CGImage? {
+        let cam = GreenCam(size: size)
+        let W = Int(size.width * px), Hpx = Int(size.height * px)
+        guard W > 8, Hpx > 8 else { return nil }
+        // Drawn heights (ft, exaggerated) and slope % on a 0.2 ft lattice.
+        let step = 0.2, x0 = -L.halfW * 2.4, z0 = L.midZ - L.halfL * 2.4
+        let nx = Int(L.halfW * 4.8 / step) + 2, nz = Int(L.halfL * 4.8 / step) + 2
+        let cw = L.halfW + 0.9, cl = L.halfL + 0.9
+        var hgt = [Double](repeating: 0, count: nx * nz), slp = [Double](repeating: 0, count: nx * nz)
+        for j in 0..<nz {
+            for i in 0..<nx {
+                let x = x0 + Double(i) * step, z = z0 + Double(j) * step
+                let u = x / cw, v = (z - L.midZ) / cl, rc = (u * u + v * v).squareRoot()
+                let t = min(max((rc - 1) / 1.1, 0), 1), wgt = 1 - t * t * (3 - 2 * t)
+                if wgt > 0 { hgt[j * nx + i] = L.y(x, z) * wgt }
+                if showMap, rc < 1.05 { slp[j * nx + i] = L.slope(x, z) }
+            }
+        }
+        @inline(__always) func lattice(_ a: [Double], _ x: Double, _ z: Double) -> Double {
+            let fx = (x - x0) / step, fz = (z - z0) / step
+            guard fx >= 0, fz >= 0, fx < Double(nx - 1), fz < Double(nz - 1) else { return 0 }
+            let i = Int(fx), j = Int(fz), tx = fx - Double(i), tz = fz - Double(j), k = j * nx + i
+            return (a[k] * (1 - tx) + a[k + 1] * tx) * (1 - tz) + (a[k + nx] * (1 - tx) + a[k + nx + 1] * tx) * tz
+        }
+        let buf = UnsafeMutablePointer<UInt8>.allocate(capacity: W * Hpx * 4)
+        defer { buf.deallocate() }
+        buf.initialize(repeating: 0, count: W * Hpx * 4)
+        let lx = -0.45, ly = 0.85, lz = 0.28, ln = (lx * lx + ly * ly + lz * lz).squareRoot()
+        DispatchQueue.concurrentPerform(iterations: Hpx) { jj in
+            let sy = (Double(jj) + 0.5) / px
+            guard sy > cam.horizon + 0.3 else { return }
+            for ii in 0..<W {
+                let sx = (Double(ii) + 0.5) / px
+                var d = cam.F * cam.H / (sy - cam.horizon)
+                var x = (sx - cam.cx) * d / cam.F, z = d - cam.D
+                for _ in 0..<3 {   // trace back onto the raised or lowered green
+                    let y = lattice(hgt, x, z)
+                    if y == 0 { break }
+                    d = cam.F * (cam.H - y) / (sy - cam.horizon); z = d - cam.D; x = (sx - cam.cx) * d / cam.F
+                }
+                let fp = d / cam.F / px    // ft per pixel here
+                func oct(_ lam: Double, _ amp: Double, _ seed: UInt32, ax: Double = 1) -> Double {
+                    let wgt = min(max((lam / fp - 2) / 2, 0), 1)
+                    return wgt > 0 ? amp * wgt * vnoise(x / (lam * ax), z / lam, seed) : 0
+                }
+                // Regions: green, collar (ragged edge), rough.
+                let ug = x / L.halfW, vg = (z - L.midZ) / L.halfL, re = (ug * ug + vg * vg).squareRoot()
+                let uc = x / cw, vc = (z - L.midZ) / cl
+                let rc = (uc * uc + vc * vc).squareRoot() + oct(0.3, 0.015, 9)
+                let eg = 0.004 + fp / L.halfW, ec = 0.006 + fp / cw
+                let gW = 1 - smooth(1 - eg, 1 + eg, re), cW = 1 - smooth(1 - ec, 1 + ec, rc)
+                // Grass colours.
+                let band = tanh(sin(.pi * z / 2.5) * 3) * 0.035            // mowing bands across the line
+                let nG = oct(0.04, 0.05, 1) + oct(0.1, 0.04, 2) + oct(0.3, 0.03, 3) + oct(1.2, 0.025, 4) + oct(4, 0.03, 5)
+                var green = (0.25 * (1 + nG) + band * 0.5, 0.57 * (1 + nG) + band, 0.23 * (1 + nG) + band * 0.3)
+                if showMap {
+                    let m = slopeRGB(lattice(slp, x, z))
+                    green = (m.0 * (1 + nG * 0.8 + band), m.1 * (1 + nG * 0.8 + band), m.2 * (1 + nG * 0.8 + band))
+                }
+                let nC = oct(0.06, 0.07, 6) + oct(0.15, 0.05, 7) + oct(0.5, 0.03, 8) + oct(2, 0.03, 10)
+                let collar = (0.20 * (1 + nC), 0.47 * (1 + nC), 0.18 * (1 + nC))
+                let streak = oct(0.05, 0.10, 11, ax: 0.25) + oct(0.15, 0.06, 12, ax: 0.35)  // blades: long in depth
+                let patch = oct(3, 0.06, 13) + oct(10, 0.05, 14)
+                let dry = max(oct(6, 1, 15), 0) * 0.5                       // a little yellowing in patches
+                let rough = ((0.19 + dry * 0.08) * (1 + streak + patch), (0.38 + dry * 0.04) * (1 + streak + patch),
+                             0.14 * (1 + streak + patch))
+                var c = (rough.0 + (collar.0 - rough.0) * cW, rough.1 + (collar.1 - rough.1) * cW, rough.2 + (collar.2 - rough.2) * cW)
+                c = (c.0 + (green.0 - c.0) * gW, c.1 + (green.1 - c.1) * gW, c.2 + (green.2 - c.2) * gW)
+                // Light from the slope (heights as drawn).
+                let gx = (lattice(hgt, x + step, z) - lattice(hgt, x - step, z)) / (2 * step)
+                let gz = (lattice(hgt, x, z + step) - lattice(hgt, x, z - step)) / (2 * step)
+                let nn = (gx * gx + 1 + gz * gz).squareRoot()
+                let light = (-gx * lx + ly - gz * lz) / (nn * ln) / (ly / ln)
+                var shade = min(max(1 + (light - 1) * 1.5, 0.7), 1.25)
+                if showMap { shade = 1 + (shade - 1) * (1 - gW * 0.5) }
+                shade = 1 + (shade - 1) * (0.45 + 0.55 * max(gW, cW))   // gentle outside the green: no false banks
+                // Haze toward the horizon.
+                let f = 0.5 * pow(min(max((z - 8) / 120, 0), 1), 0.7)
+                let r = (c.0 * shade) * (1 - f) + 0.80 * f, g = (c.1 * shade) * (1 - f) + 0.88 * f, b = (c.2 * shade) * (1 - f) + 0.93 * f
+                let k = (jj * W + ii) * 4
+                buf[k] = UInt8(min(max(r, 0), 1) * 255); buf[k + 1] = UInt8(min(max(g, 0), 1) * 255)
+                buf[k + 2] = UInt8(min(max(b, 0), 1) * 255); buf[k + 3] = 255
+            }
+        }
+        guard let cg = CGContext(data: buf, width: W, height: Hpx, bitsPerComponent: 8, bytesPerRow: W * 4,
+                                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        return cg.makeImage()
+    }
+
+    @inline(__always) private static func smooth(_ a: Double, _ b: Double, _ x: Double) -> Double {
+        let t = min(max((x - a) / (b - a), 0), 1)
+        return t * t * (3 - 2 * t)
+    }
+
+    /// Value noise in -1...1, smooth between whole-number lattice points.
+    @inline(__always) private static func vnoise(_ x: Double, _ y: Double, _ seed: UInt32) -> Double {
+        let xf = x.rounded(.down), yf = y.rounded(.down)
+        let i = Int32(truncatingIfNeeded: Int(max(min(xf, 1e9), -1e9))), j = Int32(truncatingIfNeeded: Int(max(min(yf, 1e9), -1e9)))
+        let tx = x - xf, ty = y - yf, ux = tx * tx * (3 - 2 * tx), uy = ty * ty * (3 - 2 * ty)
+        let a = hash(i, j, seed), b = hash(i &+ 1, j, seed), c = hash(i, j &+ 1, seed), d = hash(i &+ 1, j &+ 1, seed)
+        return (a + (b - a) * ux) * (1 - uy) + (c + (d - c) * ux) * uy
+    }
+
+    @inline(__always) private static func hash(_ i: Int32, _ j: Int32, _ s: UInt32) -> Double {
+        var h = UInt32(bitPattern: i) &* 374_761_393 &+ UInt32(bitPattern: j) &* 668_265_263 &+ s &* 2_246_822_519
+        h = (h ^ (h >> 13)) &* 1_274_126_177
+        h ^= h >> 16
+        return Double(h & 0xFFFF) / 32767.5 - 1
+    }
 }
 
 /// The aim line and marker (a separate light layer, so tapping to aim does not redraw the scenery).
@@ -158,52 +280,36 @@ private struct StillGreen: View, Equatable {
                     x += tw * Double.random(in: 0.45...0.8, using: &rng)
                 }
             }
-            // Rough: longer grass in clumps of blades, colours varied.
-            var rough = Path(); rough.addRect(CGRect(x: 0, y: cam.horizon, width: w, height: h - cam.horizon))
-            ctx.fill(rough, with: .linearGradient(Gradient(colors: [Color(red: 0.20, green: 0.36, blue: 0.16),
-                                                                    Color(red: 0.19, green: 0.42, blue: 0.15)]),
-                                                  startPoint: CGPoint(x: 0, y: cam.horizon), endPoint: CGPoint(x: 0, y: h)))
-            let roughW = L.halfW + 1.2, roughL = L.halfL + 1.2
-            for _ in 0..<4500 {
+            // Ground: grass computed per pixel (green, collar, rough; light from the slopes; haze far away).
+            let t0 = Date()
+            let ground = GroundImage.render(L, size: size, scale: 2, showMap: showMap)
+            #if targetEnvironment(simulator)
+            print(String(format: "ground image %.0f ms", Date().timeIntervalSince(t0) * 1000))
+            #endif
+            if let img = ground {
+                ctx.draw(Image(decorative: img, scale: 2), in: CGRect(origin: .zero, size: size))
+            }
+            // Near rough: a few clumps of blades standing up (depth the flat picture lacks).
+            let cw = L.halfW + 0.9, cl = L.halfL + 0.9
+            for _ in 0..<1600 {
                 let sx0 = Double.random(in: 0...w, using: &rng)
-                let sy0 = cam.horizon + (h - cam.horizon) * pow(Double.random(in: 0.002...1, using: &rng), 1.5)
+                let sy0 = cam.horizon + (h - cam.horizon) * (0.3 + 0.7 * Double.random(in: 0...1, using: &rng))
                 guard let g = cam.ground(CGPoint(x: sx0, y: sy0)) else { continue }
-                let u = g.x / roughW, v = (g.z - L.midZ) / roughL
-                if u * u + v * v < 1 { continue }
-                let sc = cam.scale(g.z)
-                let clumpTone = Double.random(in: -0.05...0.06, using: &rng)
-                // A darker patch under the clump, then its blades.
-                ctx.fill(Path(ellipseIn: CGRect(x: sx0 - sc * 0.12, y: sy0 - sc * 0.02, width: sc * 0.24, height: sc * 0.05)),
-                         with: .color(.black.opacity(0.10)))
-                for _ in 0..<4 {
-                    let sx = sx0 + Double.random(in: -0.09...0.09, using: &rng) * sc
-                    let len = sc * Double.random(in: 0.05...0.14, using: &rng)
-                    let lean = len * Double.random(in: -0.45...0.45, using: &rng)
-                    let tone = clumpTone + Double.random(in: -0.04...0.06, using: &rng)
+                let u = g.x / cw, v = (g.z - L.midZ) / cl
+                if u * u + v * v < 1.3 * 1.3 { continue }
+                let sc = cam.scale(g.z), tone0 = Double.random(in: -0.05...0.05, using: &rng)
+                for _ in 0..<5 {
+                    let sx = sx0 + Double.random(in: -0.08...0.08, using: &rng) * sc
+                    let len = sc * Double.random(in: 0.05...0.13, using: &rng)
+                    let lean = len * Double.random(in: -0.5...0.5, using: &rng)
+                    let tone = tone0 + Double.random(in: -0.04...0.06, using: &rng)
                     var blade = Path(); blade.move(to: CGPoint(x: sx, y: sy0))
                     blade.addQuadCurve(to: CGPoint(x: sx + lean, y: sy0 - len), control: CGPoint(x: sx, y: sy0 - len * 0.6))
-                    ctx.stroke(blade, with: .color(Color(red: 0.22 + tone, green: 0.45 + tone * 1.6, blue: 0.15 + tone * 0.4)),
-                               lineWidth: max(0.5, sc * 0.011))
+                    ctx.stroke(blade, with: .color(Color(red: 0.20 + tone, green: 0.40 + tone * 1.6, blue: 0.13 + tone * 0.4)
+                                                    .opacity(0.85)), lineWidth: max(0.5, sc * 0.01))
                 }
             }
-            // Haze near the horizon (under the green and the flag).
-            ctx.fill(Path(CGRect(x: 0, y: cam.horizon, width: w, height: (h - cam.horizon) * 0.3)),
-                     with: .linearGradient(Gradient(colors: [skyLow.opacity(0.4), skyLow.opacity(0)]),
-                                           startPoint: CGPoint(x: 0, y: cam.horizon), endPoint: CGPoint(x: 0, y: cam.horizon + (h - cam.horizon) * 0.3)))
-            // Collar (fringe): a band of slightly longer grass around the green, with grain.
-            var collar = Path()
-            for i in 0...96 {
-                let a = Double(i) / 96 * 2 * .pi
-                let ox = (L.halfW + 0.9) * cos(a), oz = L.midZ + (L.halfL + 0.9) * sin(a)
-                let pt = cam.p(ox, oz, L.y(ox, oz))
-                if i == 0 { collar.move(to: pt) } else { collar.addLine(to: pt) }
-            }
-            collar.closeSubpath()
-            ctx.fill(collar, with: .color(Color(red: 0.18, green: 0.46, blue: 0.19)))
-            var cctx = ctx
-            cctx.clip(to: collar)
-            grain(&cctx, cam, rng: &rng, in: collar.boundingRect, count: 5000, size: 0.016, alpha: 0.07)
-            // The green's outline, draped; cells are clipped to it (a smooth edge, not steps).
+            // The green's outline, draped: the grid is clipped to it.
             var outline = Path()
             for i in 0...96 {
                 let a = Double(i) / 96 * 2 * .pi
@@ -212,55 +318,8 @@ private struct StillGreen: View, Equatable {
                 if i == 0 { outline.move(to: pt) } else { outline.addLine(to: pt) }
             }
             outline.closeSubpath()
-            var gctx = ctx      // a copy: only the green and grid are clipped, not the flag above them
+            var gctx = ctx      // a copy: only the grid is clipped, not the flag above it
             gctx.clip(to: outline)
-            // Green cells, far to near, 0.5 ft.
-            let cell = 0.5
-            var z = L.midZ + L.halfL
-            while z > L.midZ - L.halfL - cell {
-                var x = -L.halfW
-                while x < L.halfW {
-                    let cx = x + cell / 2, cz = z - cell / 2
-                    if L.onGreen(cx * 0.92, (cz - L.midZ) * 0.92 + L.midZ) || L.onGreen(cx, cz) {
-                        var q = Path()
-                        q.move(to: cam.p(x, z - cell, L.y(x, z - cell)))
-                        q.addLine(to: cam.p(x + cell, z - cell, L.y(x + cell, z - cell)))
-                        q.addLine(to: cam.p(x + cell, z, L.y(x + cell, z)))
-                        q.addLine(to: cam.p(x, z, L.y(x, z)))
-                        q.closeSubpath()
-                        // Sunlight from the upper left on the (exaggerated) slope, mowing stripes, a little grain.
-                        let gr = L.surface.gradient(cx / GreenLayout.ftPerM, cz / GreenLayout.ftPerM)
-                        let E = GreenLayout.exaggeration
-                        let nx = -gr.0 * E, nz = -gr.1 * E, nn = (nx * nx + 1 + nz * nz).squareRoot()
-                        let lx = -0.45, ly = 0.85, lz = 0.28, ln = (lx * lx + ly * ly + lz * lz).squareRoot()
-                        let light = (nx * lx + ly + nz * lz) / (nn * ln) / (ly / ln)     // 1 on flat ground
-                        let shade = min(max(1 + (light - 1) * 1.5, 0.75), 1.2)
-                        // Mown bands across the line, 2 ft wide (on cell edges, so no stair steps).
-                        let stripe = Int((cz / 2).rounded(.down)) & 1 == 0 ? 0.03 : -0.02
-                        let grain = 0.0
-                        let base: (Double, Double, Double)
-                        if showMap {
-                            let c = UIColor(slopeColor(L.slope(cx, cz)))
-                            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-                            c.getRed(&r, green: &g, blue: &b, alpha: &a)
-                            base = (Double(r), Double(g), Double(b))
-                        } else {
-                            base = (0.24 + stripe * 0.6 + grain, 0.58 + stripe + grain * 1.5, 0.25 + stripe * 0.4 + grain)
-                        }
-                        let k = showMap ? 1 + (shade - 1) * 0.5 : shade
-                        let color = Color(red: min(base.0 * k, 1), green: min(base.1 * k, 1), blue: min(base.2 * k, 1))
-                        gctx.fill(q, with: .color(color))
-                        gctx.stroke(q, with: .color(color), lineWidth: 0.6)  // hide hairline seams
-                    }
-                    x += cell
-                }
-                z -= cell
-            }
-            // Fine grain of the cut grass, and a soft sheen toward the far side (low sun).
-            grain(&gctx, cam, rng: &rng, in: outline.boundingRect, count: 12000, size: 0.009, alpha: 0.045)
-            gctx.fill(outline, with: .linearGradient(Gradient(colors: [.white.opacity(0.10), .white.opacity(0)]),
-                                                     startPoint: CGPoint(x: 0, y: outline.boundingRect.minY),
-                                                     endPoint: CGPoint(x: 0, y: outline.boundingRect.midY)))
             // Grid draped over the green, every foot.
             let grid = GraphicsContext.Shading.color(.white.opacity(showMap ? 0.28 : 0.18))
             for gx in stride(from: -Double(Int(L.halfW)), through: L.halfW, by: 1) {
@@ -327,20 +386,6 @@ private struct StillGreen: View, Equatable {
             ctx.fill(Path(CGRect(x: 0, y: 0, width: w, height: h)),
                      with: .radialGradient(Gradient(colors: [.clear, .clear, .black.opacity(0.28)]),
                                            center: CGPoint(x: w * 0.55, y: h * 0.55), startRadius: 0, endRadius: max(w, h) * 0.75))
-        }
-    }
-
-    /// Tiny light and dark specks, sized by distance, inside `rect` (the caller clips).
-    private func grain(_ c: inout GraphicsContext, _ cam: GreenCam, rng: inout SplitMix, in rect: CGRect, count: Int,
-                       size: Double, alpha: Double) {
-        for _ in 0..<count {
-            let sx = Double.random(in: rect.minX...rect.maxX, using: &rng)
-            let sy = Double.random(in: max(rect.minY, cam.horizon + 2)...max(rect.maxY, cam.horizon + 3), using: &rng)
-            guard let g = cam.ground(CGPoint(x: sx, y: sy)) else { continue }
-            let r = max(0.4, cam.scale(g.z) * size * Double.random(in: 0.6...1.4, using: &rng))
-            let light = Bool.random(using: &rng)
-            c.fill(Path(ellipseIn: CGRect(x: sx - r, y: sy - r * 0.6, width: 2 * r, height: r * 1.2)),
-                   with: .color((light ? Color(red: 0.85, green: 1, blue: 0.7) : Color.black).opacity(alpha * (light ? 1 : 1.4))))
         }
     }
 
