@@ -16,7 +16,9 @@ struct ContentView: View {
     var body: some View {
         HStack(spacing: 0) {
             ZStack(alignment: .topLeading) {
-                CameraPreview(session: model.camera.session, device: model.device)
+                CameraPreview(session: model.camera.session, device: model.device,
+                              arrowTowardRight: putt.cal == nil ? nil : putt.towardRight,
+                              arrowY: putt.matArea.map { CGFloat(Double($0.y) + Double($0.height) / 2) / 1080 } ?? 0.5)
                     .background(Color.black)
                 if model.isRunning {
                     VStack(alignment: .leading, spacing: 2) {
@@ -89,10 +91,12 @@ struct ContentView: View {
                             .foregroundStyle(lens.id == model.deviceID ? .green : .red)
                     }
                     if !putt.calProgress.isEmpty { Text(putt.calProgress).font(.caption.monospacedDigit()) }
-                    Picker("Ball rolls (in the preview)", selection: $putt.towardRight) {
-                        Text("Left to right →").tag(true)
-                        Text("← Right to left").tag(false)
+                    Picker("Ball rolls", selection: $putt.towardRight) {
+                        Text("To the recording's right").tag(true)
+                        Text("To the recording's left").tag(false)
                     }
+                    Text("The yellow arrow on the preview shows the way it times. Putts must roll along it.")
+                        .font(.caption)
                     .disabled(putt.readoutOn)
                     Button(putt.readoutOn ? "Stop readout" : "Start readout") {
                         if putt.readoutOn { putt.stop(camera: model.camera) }

@@ -334,6 +334,20 @@
   for running (Release build; whether the screen throttle also mattered is not separated).
   No putt timed (phone or Mac replay): the camera had moved since card clip 053229Z (mat ~230 px higher in the
   picture; the ball path ran along the top edge of the calibrated mat area). Needs a new card clip.
+- 2026-12-26: M9 third phone session after Jonathan moved the setup: card clip 2026-12-27T015208Z_card (19 stops,
+  rms 0.600 mm, max 2.63 mm, 0 drops) and 2026-12-27T015523Z_putts (144.7 s, 239.90 fps, 0 drops, 0 writer skips),
+  readout on throughout. Rule (1) PASS again: matcal-swift on the Mac at the same f (1260.25) identical to the phone
+  (grid 0.0000 mm). Camera height 1020.5 mm vs taped 42 in = 1066.8 mm: 4.3% low (the assumed focal length from the
+  format's field of view is the suspect; not established). Phone search 4.5-6.9 ms mean, 0 frames behind.
+  PHONE TIMED NO PUTT: the readout direction was "left" but the putts roll toward the recording's right. The
+  picker said "in the preview", but the phone's preview is turned to the horizon and, pointing straight down, can be
+  upside down from the recording (likely in session 1 too: its replay also needed --toward right). Design bug,
+  not Jonathan's error. Rules (2) and (3a) are about live phone putts, so not scored for this session.
+  For information, on this recording: live-sim --gates --toward right --stride 4 times 12 putts (0.686-1.113 s);
+  slomo_check (240 fps reference, toward right): 12 putts scored, every offset within 0.16% PASS; the stride-4 replay
+  within 0.13% of the reference on all 12. Rolls back toward the start (retrievals) are not timed, as intended.
+  Fix (built, not run on the phone): picker now "To the recording's right/left" and a yellow arrow on the preview,
+  drawn in recording coordinates through the preview layer's conversion, shows the way the readout times.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
