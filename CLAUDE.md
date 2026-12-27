@@ -182,6 +182,9 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   3 ft. Fixed, Validated narrowly (2026-12-26, 040158Z): speed fit +/-0.084 s, roll estimate from the 3 ft speed;
   live 1 ft within 1.52%, 3 ft within 1.21% of 240 fps (Jonathan accepted 4 firm putts of 5). Open: firm-putt roll
   past 3 ft unverified (mat slows fast balls 0.55-0.74 m/s^2); a foot crossing the mat was timed as a putt.
+- Milestone 11 Dance Floor target game: In development (2026-12-26). Target distance, tiers Perfect Pitch / In the
+  Pocket / On Beat / Off Beat (0.5 / 1 / 2 ft; 3/2/1/0 points), groove streak, synthesized sounds (GrooveCore
+  GrooveScore, app GrooveSounds). Check lab/score_check.py on a phone log. Built, not run on the phone.
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
 packages/GrooveCore (Swift core), apps/GrooveLab (Mac lab app; iOS later), docs/.
