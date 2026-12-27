@@ -546,6 +546,11 @@
   around the green, mown bands 2 ft wide across the line, sunlight shading from the (exaggerated) slopes (also,
   milder, under the slope colours), cup with a white liner, round shaded flagstick with a shadow, waving flag with
   folds. Drawn only when the green, hole, aim or size changes. Simulator screenshots only; not run on the phone.
+- 2026-12-27: Undulation scene, second pass ("more realistic"): soft blurred clouds; three rows of trees (far rows
+  hazier and softer, crowns lit on the upper left); rough as clumps of blades; haze near the horizon; fine grain on
+  the green and collar; soft sheen on the far green; vignette; ball shadow on the grass; flagstick shadow now points
+  away from the sun like the others. The aim line is its own light layer, so tapping to aim no longer redraws the
+  scenery. Scenery draw time on the phone not measured. Simulator screenshots only.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
