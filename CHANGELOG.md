@@ -478,6 +478,12 @@
   the cup's front edge to 17 in past (a published putting guideline, not measured). App GreenRoll (shared timing):
   the result sound now plays when the drawn ball stops or drops, not when the putt is timed. Simulator: a 6.4 ft
   demo on a 6 ft target reached the cup, dropped, showed "In the cup!" and Perfect Pitch. Sounds not heard yet.
+- 2026-12-26: M11 cup sound redone to sound like a real drop (Jonathan's request; built, not heard on the phone).
+  App CupSound (Foundation only): clack of the ball on the cup's plastic bottom after a 4 in fall, the cup's hollow
+  air-column tone (~790 Hz, quarter wave of a 108 x 102 mm tube) plus plastic shell tones, bounces from physics
+  (restitution 0.5, a guess) so gaps shrink and hits fade, then a soft settle. lab/cup_sound_wav.sh renders the same
+  code to a WAV and plays it on the Mac. Measured on the WAV: hits at 0 / 0.14 / 0.215 / 0.25 s, levels
+  0.71 / 0.37 / 0.16 / 0.10, strongest tones 790 and 1710 Hz. Whether it sounds real: Jonathan's ears.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
