@@ -172,6 +172,10 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   drops frames). Direction: yellow arrow on the preview + "Flip direction" (the preview can be upside down vs the
   recording when the phone points down). Limits: one session, one mount, firm putts only (1'->3' 0.39-0.61 s);
   speed at 1' off on putts > 1.6 m/s (one +4.6%, one missing); camera height 4.3% below tape (cause unknown).
+- Milestone 10 Dance Floor (putting screen on the phone): In development (2026-12-26). Feet/mph; estimated roll on a
+  chosen Stimp (lab/rollcheck.py, GrooveCore RollEstimate: steady slowing after 1 ft, Stimp release 1.83 m/s).
+  Mat dev fit 0.4418 m/s^2 (Stimp 12.4) from 022244Z. Rule (CHANGELOG): fresh putts stopping in view, predicted stop
+  within 5%, >= 8. Built, not run on the phone.
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
 packages/GrooveCore (Swift core), apps/GrooveLab (Mac lab app; iOS later), docs/.
