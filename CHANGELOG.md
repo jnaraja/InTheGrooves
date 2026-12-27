@@ -348,6 +348,8 @@
   within 0.13% of the reference on all 12. Rolls back toward the start (retrievals) are not timed, as intended.
   Fix (built, not run on the phone): picker now "To the recording's right/left" and a yellow arrow on the preview,
   drawn in recording coordinates through the preview layer's conversion, shows the way the readout times.
+  Then (Jonathan found the recording's right/left labels confusing): the picker is replaced by a "Flip direction"
+  button; the arrow is the only direction shown.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

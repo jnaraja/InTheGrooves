@@ -91,11 +91,9 @@ struct ContentView: View {
                             .foregroundStyle(lens.id == model.deviceID ? .green : .red)
                     }
                     if !putt.calProgress.isEmpty { Text(putt.calProgress).font(.caption.monospacedDigit()) }
-                    Picker("Ball rolls", selection: $putt.towardRight) {
-                        Text("To the recording's right").tag(true)
-                        Text("To the recording's left").tag(false)
-                    }
-                    Text("The yellow arrow on the preview shows the way it times. Putts must roll along it.")
+                    Button("Flip direction") { putt.towardRight.toggle() }
+                        .disabled(putt.readoutOn)
+                    Text("Putt the way the yellow arrow on the preview points. If it points against your putts, tap Flip direction.")
                         .font(.caption)
                     .disabled(putt.readoutOn)
                     Button(putt.readoutOn ? "Stop readout" : "Start readout") {
