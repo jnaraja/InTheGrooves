@@ -9,6 +9,8 @@ struct DanceFloorPanel: View {
     @ObservedObject var putt: PuttLabModel
     let openSoundCheck: () -> Void
     @State private var startWhenCameraRuns = false
+    /// Camera view turn (degrees), display only: shared with the preview (ContentView).
+    @AppStorage("previewRotation") private var previewRotation = 0
 
     /// Only runs that passed the 1 ft gate with a measured speed: retrieving the ball and false runs stay off the screen
     /// (they are still in the putt log).
@@ -37,6 +39,13 @@ struct DanceFloorPanel: View {
                 Button("Flip direction") { putt.towardRight.toggle() }
                     .buttonStyle(.bordered)
             }
+            Button {
+                previewRotation = (previewRotation + 90) % 360
+            } label: {
+                Label("Turn camera view (until your feet are at the bottom)", systemImage: "rotate.right")
+                    .font(.callout)
+            }
+            .buttonStyle(.bordered)
             if putt.cal == nil {
                 Text("Not calibrated yet: open Sound Check, record a card clip and calibrate from it.")
                     .font(.caption).foregroundStyle(.orange)

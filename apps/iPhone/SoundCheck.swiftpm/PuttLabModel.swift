@@ -36,7 +36,10 @@ final class PuttLabModel: ObservableObject {
             UserDefaults.standard.set(towardRight, forKey: "puttTowardRight")
             // Flipping during the readout takes effect at once (it used to be greyed out then, which looked
             // like a flip that did nothing). Restarting the gates drops any roll in progress.
-            if readoutOn && oldValue != towardRight { timer.startGates(towardRight: towardRight) }
+            if readoutOn && oldValue != towardRight {
+                timer.startGates(towardRight: towardRight)
+                if let cal { live.configure(cal: cal, towardRight: towardRight) }
+            }
         }
     }
     @Published var readoutOn = false
@@ -53,6 +56,10 @@ final class PuttLabModel: ObservableObject {
         didSet { UserDefaults.standard.set(soundsOn, forKey: "soundsOn") }
     }
     private lazy var sounds = GrooveSounds()
+    /// Live green (Milestone 11): the real ball's position on the mat, for display only.
+    let live = LiveBall()
+    /// True while the green is on screen: it then plays each result's sound when the drawn ball arrives.
+    var greenShowing = false
 
     func newTarget() { targetFt = Double(Int.random(in: 6...24)) / 2 }  // 3-12 ft in half feet
     func resetGame() { game = GrooveScore() }
@@ -74,6 +81,7 @@ final class PuttLabModel: ObservableObject {
     init() {
         timer.onState = { [weak self] s in DispatchQueue.main.async { self?.show(s) } }
         timer.onGatePutt = { [weak self] r in DispatchQueue.main.async { self?.record(r) } }
+        timer.onBall = { [weak self] pts, px in DispatchQueue.main.async { self?.live.add(pts: pts, pixel: px) } }
         if let name = UserDefaults.standard.string(forKey: "calibrationFile") {
             load(Self.calFolder.appendingPathComponent(name))
         }
@@ -179,6 +187,7 @@ final class PuttLabModel: ObservableObject {
         timer.frameStride = stride
         timer.configure(cal: cal, roi: area, frameWidth: a.width, frameHeight: a.height)
         timer.startGates(towardRight: towardRight)
+        live.configure(cal: cal, towardRight: towardRight)
         camera.puttTimer = timer
         try? FileManager.default.createDirectory(at: Self.liveFolder, withIntermediateDirectories: true)
         let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "")
@@ -219,23 +228,11 @@ final class PuttLabModel: ObservableObject {
         if text != readoutText { readoutText = text }
     }
 
-    /// The result sound when the ball arrives on the drawn green (GreenRoll): the cup knock first if it drops.
-    private func playResult(_ row: PhonePuttRow, streak: Int) {
-        guard let tier = row.tier else { return }
-        guard let roll = GreenRoll(row, stimpFt: stimpFt) else { sounds.play(tier, streak: streak); return }
-        let id = row.id
-        if roll.holed {
-            DispatchQueue.main.asyncAfter(deadline: .now() + roll.reachS + 0.1) { [weak self] in
-                guard let self, self.putts.first?.id == id else { return }  // a newer putt took over
-                self.sounds.playCup()
-                self.sounds.play(tier, streak: streak, after: true)
-            }
-        } else {
-            DispatchQueue.main.asyncAfter(deadline: .now() + roll.stopS) { [weak self] in
-                guard let self, self.putts.first?.id == id else { return }
-                self.sounds.play(tier, streak: streak)
-            }
-        }
+    /// Called by the green when the drawn ball stops or drops: the cup knock first if it drops, then the result.
+    func playArrival(_ row: PhonePuttRow, cup: Bool) {
+        guard soundsOn, let tier = row.tier else { return }
+        if cup { sounds.playCup() }
+        sounds.play(tier, streak: game.streak, after: cup)
     }
 
     private func record(_ r: GateResult) {
@@ -252,7 +249,7 @@ final class PuttLabModel: ObservableObject {
             let est = m / RollEstimate.metersPerFoot
             let res = game.add(estimateFt: est, targetFt: targetFt)
             row.estimateFt = est; row.targetFt = targetFt; row.stimpAtPutt = stimpFt; row.tier = res.tier; row.missFt = res.missFt
-            if soundsOn { playResult(row, streak: game.streak) }
+            if soundsOn && !greenShowing, let tier = row.tier { sounds.play(tier, streak: game.streak) }
         }
         putts.insert(row, at: 0)
         if putts.count > 50 { putts.removeLast() }

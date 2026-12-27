@@ -1,11 +1,9 @@
 import GrooveCore
 import SwiftUI
 
-/// One putt on the drawn green: when the ball reaches the hole, stops or drops. Shared by the animation and the
-/// sounds (PuttLabModel), so the sound comes when the ball arrives.
+/// The drawn green's cup rule and sizes for one putt.
 struct GreenRoll {
     static let holeR = 0.177            // ft (108 mm cup)
-    static let maxRollS = 6.0           // longest roll shown (s): very long putts are sped up
     /// A ball on line drops if its roll would have ended from the cup's front edge to 17 in past it
     /// (a published putting guideline, not measured here). Display only: the score is by distance alone.
     static let holedPastFt = 17.0 / 12
@@ -20,22 +18,6 @@ struct GreenRoll {
     }
 
     var holed: Bool { estimateFt >= targetFt - Self.holeR && estimateFt <= targetFt + Self.holedPastFt }
-    /// Time to roll out the whole estimate (even slowing), capped.
-    var stopS: Double { estimateFt > 0 ? min((2 * estimateFt / decelFtS2).squareRoot(), Self.maxRollS) : 0 }
-    /// Distance (ft) at time t: d = E * (1 - (1 - t/T)^2).
-    func ft(at t: Double) -> Double {
-        let T = stopS
-        guard T > 0 else { return estimateFt }
-        let u = min(max(t / T, 0), 1)
-        return estimateFt * (1 - (1 - u) * (1 - u))
-    }
-    /// When a holed ball reaches the cup's centre (or stops, if it stops in the cup's front half).
-    var reachS: Double {
-        guard estimateFt > 0 else { return 0 }
-        return stopS * (1 - (1 - min(targetFt / estimateFt, 1)).squareRoot())
-    }
-    /// When the animation (and the result sound) ends.
-    var endS: Double { holed ? reachS + Self.dropS : stopS }
 }
 
 /// Milestone 11: the putting green, seen from behind the ball (golfer's view). After each scored putt the ball rolls
@@ -44,11 +26,17 @@ struct GreenRoll {
 /// always rolls on the target line.
 struct GreenView: View {
     @ObservedObject var putt: PuttLabModel
+    @ObservedObject var live: LiveBall
 
-    /// The putt being shown; its roll starts when it arrives.
-    @State private var shown: PhonePuttRow?
-    @State private var rollStart = Date.distantPast
-    /// True only while the ball rolls: the screen is redrawn at 60 Hz then, and not at all otherwise
+    /// What the drawn ball is doing.
+    private enum Mode {
+        case idle                                   // waiting at the start
+        case live                                   // following the real ball on the mat
+        case carry(z0: Double, v0: Double, t0: Date) // past the camera: rolling on at the green's slowing
+        case final(Plan)                            // the timed putt: easing to its estimated stop (or the cup)
+    }
+    @State private var mode: Mode = .idle
+    /// True only while the ball moves: the screen is redrawn at 60 Hz then, and not at all otherwise
     /// (a busy screen was a suspect for the camera's frame drops).
     @State private var animating = false
 
@@ -56,6 +44,21 @@ struct GreenView: View {
     private static let holeR = GreenRoll.holeR
 
     private var latest: PhonePuttRow? { putt.putts.first { $0.speedMps != nil && $0.estimateFt != nil } }
+    /// The green's slowing (ft/s^2) at the Stimp set.
+    private var greenDecel: Double { RollEstimate.deceleration(stimpFt: putt.stimpFt) / RollEstimate.metersPerFoot }
+
+    /// A roll with even slowing from (z0, v0) at t0; `holed` = drawn into the cup at the target.
+    struct Plan {
+        let row: PhonePuttRow, z0: Double, v0: Double, a: Double, t0: Date, target: Double, holed: Bool
+        var stopT: Double { a > 0 ? v0 / a : 0 }
+        func z(_ t: Double) -> Double { let u = min(max(t, 0), stopT); return z0 + v0 * u - a * u * u / 2 }
+        var reachT: Double {
+            guard holed, target > z0 else { return 0 }
+            let disc = v0 * v0 - 2 * a * (target - z0)
+            return disc < 0 ? stopT : (v0 - disc.squareRoot()) / a
+        }
+        var endT: Double { holed ? reachT + GreenRoll.dropS : stopT }
+    }
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 60, paused: !animating)) { tl in
@@ -64,7 +67,8 @@ struct GreenView: View {
         .overlay(alignment: .topLeading) { caption }
         .background(Color(red: 0.05, green: 0.07, blue: 0.12))
         .onAppear {
-            shown = latest?.targetFt == putt.targetFt ? latest : nil; rollStart = .distantPast
+            putt.greenShowing = true
+            if let p = latest, p.targetFt == putt.targetFt { mode = .final(plan(p, fromZ: 0, v: 0, at: .distantPast)) }
             #if targetEnvironment(simulator)
             // Layout check in the Simulator only (no camera there): `-greenDemo 6.8` rolls a made-up putt.
             // Never on a phone; never logged or scored.
@@ -75,31 +79,79 @@ struct GreenView: View {
                 p.speedMps = 1; p.estimateFt = e; p.targetFt = putt.targetFt; p.stimpAtPutt = putt.stimpFt
                 let miss = e - putt.targetFt
                 p.missFt = miss; p.tier = GrooveTier.forMiss(ft: miss)
-                shown = p; rollStart = Date().addingTimeInterval(1); animating = true
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1 + duration(p) + 0.15) { animating = false }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { finish(with: p) }
             }
             #endif
         }
-        .onChange(of: latest?.id) { _, _ in
-            guard let p = latest else { return }
-            shown = p
-            rollStart = Date()
+        .onDisappear { putt.greenShowing = false }
+        // The real ball started rolling: follow it.
+        .onChange(of: live.rollID) { _, _ in
+            mode = .live
             animating = true
-            let id = p.id
-            DispatchQueue.main.asyncAfter(deadline: .now() + duration(p) + 0.15) {
-                if shown?.id == id { animating = false }
+        }
+        // It left the camera's view (or stopped): carry it on until the timed result arrives.
+        .onChange(of: live.endID) { _, _ in
+            guard case .live = mode else { return }
+            let t0 = Date()
+            mode = .carry(z0: live.endFt, v0: live.endSpeedFtS, t0: t0)
+            // No timed putt within 3 s (a foot, the ball picked up, a run that does not count): back to the start.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                if case .carry(_, _, let t) = mode, t == t0 { mode = .idle; animating = false }
             }
         }
+        .onChange(of: latest?.id) { _, _ in
+            if let p = latest { finish(with: p) }
+        }
         // A new target clears the green: the ball waits at the start again.
-        .onChange(of: putt.targetFt) { _, _ in shown = nil; animating = false }
+        .onChange(of: putt.targetFt) { _, _ in mode = .idle; animating = false }
     }
 
-    // MARK: roll in time (constant slowing from the start, as on a green of the putt's speed)
+    // MARK: motion
 
-    private func roll(_ p: PhonePuttRow) -> GreenRoll? { GreenRoll(p, stimpFt: putt.stimpFt) }
+    /// Where the drawn ball is (ft along the line) and how fast it moves, now.
+    private func current(_ now: Date) -> (z: Double, v: Double) {
+        switch mode {
+        case .idle: return (0, 0)
+        case .live: return (live.ft, live.speedFtS)
+        case .carry(let z0, let v0, let t0):
+            let a = greenDecel, t = min(now.timeIntervalSince(t0), a > 0 ? v0 / a : 0)
+            return (z0 + v0 * t - a * t * t / 2, max(v0 - a * t, 0))
+        case .final: return (0, 0)  // a new putt replaces an old one from the start
+        }
+    }
 
-    /// Whole animation time (roll, and the drop when holed).
-    private func duration(_ p: PhonePuttRow) -> Double { roll(p)?.endS ?? 0 }
+    /// The timed putt arrived: ease the drawn ball from where it is to the estimate, then the sound.
+    private func finish(with p: PhonePuttRow) {
+        let now = Date()
+        let c = current(now)
+        let pl = plan(p, fromZ: c.z, v: c.v, at: now)
+        mode = .final(pl)
+        animating = true
+        let id = p.id
+        DispatchQueue.main.asyncAfter(deadline: .now() + pl.endT + 0.05) {
+            guard case .final(let q) = mode, q.row.id == id else { return }
+            animating = false
+            putt.playArrival(p, cup: q.holed)
+        }
+    }
+
+    /// Even slowing from (z, v) to a stop at the estimate. Keeps the ball's live speed when that needs a plausible
+    /// slowing (a third to three times the green's); otherwise rolls from where it is at the green's own slowing.
+    /// At most 6 s.
+    private func plan(_ p: PhonePuttRow, fromZ z: Double, v: Double, at t0: Date) -> Plan {
+        let e = max(p.estimateFt ?? 0, 0), target = p.targetFt ?? putt.targetFt
+        let aG = greenDecel, dist = e - z
+        let holed = (GreenRoll(p, stimpFt: putt.stimpFt)?.holed ?? false) && z <= target + 0.05
+        guard dist > 0.02 else { return Plan(row: p, z0: e, v0: 0, a: aG, t0: t0, target: target, holed: holed && e <= target + 0.05) }
+        var v0 = (2 * aG * dist).squareRoot(), a = aG
+        if v > 0.1 {
+            let need = v * v / (2 * dist)
+            if need > aG / 3, need < aG * 3 { v0 = v; a = need }
+        }
+        let T = 2 * dist / v0
+        if T > 6 { v0 = 2 * dist / 6; a = v0 / 6 }
+        return Plan(row: p, z0: z, v0: v0, a: a, t0: t0, target: target, holed: holed)
+    }
 
     // MARK: drawing
 
@@ -115,8 +167,7 @@ struct GreenView: View {
 
     private func draw(_ ctx: inout GraphicsContext, _ size: CGSize, now: Date) {
         let target = putt.targetFt
-        let est = shown?.estimateFt ?? 0
-        let far = max(target, est) + 3            // the green runs a little past the hole or the ball
+        let far = target + 4                      // fixed per target, so the view never jumps mid-roll
         // Eye 4 ft up, 8 ft behind the ball (gentler perspective: far feet not squashed); ball near the bottom, horizon near the top.
         let w = size.width, h = size.height
         let D = 8.0, H = 4.0
@@ -182,14 +233,16 @@ struct GreenView: View {
         ctx.fill(flag, with: .color(Color(red: 1.0, green: 0.82, blue: 0.1)))
 
         // Ball: rolled path, shadow, ball. Before the first putt it waits at the start.
-        let rl = shown.flatMap { roll($0) }
-        let t = now.timeIntervalSince(rollStart)
-        var z = rl?.ft(at: t) ?? 0
+        var z = current(now).z
         // Holed: from reaching the cup, the ball slides to its centre, sinks and shrinks out of sight.
         var drop = 0.0
-        if let rl, rl.holed, t >= rl.reachS {
-            drop = min((t - rl.reachS) / GreenRoll.dropS, 1)
-            z = z + (target - z) * drop
+        if case .final(let pl) = mode {
+            let t = now.timeIntervalSince(pl.t0)
+            z = pl.z(t)
+            if pl.holed, t >= pl.reachT {
+                drop = min((t - pl.reachT) / GreenRoll.dropS, 1)
+                z = z + (target - z) * drop
+            }
         }
         if z > 0.05 {
             var trail = Path(); trail.move(to: cam.p(0, 0)); trail.addLine(to: cam.p(0, z))
@@ -226,8 +279,9 @@ struct GreenView: View {
             VStack(spacing: 2) {
                 Text(String(format: "Target %.1f ft", putt.targetFt))
                     .font(.headline.monospacedDigit())
-                if let p = shown, let e = p.estimateFt, !animating {
-                    if roll(p)?.holed == true {
+                if case .final(let pl) = mode, let e = pl.row.estimateFt, !animating {
+                    let p = pl.row
+                    if pl.holed {
                         Text("In the cup!").font(.headline).foregroundStyle(.white)
                     }
                     Text(p.tier?.name ?? "").font(.title.bold()).foregroundStyle(tierColor(p.tier))

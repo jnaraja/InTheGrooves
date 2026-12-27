@@ -26,18 +26,24 @@ enum CupSound {
             t += 2 * v / g
         }
 
-        // One hit: (frequency Hz, level, decay 1/s). Cup air column first, then plastic shell tones, then a low thump.
-        let modes: [(Double, Double, Double)] = [(790, 0.55, 30), (1720, 0.35, 45), (2950, 0.25, 70),
-                                                 (4300, 0.15, 110), (140, 0.30, 55)]
+        // One hit: (frequency Hz, level, decay 1/s). Deep version (Jonathan, 2026-12-26: the first was "too high pitched
+        // and tinny"): a cup set in the ground is damped by the soil, so a low thunk leads; the air-column tone
+        // (~790 Hz) is kept faint; the bright plastic tones above 2 kHz are gone.
+        // Weighted to ~200-400 Hz: iPhone speakers play little below ~200 Hz, so a lower thunk would vanish there.
+        let modes: [(Double, Double, Double)] = [(150, 0.45, 22), (220, 0.75, 26), (360, 0.40, 38),
+                                                 (790, 0.12, 45), (1250, 0.05, 70)]
         for (start, strength) in hits {
             let i0 = Int(start * sr)
             let jitter = 1 + 0.02 * noise()      // each bounce lands a little differently
-            for k in 0..<Int(0.25 * sr) where i0 + k < out.count {
+            var lp = 0.0                          // contact noise through a gentle low-pass (~800 Hz): a knock, not a tick
+            let alpha = 1 - exp(-2 * .pi * 800 / sr)
+            for k in 0..<Int(0.3 * sr) where i0 + k < out.count {
                 let tt = Double(k) / sr
                 var s = 0.0
                 for (f, a, d) in modes { s += a * sin(2 * .pi * f * jitter * tt) * exp(-tt * d) }
-                let clack = noise() * exp(-tt * 900) + 0.5 * sin(2 * .pi * 6200 * tt) * exp(-tt * 500)  // hard contact
-                out[i0 + k] += Float(0.45 * strength * (s + 0.9 * clack))
+                lp += alpha * (noise() - lp)
+                let knock = lp * exp(-tt * 250)
+                out[i0 + k] += Float(0.5 * strength * (s + 1.2 * knock))
             }
         }
 
@@ -49,7 +55,7 @@ enum CupSound {
             let i0 = Int(ts * sr)
             for k in 0..<Int(0.03 * sr) where i0 + k < out.count {
                 let tt = Double(k) / sr
-                out[i0 + k] += Float(level * (noise() * exp(-tt * 1200) + 0.6 * sin(2 * .pi * 790 * tt) * exp(-tt * 60)))
+                out[i0 + k] += Float(level * (0.4 * noise() * exp(-tt * 1200) + 0.8 * sin(2 * .pi * 240 * tt) * exp(-tt * 60)))
             }
             ts += 0.012 + 0.02 * abs(noise())
         }

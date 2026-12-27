@@ -41,6 +41,10 @@ public final class LivePuttTimer {
     public var onPutt: ((PuttResult) -> Void)?
     /// No-paint timing (Milestone 7): putts timed between distance gates from where the ball started.
     public var onGatePutt: ((GateResult) -> Void)?
+    /// Display only (Milestone 11 live green): every searched frame's capture time (s) and ball centre in full-frame
+    /// pixels, nil if not found. Frames not searched (skipped, or idle while no ball is followed) are not reported.
+    /// Called on the timer's queue. Timing does not use it.
+    public var onBall: ((Double, P2?) -> Void)?
     public var maxBacklog = 8
     public var subpixel = "vpeak"
     /// With no ball to follow, search the whole mat only on every n-th frame (a full search is ~25 ms, more than
@@ -202,11 +206,13 @@ public final class LivePuttTimer {
         guard tracker != nil || gateTracker != nil, follower != nil else { return }
         state.stats.frames += 1
         var ball: BallCandidate?
+        var searched = false
         if skipped {
             state.stats.skipped += 1
         } else if !follower!.isFollowing && index % lostEvery != 0 {
             state.stats.idle += 1
         } else if let image {
+            searched = true
             let s = hostSeconds()
             ball = follower!.find(in: image)
             let ms = (hostSeconds() - s) * 1000
@@ -222,6 +228,7 @@ public final class LivePuttTimer {
         state.ball = ball
         tracker?.add(frame: index, pts: pts, ball: ball.map { P2($0.x, $0.y) })
         gateTracker?.add(frame: index, pts: pts, ball: ball.map { P2($0.x, $0.y) })
+        if searched { onBall?(pts, ball.map { P2($0.x, $0.y) }) }
     }
 
     private func publish() { onState?(state) }

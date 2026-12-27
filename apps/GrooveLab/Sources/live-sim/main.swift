@@ -41,6 +41,9 @@ var putts: [PuttResult] = []
 timer.onPutt = { r in stateLock.lock(); putts.append(r); stateLock.unlock() }
 var gatePutts: [GateResult] = []
 timer.onGatePutt = { r in stateLock.lock(); gatePutts.append(r); stateLock.unlock() }
+// --live-ball: the phone app's live green follower (LiveBall.swift, linked from the app) on every searched frame.
+var ballSamples: [(Double, P2?)] = []
+if args.contains("--live-ball") { timer.onBall = { t, p in stateLock.lock(); ballSamples.append((t, p)); stateLock.unlock() } }
 timer.configure(cal: cal, roi: roi, frameWidth: Int(size.width), frameHeight: Int(size.height))
 if args.contains("--gates") {
     timer.startGates(towardRight: (option("--toward") ?? "right") == "right")
@@ -91,3 +94,20 @@ for (k, r) in gatePutts.enumerated() {
                  r.speedAtFirst.map { String(format: "%.3f", $0) } ?? "-") + "  speed at 3' " + (r.speedAtSecond.map { String(format: "%.3f", $0) } ?? "-") + " m/s")
 }
 stateLock.unlock()
+
+if args.contains("--live-ball") { MainActor.assumeIsolated {  // top-level code runs on the main thread
+    let live = LiveBall()
+    live.configure(cal: cal, towardRight: (option("--toward") ?? "right") == "right")
+    stateLock.lock(); let samples = ballSamples; stateLock.unlock()
+    var lastRoll = 0, lastEnd = 0, startT = 0.0
+    for (t, p) in samples {
+        live.add(pts: t, pixel: p)
+        if live.rollID != lastRoll { lastRoll = live.rollID; startT = t }
+        if live.endID != lastEnd {
+            lastEnd = live.endID
+            print(String(format: "live roll %d: start %.3f s, end %.3f s, rolled %.2f ft, last speed %.2f ft/s (%.3f m/s)",
+                         lastRoll, startT, t, live.endFt, live.endSpeedFtS, live.endSpeedFtS * 0.3048))
+        }
+    }
+    if live.rolling { print(String(format: "live roll %d: still rolling at the end, %.2f ft", lastRoll, live.ft)) }
+} }

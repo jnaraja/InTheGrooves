@@ -491,6 +491,19 @@
   view now has Rotate (quarter turns) and Mirror buttons (shown when the camera view is big), display only, remembered;
   recordings, calibration and timing unchanged. The small window turns tall for 90/270. Arrow still drawn through
   the preview layer's conversion (should follow the turn and mirror: to check on the phone).
+- 2026-12-26: M11 live green and deeper cup sound (built; live follower checked on a recording, not run on the phone).
+  Camera view: Jonathan still saw his feet at the top (Rotate only showed on the big view): "Turn camera view" button
+  added to the Dance Floor panel. Live green (Jonathan: "green follows the ball live"): GrooveCore LivePuttTimer.onBall
+  (display only: each searched frame's time and ball pixel); app LiveBall follows the real ball (rest point, roll from
+  150 mm out, live distance and speed); the drawn ball moves with it, carries on past the camera at the green's
+  slowing, then eases to the timed estimate (keeping its speed when the needed slowing is 1/3-3x the green's) and
+  drops or stops; result sounds play on arrival. Green scale now fixed per target (target + 4 ft) so it never jumps.
+  Check: live-sim --live-ball (LiveBall.swift linked from the app) on 040158Z (stride 4): first try showed ~0.3 ft
+  nudges before every putt (setting the ball) and speed lost at the mat's end (balls stop at ~4.65 ft); fixed (start
+  at 150 mm; carry speed = top speed of the last 0.3 s). After: 11 live rolls for the 11 timed runs (incl. the foot
+  that is not scored), no nudges; rolled 4.62-4.65 ft vs timer travel 1.408-1.419 m; carry speeds 0.47-1.27 m/s.
+  Cup sound deeper ("too high pitched and tinny"): low thunk modes 150/220/360 Hz, faint 790 Hz, contact noise
+  low-passed; measured: 98% of energy below 500 Hz (centre 228 Hz). Kept above ~150 Hz: phone speakers play little lower.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
