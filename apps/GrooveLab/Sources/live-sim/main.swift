@@ -88,6 +88,6 @@ for (k, r) in putts.enumerated() {
 for (k, r) in gatePutts.enumerated() {
     print(String(format: "gate putt %d: frames %d-%d  rolled %.0f mm  cross 1' %@  1'->3' %@ s  speed at 1' %@ m/s", k + 1, r.firstFrame,
                  r.lastFrame, r.travelMm, r.crossings[304.8].map { String(format: "%.4f", $0) } ?? "-", r.timeBetween.map { String(format: "%.4f", $0) } ?? "-",
-                 r.speedAtFirst.map { String(format: "%.3f", $0) } ?? "-"))
+                 r.speedAtFirst.map { String(format: "%.3f", $0) } ?? "-") + "  speed at 3' " + (r.speedAtSecond.map { String(format: "%.3f", $0) } ?? "-") + " m/s")
 }
 stateLock.unlock()

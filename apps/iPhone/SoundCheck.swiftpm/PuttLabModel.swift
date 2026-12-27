@@ -12,6 +12,8 @@ struct PhonePuttRow: Identifiable {
     /// Measured: speed at the 1 ft gate (m/s) and 1'->3' time (s), nil if not measured.
     var speedMps: Double? = nil
     var timeS: Double? = nil
+    /// Measured speed at the 3 ft gate (m/s): the roll estimate starts from it when present.
+    var speed3Mps: Double? = nil
 }
 
 /// Milestone 9: calibrate on the phone from a card clip, then the no-paint putt readout (1'->3', speed at 1'),
@@ -199,7 +201,7 @@ final class PuttLabModel: ObservableObject {
             ?? (r.stoppedNearLast ? "stopped near 3'" : r.crossings[g1] != nil ? "stopped before 3'" : "not timed")
         putts.insert(PhonePuttRow(when: Date(), timeText: time,
                                   speedText: r.speedAtFirst.map { String(format: "%.2f m/s", $0) } ?? "not timed",
-                                  speedMps: r.speedAtFirst, timeS: r.timeBetween), at: 0)
+                                  speedMps: r.speedAtFirst, timeS: r.timeBetween, speed3Mps: r.speedAtSecond), at: 0)
         if putts.count > 50 { putts.removeLast() }
         guard let url = logURL else { return }
         let cam = cameraStats?()
@@ -211,7 +213,7 @@ final class PuttLabModel: ObservableObject {
                    calibrationFile?.lastPathComponent ?? "", "\(state?.stats.skipped ?? 0)",
                    String(format: "%.1f", state?.stats.searchMeanMs ?? 0), String(format: "%.1f", state?.stats.searchMaxMs ?? 0),
                    "\(cam?.driverDrops ?? 0)", "\(cam?.dropsLate ?? 0)", "\(cam?.dropsOutOfBuffers ?? 0)", "\(cam?.dropsOther ?? 0)",
-                   "\(ProcessInfo.processInfo.thermalState.rawValue)"].joined(separator: ",")
+                   "\(ProcessInfo.processInfo.thermalState.rawValue)", f(r.speedAtSecond)].joined(separator: ",")
         let header = Self.logHeader
         if !FileManager.default.fileExists(atPath: url.path) {
             try? (header + "\n").write(to: url, atomically: true, encoding: .utf8)
@@ -222,5 +224,5 @@ final class PuttLabModel: ObservableObject {
     }
 
     static let logHeader = "wall_time,first_frame,last_frame,start_x_mm,start_y_mm,cross_1ft_s,cross_3ft_s,time_1to3_s,speed_at_1ft_mps,travel_mm,toward,calibration,skipped_so_far"
-        + ",search_mean_ms,search_max_ms,camera_drops,drops_late,drops_out_of_buffers,drops_other,thermal_state"
+        + ",search_mean_ms,search_max_ms,camera_drops,drops_late,drops_out_of_buffers,drops_other,thermal_state,speed_at_3ft_mps"
 }

@@ -402,6 +402,23 @@
   putts, so probably the ball being brought back; cause not checked. They showed in the Tracklist as empty rows:
   the Dance Floor now lists only putts with a measured speed at 1 ft (still all in the log). Built, not run.
 - 2026-12-26: Milestone 10 closed, Validated within those limits (Jonathan); tag v0.13-dancefloor.
+- 2026-12-26: Speed on fast putts (Jonathan's next item; In development). Dev data: 2026-12-27T015523Z_putts and
+  023709Z (240 fps, already seen). lab/speed1_eval.py: truth = 240 fps quadratic over +/-0.04 s at the gate.
+  FOUND: firm putts still slide at 1 ft: slowing 3-4.5 m/s^2 before the gate, ~0.5 by 0.15 s after (soft putts
+  ~0.4 throughout). The old +/-0.15 s fit straddles that: -3.1..+4.4% vs truth at 1 ft (the 240 fps reference
+  shared the same fit, so the M9 speed comparison could not see it). Effect on the Dance Floor: from 1 ft speed with
+  steady slowing, the roll past 3 ft came out up to +43% too long on firm putts (the M10 check had soft putts only).
+  60 fps candidates vs truth (both clips, 4 offsets): 1 ft +/-0.15 s worst 4.37%, +/-0.084 s worst 2.40%; 3 ft all
+  ~1% (rolling). Chosen: FIT_HALF_S 0.084 (+/-5 frames at 60 fps, min 8 points), new speed at 3 ft (only on timed
+  putts: a ball stopping near 3 ft bent the fit), and the roll estimate starts from the 3 ft speed when present
+  (lab/gates.py, rollcheck.estimate_m; GrooveCore GateTracker.speedAtSecond, RollEstimate; phone log column
+  speed_at_3ft_mps; Dance Floor). Swift replay (live-sim --stride 4) vs truth: 1 ft n 23 worst 2.80%, 3 ft n 13
+  worst 0.99%. test_gates PASS; GrooveCore 14 tests, 0 failures. 1'->3' timing unchanged.
+  OPEN: between 3 and 4 ft firm putts still slow 0.55-0.74 m/s^2 (v^2 from 3 ft with 0.4418 is 4-12% high at 4 ft):
+  either the mat slows faster balls more or they are not yet purely rolling. Not resolved.
+  RULES for a fresh validation session (set before it): phone live vs speed1_eval truth on the phone's own 240 fps
+  recording: (A) speed at 1 ft within 3%, >= 8 putts of which >= 5 above 1.2 m/s; (B) speed at 3 ft within 2%, >= 8.
+  Built, not run on the phone.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

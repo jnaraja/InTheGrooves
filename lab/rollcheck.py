@@ -31,8 +31,19 @@ def stimp_for_decel(a):
     return V_STIMP ** 2 / (2 * a * FT)
 
 
+GATE2_M = 3 * FT
+
+
 def distance_from_start_m(v1, a, gate1_m=GATE1_M):
     return gate1_m + v1 * v1 / (2 * a)
+
+
+def estimate_m(v1, v2, a):
+    """The Dance Floor's estimate (2026-12-26): from the speed at 3 ft when measured (firm putts still slide at 1 ft
+    and roll by 3 ft), else from the speed at 1 ft."""
+    if v2 is not None:
+        return distance_from_start_m(v2, a, GATE2_M)
+    return None if v1 is None else distance_from_start_m(v1, a)
 
 
 def stopped_putts(paths):
@@ -45,7 +56,8 @@ def stopped_putts(paths):
             travel = float(r["travel_mm"]) / 1000
             if travel > MAX_TRAVEL_M or travel < MIN_TRAVEL_M:
                 continue
-            out.append((float(r["speed_at_1ft_mps"]), travel, p, r["wall_time"]))
+            v2 = r.get("speed_at_3ft_mps") or None
+            out.append((float(r["speed_at_1ft_mps"]), travel, p, r["wall_time"], float(v2) if v2 else None))
     return out
 
 
@@ -55,10 +67,10 @@ def fit(paths):
         sys.exit("no stopped putts with a speed at 1 ft")
     # least squares for 1/(2a): (travel - gate1) = k * v1^2
     num = sum(v * v * (t - GATE1_M) for v, t, *_ in pts)
-    den = sum(v ** 4 for v, t, *_ in pts)
+    den = sum(v ** 4 for v, t, *_ in pts)  # fit from 1 ft speeds (dev putts stopped before 3 ft)
     k = num / den
     a = 1 / (2 * k)
-    for v, t, p, w in pts:
+    for v, t, p, w, _ in pts:
         print(f"{w}  v1 {v:.3f} m/s  travel {t*1000:.0f} mm  a {v*v/(2*(t-GATE1_M)):.3f} m/s^2")
     print(f"{len(pts)} putts: mat deceleration {a:.4f} m/s^2 (= Stimp {stimp_for_decel(a):.1f} ft)")
     return a
@@ -67,8 +79,8 @@ def fit(paths):
 def check(paths, a, limit_pct, need):
     pts = stopped_putts(paths)
     bad = 0
-    for v, t, p, w in pts:
-        pred = distance_from_start_m(v, a)
+    for v, t, p, w, v2 in pts:
+        pred = estimate_m(v, v2, a)
         e = 100 * (pred / t - 1)
         ok = abs(e) <= limit_pct
         bad += not ok

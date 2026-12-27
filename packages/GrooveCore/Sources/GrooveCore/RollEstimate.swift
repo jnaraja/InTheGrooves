@@ -25,4 +25,14 @@ public enum RollEstimate {
     public static func distanceFromStartM(speedAtFirstMps v: Double, stimpFt: Double) -> Double {
         distanceFromStartM(speedAtFirstMps: v, deceleration: deceleration(stimpFt: stimpFt))
     }
+
+    public static let secondGateM = 0.9144
+
+    /// The estimate the Dance Floor shows: from the speed at 3 ft when measured (firm putts still slide at 1 ft and
+    /// roll by 3 ft; 2026-12-26), else from the speed at 1 ft. nil if neither was measured.
+    public static func distanceFromStartM(speedAtFirstMps v1: Double?, speedAtSecondMps v2: Double?, deceleration a: Double) -> Double? {
+        if let v2 { return distanceFromStartM(speedAtFirstMps: v2, deceleration: a, firstGateM: secondGateM) }
+        if let v1 { return distanceFromStartM(speedAtFirstMps: v1, deceleration: a) }
+        return nil
+    }
 }

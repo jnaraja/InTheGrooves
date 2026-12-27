@@ -83,7 +83,7 @@ struct DanceFloorPanel: View {
         if let p = played.first {
             VStack(alignment: .leading, spacing: 4) {
                 if let v = p.speedMps {
-                    Text(String(format: "%.1f ft", feet(v))).font(.system(size: 56, weight: .bold).monospacedDigit())
+                    Text(String(format: "%.1f ft", feet(p) ?? 0)).font(.system(size: 56, weight: .bold).monospacedDigit())
                     Text(String(format: "roll on a Stimp %.1f green · estimated", putt.stimpFt)).font(.caption)
                     Text(String(format: "%.2f mph ball speed at 1 ft · measured", v * RollEstimate.mphPerMps))
                         .font(.title3.monospacedDigit())
@@ -101,12 +101,15 @@ struct DanceFloorPanel: View {
         }
     }
 
-    private func feet(_ v: Double) -> Double {
-        RollEstimate.distanceFromStartM(speedAtFirstMps: v, stimpFt: putt.stimpFt) / RollEstimate.metersPerFoot
+    /// Estimated roll from the start (ft): from the speed at 3 ft when measured, else at 1 ft (RollEstimate).
+    private func feet(_ p: PhonePuttRow) -> Double? {
+        RollEstimate.distanceFromStartM(speedAtFirstMps: p.speedMps, speedAtSecondMps: p.speed3Mps,
+                                        deceleration: RollEstimate.deceleration(stimpFt: putt.stimpFt))
+            .map { $0 / RollEstimate.metersPerFoot }
     }
 
     private func rollText(_ p: PhonePuttRow) -> String {
-        p.speedMps.map { String(format: "%.1f ft", feet($0)) } ?? "–"
+        feet(p).map { String(format: "%.1f ft", $0) } ?? "–"
     }
 
     private func speedText(_ p: PhonePuttRow) -> String {

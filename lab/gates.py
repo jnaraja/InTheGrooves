@@ -24,7 +24,10 @@ MAX_STEP_MM = 100.0  # per frame (6 m/s at 60 fps, faster than any putt): a poin
 REST_S = 0.5         # rest point: positions in this time before the putt starts ...
 REST_TOL_MM = 4.0    # ... within this of their median
 REST_MIN = 5
-FIT_HALF_S = 0.15
+FIT_HALF_S = 0.084   # speed at a gate: quadratic over +/- this (+/-5 frames at 60 fps). Was 0.15 until 2026-12-26: on firm
+                     # putts the ball still slides at 1 ft (slowing 3-4.5 m/s^2, then ~0.5 rolling), and a +/-0.15 s
+                     # quadratic straddling that change read -3..+4.4% vs a +/-0.04 s 240 fps fit (lab/speed1_eval.py)
+SPEED_MIN = 8
 CROSS_HALF_S = 0.1   # gate time from a quadratic of distance vs time over +/-0.1 s (about 12 frames), not just
                      # the two frames either side: one noisy centre right at a gate moved the time ~0.4% (2026-12-22)
 CROSS_MIN = 7
@@ -109,13 +112,19 @@ def measure(run, p0, times, gates=GATES_MM, tail=()):
     travel = float(max(d.max(), np.hypot(*(T - p0).T).max() if len(T) else 0.0))
     near_stop = g2 in cross and travel < g2 + PAST_LAST_MM
     dt = cross[g2] - cross[g1] if g1 in cross and g2 in cross and not near_stop else None
-    v1 = None
-    if g1 in cross:
-        w = np.abs(t - cross[g1]) <= FIT_HALF_S
-        if w.sum() >= 10 and t[w].min() <= cross[g1] - 0.8 * FIT_HALF_S and t[w].max() >= cross[g1] + 0.8 * FIT_HALF_S:
-            v1 = float(np.polyfit(t[w] - cross[g1], d[w], 2)[1] / 1000)
+
+    def speed_at(g):
+        if g not in cross:
+            return None
+        w = np.abs(t - cross[g]) <= FIT_HALF_S
+        if w.sum() >= SPEED_MIN and t[w].min() <= cross[g] - 0.8 * FIT_HALF_S and t[w].max() >= cross[g] + 0.8 * FIT_HALF_S:
+            return float(np.polyfit(t[w] - cross[g], d[w], 2)[1] / 1000)
+        return None
+
+    v1 = speed_at(g1)
+    v2 = speed_at(g2) if dt is not None else None  # at 3 ft, where firm putts roll; only on timed putts (not near a stop)
     return dict(first=int(fr[0]), last=int(fr[-1]), start_mm=p0.tolist(), cross=cross, points=points, dt=dt, v1=v1,
-                travel_mm=travel, stopped_near_last=near_stop)
+                v2=v2, travel_mm=travel, stopped_near_last=near_stop)
 
 
 def toward_mm(cal, toward="right"):

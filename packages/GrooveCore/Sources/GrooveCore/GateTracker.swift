@@ -16,6 +16,8 @@ public struct GateResult {
     public let timeBetween: Double?
     /// Speed at the first gate (m/s): measured.
     public let speedAtFirst: Double?
+    /// Speed at the second gate (m/s): measured. Firm putts still slide at 1 ft; by 3 ft they roll.
+    public var speedAtSecond: Double? = nil
     /// Farthest the ball got from its start while seen (mm).
     public let travelMm: Double
     /// Reached the last gate but stopped within `pastLastMm` of it: not timed (too slow there to time well).
@@ -39,7 +41,8 @@ public final class GateTracker {
     public var restTolMm = 4.0
     public var restMin = 5
     public var lookAheadFrames = 120
-    public var fitHalfS = 0.15
+    public var fitHalfS = 0.084  // as gates.FIT_HALF_S (was 0.15 until 2026-12-26)
+    public var speedMin = 8
     /// Gate time from a quadratic of distance vs time over +/- this (s), as gates.smooth_crossing.
     public var crossHalfS = 0.1
     public var crossMin = 7
@@ -178,23 +181,26 @@ public final class GateTracker {
                 break
             }
         }
-        var v1: Double?
-        if let g1 = gatesMm.first, let tc = cross[g1] {
+        func speed(at g: Double) -> Double? {
+            guard let tc = cross[g] else { return nil }
             var xs: [Double] = [], ys: [Double] = []
             for (q, dq) in zip(r, d) { if let tq = t[q.frame], abs(tq - tc) <= fitHalfS { xs.append(tq - tc); ys.append(dq) } }
-            if xs.count >= 10, xs.min()! <= -fitHalfS * 0.8, xs.max()! >= fitHalfS * 0.8 {
-                var A = [[Double]](repeating: [0, 0, 0], count: 3), g = [0.0, 0, 0]
-                for (x, y) in zip(xs, ys) {
-                    let b = [1, x, x * x]
-                    for i in 0..<3 { g[i] += b[i] * y; for j in 0..<3 { A[i][j] += b[i] * b[j] } }
-                }
-                if let c = solveLinear(A, g) { v1 = c[1] / 1000 }
+            guard xs.count >= speedMin, xs.min()! <= -fitHalfS * 0.8, xs.max()! >= fitHalfS * 0.8 else { return nil }
+            var A = [[Double]](repeating: [0, 0, 0], count: 3), gv = [0.0, 0, 0]
+            for (x, y) in zip(xs, ys) {
+                let b = [1, x, x * x]
+                for i in 0..<3 { gv[i] += b[i] * y; for j in 0..<3 { A[i][j] += b[i] * b[j] } }
             }
+            return solveLinear(A, gv).map { $0[1] / 1000 }
         }
+        let v1 = gatesMm.first.flatMap { speed(at: $0) }
         let nearStop = gatesMm.last.map { cross[$0] != nil && dmax < $0 + pastLastMm } ?? false
         var between: Double?
         if gatesMm.count >= 2, !nearStop, let a = cross[gatesMm[0]], let b = cross[gatesMm[1]] { between = b - a }
+        // at 3 ft, where firm putts roll; only on timed putts (a ball stopping near the gate would bend the fit)
+        let v2 = between != nil ? speed(at: gatesMm[1]) : nil
         return GateResult(firstFrame: r.first!.frame, lastFrame: r.last!.frame, startMm: p0, gatesMm: gatesMm,
-                          crossings: cross, timeBetween: between, speedAtFirst: v1, travelMm: dmax, stoppedNearLast: nearStop)
+                          crossings: cross, timeBetween: between, speedAtFirst: v1, speedAtSecond: v2, travelMm: dmax,
+                          stoppedNearLast: nearStop)
     }
 }

@@ -10,6 +10,14 @@ final class RollEstimateTests: XCTestCase {
         XCTAssertEqual(RollEstimate.distanceFromStartM(speedAtFirstMps: 0.613, deceleration: 0.4418), 0.7300704843820733, accuracy: 1e-12)
     }
 
+    func testEstimateUsesThreeFootSpeedWhenPresent() {
+        XCTAssertEqual(RollEstimate.distanceFromStartM(speedAtFirstMps: 1.5, speedAtSecondMps: 1.2, deceleration: 0.4418)!,
+                       2.544096695337257, accuracy: 1e-12)
+        XCTAssertEqual(RollEstimate.distanceFromStartM(speedAtFirstMps: 0.6, speedAtSecondMps: nil, deceleration: 0.4418)!,
+                       0.7122241738343141, accuracy: 1e-12)
+        XCTAssertNil(RollEstimate.distanceFromStartM(speedAtFirstMps: nil, speedAtSecondMps: nil, deceleration: 0.4418))
+    }
+
     func testStimpDefinitionRoundTrip() {
         // A ball at the Stimpmeter's release speed rolls S feet (measured from where it has that speed).
         let a = RollEstimate.deceleration(stimpFt: 11)
