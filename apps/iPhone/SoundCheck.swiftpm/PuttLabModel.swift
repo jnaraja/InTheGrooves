@@ -219,6 +219,25 @@ final class PuttLabModel: ObservableObject {
         if text != readoutText { readoutText = text }
     }
 
+    /// The result sound when the ball arrives on the drawn green (GreenRoll): the cup knock first if it drops.
+    private func playResult(_ row: PhonePuttRow, streak: Int) {
+        guard let tier = row.tier else { return }
+        guard let roll = GreenRoll(row, stimpFt: stimpFt) else { sounds.play(tier, streak: streak); return }
+        let id = row.id
+        if roll.holed {
+            DispatchQueue.main.asyncAfter(deadline: .now() + roll.reachS + 0.1) { [weak self] in
+                guard let self, self.putts.first?.id == id else { return }  // a newer putt took over
+                self.sounds.playCup()
+                self.sounds.play(tier, streak: streak, after: true)
+            }
+        } else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + roll.stopS) { [weak self] in
+                guard let self, self.putts.first?.id == id else { return }
+                self.sounds.play(tier, streak: streak)
+            }
+        }
+    }
+
     private func record(_ r: GateResult) {
         let g1 = r.gatesMm[0], g2 = r.gatesMm[1]
         let time = r.timeBetween.map { String(format: "%.3f s", $0) }
@@ -233,7 +252,7 @@ final class PuttLabModel: ObservableObject {
             let est = m / RollEstimate.metersPerFoot
             let res = game.add(estimateFt: est, targetFt: targetFt)
             row.estimateFt = est; row.targetFt = targetFt; row.stimpAtPutt = stimpFt; row.tier = res.tier; row.missFt = res.missFt
-            if soundsOn { sounds.play(res.tier, streak: game.streak) }
+            if soundsOn { playResult(row, streak: game.streak) }
         }
         putts.insert(row, at: 0)
         if putts.count > 50 { putts.removeLast() }

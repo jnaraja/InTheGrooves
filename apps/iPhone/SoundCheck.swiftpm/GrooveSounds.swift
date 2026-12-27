@@ -10,6 +10,7 @@ final class GrooveSounds {
     private let format = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1)!
     private var buffers: [GrooveTier: AVAudioPCMBuffer] = [:]
     private var streakBuffer: AVAudioPCMBuffer?
+    private var cupBuffer: AVAudioPCMBuffer?
     private var started = false
 
     init() {
@@ -21,6 +22,36 @@ final class GrooveSounds {
         buffers[.onBeat] = make([(72, 0, 0.35)])
         buffers[.offBeat] = make([(43, 0, 0.35)], bright: false)
         streakBuffer = make([(84, 0, 0.12), (88, 0.08, 0.12), (91, 0.16, 0.3)])
+        cupBuffer = makeCup()
+    }
+
+    /// The ball dropping into the cup: a hollow knock, a smaller second knock as it settles, and a short rattle.
+    func playCup() {
+        startIfNeeded()
+        guard started, let b = cupBuffer else { return }
+        player.scheduleBuffer(b, at: nil, options: .interrupts)
+    }
+
+    private func makeCup() -> AVAudioPCMBuffer {
+        let sr = format.sampleRate
+        let n = AVAudioFrameCount(0.45 * sr)
+        let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: n)!
+        buf.frameLength = n
+        let out = buf.floatChannelData![0]
+        for i in 0..<Int(n) { out[i] = 0 }
+        var seed: UInt32 = 12345
+        func noise() -> Double { seed = seed &* 1664525 &+ 1013904223; return Double(seed >> 8) / Double(1 << 24) * 2 - 1 }
+        // (start s, loudness, body pitch Hz): the knocks of a plastic cup.
+        for (start, amp, f) in [(0.0, 1.0, 210.0), (0.11, 0.45, 260.0), (0.17, 0.2, 300.0), (0.21, 0.1, 320.0)] {
+            let i0 = Int(start * sr)
+            for k in 0..<Int(0.16 * sr) where i0 + k < Int(n) {
+                let t = Double(k) / sr
+                let body = sin(2 * .pi * f * t) * exp(-t * 38) + 0.5 * sin(2 * .pi * f * 2.7 * t) * exp(-t * 60)
+                let click = noise() * exp(-t * 400)
+                out[i0 + k] += Float(0.32 * amp * (body + 0.6 * click))
+            }
+        }
+        return buf
     }
 
     private func startIfNeeded() {
@@ -32,10 +63,10 @@ final class GrooveSounds {
     }
 
     /// The result sound; with `streak` >= 3 a short sparkle follows.
-    func play(_ tier: GrooveTier, streak: Int) {
+    func play(_ tier: GrooveTier, streak: Int, after cup: Bool = false) {
         startIfNeeded()
         guard started, let b = buffers[tier] else { return }
-        player.scheduleBuffer(b, at: nil, options: .interrupts)
+        player.scheduleBuffer(b, at: nil, options: cup ? [] : .interrupts)  // after the cup knock, not over it
         if streak >= 3, let s = streakBuffer { player.scheduleBuffer(s, at: nil) }
     }
 

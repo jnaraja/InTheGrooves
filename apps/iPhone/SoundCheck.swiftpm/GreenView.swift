@@ -1,6 +1,43 @@
 import GrooveCore
 import SwiftUI
 
+/// One putt on the drawn green: when the ball reaches the hole, stops or drops. Shared by the animation and the
+/// sounds (PuttLabModel), so the sound comes when the ball arrives.
+struct GreenRoll {
+    static let holeR = 0.177            // ft (108 mm cup)
+    static let maxRollS = 6.0           // longest roll shown (s): very long putts are sped up
+    /// A ball on line drops if its roll would have ended from the cup's front edge to 17 in past it
+    /// (a published putting guideline, not measured here). Display only: the score is by distance alone.
+    static let holedPastFt = 17.0 / 12
+    static let dropS = 0.35
+
+    let estimateFt: Double, targetFt: Double, decelFtS2: Double
+
+    init?(_ p: PhonePuttRow, stimpFt: Double) {
+        guard let e = p.estimateFt, let t = p.targetFt else { return nil }
+        estimateFt = max(e, 0); targetFt = t
+        decelFtS2 = RollEstimate.deceleration(stimpFt: p.stimpAtPutt ?? stimpFt) / RollEstimate.metersPerFoot
+    }
+
+    var holed: Bool { estimateFt >= targetFt - Self.holeR && estimateFt <= targetFt + Self.holedPastFt }
+    /// Time to roll out the whole estimate (even slowing), capped.
+    var stopS: Double { estimateFt > 0 ? min((2 * estimateFt / decelFtS2).squareRoot(), Self.maxRollS) : 0 }
+    /// Distance (ft) at time t: d = E * (1 - (1 - t/T)^2).
+    func ft(at t: Double) -> Double {
+        let T = stopS
+        guard T > 0 else { return estimateFt }
+        let u = min(max(t / T, 0), 1)
+        return estimateFt * (1 - (1 - u) * (1 - u))
+    }
+    /// When a holed ball reaches the cup's centre (or stops, if it stops in the cup's front half).
+    var reachS: Double {
+        guard estimateFt > 0 else { return 0 }
+        return stopS * (1 - (1 - min(targetFt / estimateFt, 1)).squareRoot())
+    }
+    /// When the animation (and the result sound) ends.
+    var endS: Double { holed ? reachS + Self.dropS : stopS }
+}
+
 /// Milestone 11: the putting green, seen from behind the ball (golfer's view). After each scored putt the ball rolls
 /// straight at the hole and stops at the ESTIMATED roll (RollEstimate at the green speed set for that putt), slowing
 /// evenly as on that green. Distance only: the putt's left/right line is not measured (not validated), so the ball
@@ -16,8 +53,7 @@ struct GreenView: View {
     @State private var animating = false
 
     private static let ballR = 0.07       // ft (42.7 mm ball)
-    private static let holeR = 0.177      // ft (108 mm cup)
-    private static let maxRollS = 6.0     // longest animation (s): very long putts are sped up
+    private static let holeR = GreenRoll.holeR
 
     private var latest: PhonePuttRow? { putt.putts.first { $0.speedMps != nil && $0.estimateFt != nil } }
 
@@ -60,24 +96,10 @@ struct GreenView: View {
 
     // MARK: roll in time (constant slowing from the start, as on a green of the putt's speed)
 
-    private func deceleration(_ p: PhonePuttRow) -> Double {
-        RollEstimate.deceleration(stimpFt: p.stimpAtPutt ?? putt.stimpFt) / RollEstimate.metersPerFoot  // ft/s^2
-    }
+    private func roll(_ p: PhonePuttRow) -> GreenRoll? { GreenRoll(p, stimpFt: putt.stimpFt) }
 
-    /// Real roll time for the estimate, shortened (same shape) if longer than maxRollS.
-    private func duration(_ p: PhonePuttRow) -> Double {
-        guard let e = p.estimateFt, e > 0 else { return 0 }
-        return min((2 * e / deceleration(p)).squareRoot(), Self.maxRollS)
-    }
-
-    /// Ball distance (ft) at time t: d = E * (1 - (1 - t/T)^2), i.e. even slowing to a stop at E.
-    private func ballFt(_ p: PhonePuttRow, now: Date) -> Double {
-        guard let e = p.estimateFt else { return 0 }
-        let T = duration(p)
-        guard T > 0 else { return e }
-        let u = min(max(now.timeIntervalSince(rollStart) / T, 0), 1)
-        return e * (1 - (1 - u) * (1 - u))
-    }
+    /// Whole animation time (roll, and the drop when holed).
+    private func duration(_ p: PhonePuttRow) -> Double { roll(p)?.endS ?? 0 }
 
     // MARK: drawing
 
@@ -160,15 +182,27 @@ struct GreenView: View {
         ctx.fill(flag, with: .color(Color(red: 1.0, green: 0.82, blue: 0.1)))
 
         // Ball: rolled path, shadow, ball. Before the first putt it waits at the start.
-        let z = shown.map { ballFt($0, now: now) } ?? 0
+        let rl = shown.flatMap { roll($0) }
+        let t = now.timeIntervalSince(rollStart)
+        var z = rl?.ft(at: t) ?? 0
+        // Holed: from reaching the cup, the ball slides to its centre, sinks and shrinks out of sight.
+        var drop = 0.0
+        if let rl, rl.holed, t >= rl.reachS {
+            drop = min((t - rl.reachS) / GreenRoll.dropS, 1)
+            z = z + (target - z) * drop
+        }
         if z > 0.05 {
             var trail = Path(); trail.move(to: cam.p(0, 0)); trail.addLine(to: cam.p(0, z))
             ctx.stroke(trail, with: .color(.white.opacity(0.22)), style: StrokeStyle(lineWidth: 2, dash: [4, 6]))
         }
         let s = cam.scale(z)
-        let c = cam.p(0, z, Self.ballR)
-        ctx.fill(ellipse(cam, z: z + 0.03, r: Self.ballR * 1.1, x: 0.04), with: .color(.black.opacity(0.3)))
-        let r = max(Self.ballR * s, 3)
+        if drop >= 1 { return }  // in the cup
+        let c = cam.p(0, z, Self.ballR * (1 - 2.2 * drop))
+        if drop == 0 {
+            ctx.fill(ellipse(cam, z: z + 0.03, r: Self.ballR * 1.1, x: 0.04), with: .color(.black.opacity(0.3)))
+        }
+        let r = max(Self.ballR * s, 3) * (1 - 0.55 * drop)
+        ctx.opacity = 1 - drop * drop
         ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)),
                  with: .radialGradient(Gradient(colors: [.white, Color(white: 0.78)]),
                                        center: CGPoint(x: c.x - r * 0.35, y: c.y - r * 0.35), startRadius: 0, endRadius: r * 1.4))
@@ -193,6 +227,9 @@ struct GreenView: View {
                 Text(String(format: "Target %.1f ft", putt.targetFt))
                     .font(.headline.monospacedDigit())
                 if let p = shown, let e = p.estimateFt, !animating {
+                    if roll(p)?.holed == true {
+                        Text("In the cup!").font(.headline).foregroundStyle(.white)
+                    }
                     Text(p.tier?.name ?? "").font(.title.bold()).foregroundStyle(tierColor(p.tier))
                     Text(String(format: "%.1f ft · estimated roll", e)).font(.callout.monospacedDigit())
                 }

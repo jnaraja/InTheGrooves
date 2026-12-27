@@ -2,8 +2,9 @@ import AVFoundation
 import SwiftUI
 import UIKit
 
-/// Live picture from the capture session. Rotated for the screen only (iOS 17 rotation coordinator);
-/// recordings keep the sensor's own landscape orientation, like Groove Lab's.
+/// Live picture from the capture session, shown exactly as recorded: the sensor's own landscape orientation, like
+/// the recordings and the calibration. (Until 2026-12-26 it followed the horizon via the rotation coordinator; with
+/// the phone pointing down that turned the picture sideways or upside down and wasted the small Dance Floor window.)
 struct CameraPreview: UIViewRepresentable {
     let session: AVCaptureSession
     let device: AVCaptureDevice?
@@ -17,8 +18,6 @@ struct CameraPreview: UIViewRepresentable {
     final class PreviewView: UIView {
         override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
         var previewLayer: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
-        var coordinator: AVCaptureDevice.RotationCoordinator?
-        var observation: NSKeyValueObservation?
         let arrow = CAShapeLayer()
         var arrowTowardRight: Bool?
         var arrowY: CGFloat = 0.5
@@ -34,6 +33,7 @@ struct CameraPreview: UIViewRepresentable {
 
         override func layoutSubviews() {
             super.layoutSubviews()
+            follow(nil)
             drawArrow()
         }
 
@@ -56,15 +56,8 @@ struct CameraPreview: UIViewRepresentable {
         }
 
         func follow(_ device: AVCaptureDevice?) {
-            guard let device, coordinator?.device != device else { return }
-            observation = nil
-            let c = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: previewLayer)
-            coordinator = c
-            apply(c.videoRotationAngleForHorizonLevelPreview)
-            observation = c.observe(\.videoRotationAngleForHorizonLevelPreview, options: [.new]) { [weak self] c, _ in
-                let angle = c.videoRotationAngleForHorizonLevelPreview
-                DispatchQueue.main.async { self?.apply(angle) }
-            }
+            // The connection can be replaced when the camera (re)starts: keep it at the recording's orientation.
+            if let conn = previewLayer.connection, conn.videoRotationAngle != 0 { apply(0) }
         }
 
         private func apply(_ angle: CGFloat) {

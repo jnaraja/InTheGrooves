@@ -470,6 +470,14 @@
   the line. Redraws only while the ball rolls (a busy screen was a suspect for camera drops: to be checked on the
   phone). Simulator-only demo: launch argument `-greenDemo <ft>` (layout check; not compiled for the phone).
   Simulator screenshots: 5.2 ft and 7.3 ft demo putts on a 6 ft target ended In the Pocket and On Beat.
+- 2026-12-26: M11 green, round 2 (built; Simulator only, not run on the phone). From Jonathan's first look on the
+  phone: (1) the small camera window showed the mat as a tall picture inside a wide box: the preview no longer
+  follows the horizon (rotation coordinator removed) and is shown exactly as recorded (landscape, like the clips and
+  calibration); the arrow is still drawn in recording coordinates. (2) Ball drops into the cup with a synthesized
+  cup sound (two knocks and a rattle). Rule (display only, score unchanged): drops if the estimated roll ends from
+  the cup's front edge to 17 in past (a published putting guideline, not measured). App GreenRoll (shared timing):
+  the result sound now plays when the drawn ball stops or drops, not when the putt is timed. Simulator: a 6.4 ft
+  demo on a 6 ft target reached the cup, dropped, showed "In the cup!" and Perfect Pitch. Sounds not heard yet.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
