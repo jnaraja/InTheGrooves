@@ -179,6 +179,13 @@ public struct GreenSurface: Equatable {
         shapes = []; outline = []; holeU = 0; holeW = 0; turn = 0; relief = 1
     }
 
+    /// A green made of given shapes (test scenarios), in the putt's own frame: x across (+ right), z toward the hole,
+    /// hole at (0, holeM). No outline wobble.
+    public init(shapes: [Shape], holeM: Double) {
+        model = .realistic; seed = 0; severity = .medium; self.holeM = holeM; tilt = (0, 0); bumps = []
+        self.shapes = shapes; outline = []; holeU = 0; holeW = 0; turn = 0; relief = 1
+    }
+
     /// A single even slope (tests): gradient (gx, gz).
     public init(plane gx: Double, _ gz: Double) {
         model = .classic; seed = 0; severity = .gentle; holeM = 0; tilt = (gx, gz); bumps = []

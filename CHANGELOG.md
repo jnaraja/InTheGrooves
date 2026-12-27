@@ -630,6 +630,30 @@
   20 of 20 timed putts pair with their early roll (crossings within 0.001 s). Phone build OK; not yet on the phone.
   Limits: putts timed without a 3 ft speed (stopped within 10 cm past 3 ft, or never reached it) still get a path
   from the result, which can blend; the start of the path still blends (0.6 s, while rolling) from the live route.
+- 2026-12-27: Milestone 14 started, In development: putt lifecycle and physics from the first frame (Jonathan's
+  brief on realistic putting; he chose "wait, then pure physics" and "milestone 14 first"; cup model = 15, engine
+  split and replay = 16). Audit: PuttSim already rolls by the green's gradient at a fixed 1/240 s step (slope pull
+  (5/7) g, Stimp resistance, roll-back, more break when slow); what was not physics: the drawn ball copied the mat for
+  the first ~3.3 ft and blended onto the roll; camera "new roll" events could reset an active putt; a stopped ball
+  went idle after 3 s. Built: GrooveCore PuttLifecycle (ready -> detecting -> simulating -> settling -> result ->
+  rearming; camera events and duplicate results during a putt are counted and ignored); PuttSim.sample (the picture
+  samples the fixed-step roll between steps, same at any frame rate); GreenSurface(shapes:holeM:) for named test
+  greens. App: the virtual ball waits at the start until the readout's 3 ft speed (or the result) arrives, then rolls
+  PuttSim in real time from the start line (no copying, no blend); the score is that roll; result held 5 s, then the
+  ball returns to the start. Physics debug readout (panel toggle): phase, time, distance, speed, acceleration, slope,
+  elevation, resistance/Stimp, launch source and delay. Log columns launch_delay_s, ignored_events (path_from now
+  early_3ft / result / ignored). Rules set before testing, PuttScenarioTests + PuttLifecycleTests (12 tests):
+  flat / uphill 2% / downhill 2% / uphill 4% stops within 1 mm of v^2/(2(a +/- k s)): PASS (to 0.1 mm); breaks
+  mirror exactly: PASS (+/-0.398 m); double breaker changes sideways push: PASS; symmetric ridge and valley crossed
+  stop as on flat within 1%: PASS (0.2 mm); far side of a ridge: first check FAILED as written (wanted a speed gain on a
+  4.5% ridge, where the pull 0.32 is below the resistance 0.55; my stated rule allowed "or slows less"); check
+  corrected (gentle ridge slows less: 0.231 vs 0.549; steep 12% ridge speeds up: PASS); rests inside a valley: PASS;
+  rolls back on 12%: PASS (top matches formula); energy balance on 60 generated greens within 0.5%: PASS (0.177%);
+  lifecycle (noise ignored, duplicates ignored, late result waits, no result rearms, false start): PASS.
+  GrooveCore 44 tests pass. Simulator demo (severe, 12 ft): ready -> simulating -> result (ball stays) -> ready.
+  Expected launch delay from the recorded sessions (1'->3' 0.43-0.71 s): about 0.6-1.0 s after the roll starts
+  (estimate; the phone log measures it). Phone build OK; not run on the phone. Not done in 14: cup lip-outs (15),
+  start line from the camera, Stimp/mat calibration, engine split and replay (16). The 3D camera still follows the ball.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

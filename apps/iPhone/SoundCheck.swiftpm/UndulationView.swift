@@ -498,32 +498,6 @@ final class FlowDots {
     }
 }
 
-/// The drawn ball's route while the real ball is still rolling (Jonathan, 2026-12-27: "travel the route it takes
-/// instead of a straight line"). Distance and speed come from the live ball; the green's slope bends the heading:
-/// sideways pull of a rolling ball (5/7) g dh across the line, curvature = pull / speed^2. Display only; the scored
-/// result is still PuttSim's path, which the ball blends onto when the putt is timed.
-private final class LiveRoute {
-    private(set) var x = 0.0, z = 0.0      // ft
-    private(set) var points: [(Double, Double)] = [(0, 0)]
-    private var heading = 0.0, s = 0.0
-
-    func reset(aim: Double) { x = 0; z = 0; heading = aim; s = 0; points = [(0, 0)] }
-
-    /// Move along to distance `to` (ft) at speed `v` (ft/s).
-    func advance(_ L: GreenLayout, to: Double, v: Double) {
-        let g = 9.81 / 0.3048, vv = max(v, 0.5)     // ft/s^2; floor keeps a near-stopped reading from spinning it
-        while s < to - 1e-9 {
-            let ds = min(0.05, to - s)
-            let grad = L.surface.gradient(x / GreenLayout.ftPerM, z / GreenLayout.ftPerM)
-            // Unit side direction (d heading moves the ball this way): (cos, -sin).
-            let pull = -(5.0 / 7.0) * g * (grad.0 * cos(heading) - grad.1 * sin(heading))
-            heading += pull / (vv * vv) * ds
-            x += sin(heading) * ds; z += cos(heading) * ds; s += ds
-            if let last = points.last, hypot(x - last.0, z - last.1) > 0.1 { points.append((x, z)) }
-        }
-    }
-}
-
 /// Positions the ball was drawn at during one putt (ft), for the dashed trail.
 private final class DrawnTrail {
     private(set) var points: [(Double, Double)] = []
@@ -542,26 +516,15 @@ struct UndulationView: View {
     @AppStorage("green3D") private var use3D = false                 // milestone 13 (test)
     @AppStorage("contourBoost") private var contourBoost = false     // 3D only: heights x3, display only
 
-    private enum Mode {
-        case idle
-        case live
-        case carry(s0: Double, v0: Double, t0: Date)
-        /// The putt's simulated path, started from the live speed at 3 ft before the scored result arrives.
-        case preview(path: [(Double, Double)], cum: [Double], i0: Int, t0: Date, off: (Double, Double))
-        case final(row: PhonePuttRow, cum: [Double], i0: Int, t0: Date, speedup: Double, off: (Double, Double))
-    }
-    @State private var mode: Mode = .idle
-    @State private var animating = false
+    @AppStorage("physicsDebug") private var physicsDebug = false     // milestone 14: developer readout
     @State private var dots = FlowDots()
-    @State private var route = LiveRoute()
     @State private var trail = DrawnTrail()
+    @State private var trailFor = 0
+    private var animating: Bool { putt.virtualPutt != nil }
 
     private static let ballR = 0.07
-    private static let maxPlayS = 8.0
-    private static let blendS = 0.6   // s to slide from the live route onto the simulated path
 
     private var latest: PhonePuttRow? { putt.putts.first { $0.speedMps != nil && $0.estimateFt != nil && $0.undulation } }
-    private var greenDecel: Double { RollEstimate.deceleration(stimpFt: putt.stimpFt) / RollEstimate.metersPerFoot }
     private var layout: GreenLayout { GreenLayout(surface: putt.surface, target: putt.targetFt) }
 
     var body: some View {
@@ -598,48 +561,14 @@ struct UndulationView: View {
             let args = ProcessInfo.processInfo.arguments
             if let i = args.firstIndex(of: "-undulationDemo"), i + 1 < args.count, let e = Double(args[i + 1]) {
                 if let j = args.firstIndex(of: "-aimDeg"), j + 1 < args.count, let d = Double(args[j + 1]) { putt.aimRad = d * .pi / 180 }
-                let a = RollEstimate.deceleration(stimpFt: putt.stimpFt), holeM = putt.targetFt * 0.3048
-                let sim = PuttSim.roll(on: putt.surface, speed: (2 * a * e * 0.3048).squareRoot(), aim: putt.aimRad,
-                                       rollDecel: a, holeM: holeM)
-                var p = PhonePuttRow(when: Date(), timeText: "", speedText: "")
-                p.speedMps = 1; p.estimateFt = e; p.targetFt = putt.targetFt; p.undulation = true; p.simPath = sim.path
-                p.holed = sim.holed; p.fromHoleFt = sim.holed ? 0 : hypot(sim.end.0, sim.end.1 - holeM) / 0.3048
-                p.tier = GrooveTier.forMiss(ft: p.fromHoleFt ?? 0)
-                if let k = args.firstIndex(of: "-liveSeconds"), k + 1 < args.count, let ls = Double(args[k + 1]) {
-                    // Also play the rolling part first, as if the live ball were carried, then the timed result.
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                        route.reset(aim: putt.aimRad); animating = true
-                        mode = .carry(s0: 0, v0: (2 * greenDecel * e).squareRoot(), t0: Date())
-                    }
-                    if args.contains("-preview3ft") {   // the early path at 3 ft, as the live ball does on the phone
-                        let v0 = (2 * greenDecel * e).squareRoot(), a = greenDecel
-                        let t3 = (v0 - (max(v0 * v0 - 2 * a * 3, 0)).squareRoot()) / a
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 1 + t3) { startPreview(ft: 3, path: p.simPath) }
-                    }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1 + ls) { finish(with: p) }
-                } else {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { finish(with: p) }
-                }
+                var rs = 2.0
+                if let k = args.firstIndex(of: "-liveSeconds"), k + 1 < args.count, let ls = Double(args[k + 1]) { rs = ls }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { putt.demoPutt(estimateFt: e, resultS: rs) }
             }
             #endif
         }
         .onDisappear { putt.greenShowing = false }
-        .onChange(of: live.rollID) { _, _ in route.reset(aim: putt.aimRad); trail.reset(); mode = .live; animating = true }
-        .onChange(of: putt.speedAt3ID) { _, _ in if let e = putt.earlyRoll { startPreview(ft: live.ft, path: e.path) } }
-        .onChange(of: live.endID) { _, _ in
-            guard case .live = mode else { return }
-            let t0 = Date()
-            mode = .carry(s0: live.endFt, v0: live.endSpeedFtS, t0: t0)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 15) {   // was 3 s: a later result replayed from the start
-                if case .carry(_, _, let t) = mode, t == t0 { mode = .idle; animating = false }
-            }
-        }
-        .onChange(of: latest?.id) { _, _ in
-            if let p = latest, p.undulation { finish(with: p) }
-        }
-        .onChange(of: putt.targetFt) { _, _ in mode = .idle; animating = false }
-        .onChange(of: putt.greenSeed) { _, _ in mode = .idle; animating = false }
-        .onChange(of: putt.severity) { _, _ in mode = .idle; animating = false }
+        .overlay(alignment: .bottomLeading) { if physicsDebug { debugPanel } }
     }
 
     // MARK: aim
@@ -652,116 +581,41 @@ struct UndulationView: View {
 
     // MARK: motion
 
-    /// Speed (ft/s) behind `straightS`.
-    private func straightV(_ now: Date) -> Double {
-        switch mode {
-        case .live: return live.speedFtS
-        case .carry(_, let v0, let t0): return max(v0 - greenDecel * max(now.timeIntervalSince(t0), 0), 0)
-        default: return 0
-        }
-    }
-
-    /// Distance rolled before the timed result (live, then carried at the green's slowing).
-    private func straightS(_ now: Date) -> Double {
-        switch mode {
-        case .live: return live.ft
-        case .carry(let s0, let v0, let t0):
-            let a = greenDecel, t = min(now.timeIntervalSince(t0), a > 0 ? v0 / a : 0)
-            return s0 + v0 * t - a * t * t / 2
-        default: return 0
-        }
-    }
-
-    /// The readout measured the speed at 3 ft (~0.1 s after the ball passed it): play the putt's roll on the green
-    /// from where the drawn ball is.
-    /// `ft`: how far the drawn ball has rolled now; `path`: the putt's roll on the green (PuttLabModel.earlyRoll),
-    /// which the score also uses, so the ball stays where this path ends.
-    private func startPreview(ft: Double, path: [(Double, Double)]) {
-        switch mode { case .live, .carry: break; default: return }
-        let now = Date()
-        let cur = ball(now)
-        let m = 0.3048
-        let sNowM = max(ft, 3) * m
-        let sim = (path: path, holed: false)
-        guard sim.path.count > 1 else { return }
-        var cum = [0.0]
-        for i in 1..<sim.path.count {
-            cum.append(cum[i - 1] + hypot(sim.path[i].0 - sim.path[i - 1].0, sim.path[i].1 - sim.path[i - 1].1))
-        }
-        let i0 = cum.firstIndex { $0 >= sNowM } ?? (cum.count - 1)
-        let q = sim.path[i0]
-        mode = .preview(path: sim.path, cum: cum, i0: i0, t0: now, off: (cur.x - q.0 / m, cur.z - q.1 / m))
-        animating = true
-        // No scored result (e.g. not a free roll): clear 15 s after the ball stops. (Was 3 s: a result arriving later
-        // found the green idle and replayed the putt from the start.)
-        let wait = Double(sim.path.count - i0) * PuttSim.dt + 15
-        DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
-            if case .preview(_, _, _, let t, _) = mode, t == now { mode = .idle; animating = false }
-        }
-    }
-
-    /// The timed putt arrived: play its simulated path from where the drawn ball already is (same distance rolled).
-    private func finish(with p: PhonePuttRow) {
-        guard p.simPath.count > 1 else { return }
-        let now = Date()
-        let cur = ball(now)                 // where the ball is drawn now (ft)
-        var sNow = 0.0, off = (0.0, 0.0)
-        switch mode {
-        case .live, .carry:
-            sNow = straightS(now) * 0.3048   // m
-        case .preview(let path, let cum, let j0, let t0, _):
-            sNow = cum[min(j0 + Int(max(now.timeIntervalSince(t0), 0) / PuttSim.dt), path.count - 1)]
-        default: route.reset(aim: putt.aimRad); trail.reset()
-        }
-        var cum = [0.0]
-        for i in 1..<p.simPath.count {
-            let a = p.simPath[i - 1], b = p.simPath[i]
-            cum.append(cum[i - 1] + hypot(b.0 - a.0, b.1 - a.1))
-        }
-        let i0 = cum.firstIndex { $0 >= sNow } ?? (cum.count - 1)
-        if sNow > 0 {   // where the drawn ball is vs the simulated path at the same distance: faded out
-            let q = p.simPath[i0]
-            off = (cur.x - q.0 / 0.3048, cur.z - q.1 / 0.3048)
-        }
-        let remaining = Double(cum.count - 1 - i0) * PuttSim.dt
-        let speedup = max(1, remaining / Self.maxPlayS)
-        mode = .final(row: p, cum: cum, i0: i0, t0: now, speedup: speedup, off: off)
-        animating = true
-        let end = remaining / speedup + (p.holed ? GreenRoll.dropS : 0)
-        let id = p.id
-        DispatchQueue.main.asyncAfter(deadline: .now() + end + 0.05) {
-            guard case .final(let q, _, _, _, _, _) = mode, q.id == id else { return }
-            animating = false
-            putt.playArrival(p, cup: p.holed)
-        }
-    }
-
-    /// Ball position (ft) and how far into the cup drop (0...1).
+    /// Ball position (ft) and how far into the cup drop (0...1): the virtual putt's fixed-step roll, sampled between
+    /// steps at the frame's time (Groove Render draws; it never moves the ball itself). At the start before a launch.
     private func ball(_ now: Date) -> (x: Double, z: Double, drop: Double) {
-        switch mode {
-        case .idle: return (0, 0, 0)
-        case .live, .carry:
-            route.advance(layout, to: straightS(now), v: straightV(now))
-            return (route.x, route.z, 0)
-        case .preview(let path, _, let i0, let t0, let off):
-            let real = max(now.timeIntervalSince(t0), 0)
-            let i = min(i0 + Int(real / PuttSim.dt), path.count - 1)
-            let k = max(1 - real / Self.blendS, 0)
-            return (path[i].0 / 0.3048 + off.0 * k, path[i].1 / 0.3048 + off.1 * k, 0)
-        case .final(let row, _, let i0, let t0, let speedup, let off):
-            let real = max(now.timeIntervalSince(t0), 0)  // the timeline's date can be just before t0
-            let t = real * speedup
-            let k = max(1 - real / Self.blendS, 0)
-            let i = min(i0 + Int(t / PuttSim.dt), row.simPath.count - 1)
-            let p = row.simPath[i]
-            var drop = 0.0
-            if row.holed, i == row.simPath.count - 1 {
-                let tEnd = Double(row.simPath.count - 1 - i0) * PuttSim.dt
-                drop = min(max((t - tEnd) / speedup / GreenRoll.dropS, 0), 1)
+        guard let vp = putt.virtualPutt else { return (0, 0, 0) }
+        let t = now.timeIntervalSince(vp.launchedAt)
+        let s = PuttSim.sample(vp.path, at: t)
+        let drop = vp.holed ? min(max((t - vp.duration) / GreenRoll.dropS, 0), 1) : 0
+        return (s.x / 0.3048, s.z / 0.3048, drop)
+    }
+
+    /// Developer readout (milestone 14): the physics state under the ball now.
+    private var debugPanel: some View {
+        TimelineView(.animation(minimumInterval: 1 / 15)) { tl in
+            let vp = putt.virtualPutt, a = RollEstimate.deceleration(stimpFt: putt.stimpFt)
+            let t = vp.map { max(tl.date.timeIntervalSince($0.launchedAt), 0) } ?? 0
+            let s = vp.map { PuttSim.sample($0.path, at: t) }
+            let x = s?.x ?? 0, z = s?.z ?? 0, srf = putt.surface
+            let g = srf.gradient(x, z)
+            let slope = 100 * (g.0 * g.0 + g.1 * g.1).squareRoot()
+            let elev = (srf.height(x, z) - srf.height(0, 0)) * 1000
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Physics · \(putt.lifecyclePhase.rawValue)").bold()
+                Text(String(format: "t %.2f s   dist %.2f m (%.1f ft)", min(t, vp?.duration ?? 0), s?.distance ?? 0, (s?.distance ?? 0) / 0.3048))
+                Text(String(format: "speed %.2f m/s   accel %+.2f m/s²", s?.speed ?? 0, s?.accel ?? 0))
+                Text(String(format: "slope %.1f%%   elevation %+.0f mm", slope, elev))
+                Text(String(format: "resistance %.3f m/s² (Stimp %.1f)", a, putt.stimpFt))
+                if let vp { Text(String(format: "from %@%@", vp.source, vp.launchDelayS.map { String(format: ", launched %.2f s after roll", $0) } ?? "")) }
             }
-            let ft = 1 / 0.3048
-            return (p.0 * ft + off.0 * k, p.1 * ft + off.1 * k, drop)
+            .font(.caption2.monospacedDigit())
+            .foregroundStyle(.white)
+            .padding(8)
+            .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 8))
+            .padding(.leading, 10).padding(.bottom, 150)
         }
+        .allowsHitTesting(false)
     }
 
     private func drawMoving(_ ctx: inout GraphicsContext, _ size: CGSize, now: Date) {
@@ -777,11 +631,12 @@ struct UndulationView: View {
                          with: .color(tint.opacity(0.75 * max(fade, 0))))
             }
         }
-        // Path rolled so far (final mode), then the ball.
+        // Path rolled so far, then the ball.
         let b = ball(now)
         // Trail: exactly where the ball has been drawn this putt (live route, early path, scored path).
         var path = Path()
-        if case .idle = mode {} else {
+        if let vp = putt.virtualPutt {
+            if trailFor != vp.id { trail.reset(); DispatchQueue.main.async { trailFor = vp.id } }
             trail.add(b.x, b.z)
             for (i, q) in trail.points.enumerated() {
                 let pt = cam.p(q.0, q.1, L.y(q.0, q.1) + 0.02)
@@ -847,13 +702,15 @@ struct UndulationView: View {
             Text(String(format: "Hole %.1f ft · %@ green", putt.targetFt, putt.severity.rawValue))
                 .font(.headline.monospacedDigit())
             Text(aimText).font(.callout.monospacedDigit())
-            if case .final(let row, _, _, _, _, _) = mode, !animating {
+            if putt.lifecyclePhase == .result || putt.lifecyclePhase == .rearming, let row = latest {
                 if row.holed { Text("In the cup!").font(.headline) }
                 Text(row.tier?.name ?? "").font(.title.bold()).foregroundStyle(tierColor(row.tier))
                 if !row.holed, let d = row.fromHoleFt {
                     Text(String(format: "%.1f ft from the hole · simulated roll", d)).font(.callout.monospacedDigit())
                 }
-            } else if case .idle = mode {
+            } else if putt.lifecyclePhase == .detecting {
+                Text("Reading the putt…").font(.caption).foregroundStyle(.white.opacity(0.8))
+            } else if putt.lifecyclePhase == .ready {
                 Text("Tap the green to aim").font(.caption).foregroundStyle(.white.opacity(0.8))
             }
         }

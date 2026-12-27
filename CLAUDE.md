@@ -206,6 +206,10 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   Rules (set before testing, approved): 0 camera drops and live = live-sim within 0.2%; render fps median >= 60
   during putts, no 0.5 s under 30; memory not growing (report numbers); heat fair or better. 10-minute phone
   session with the live readout at 240 fps. Simulator only so far.
+- Milestone 14 putt lifecycle + physics from the first frame: In development (2026-12-27). GrooveCore PuttLifecycle,
+  PuttSim.sample, PuttScenarioTests; app waits for the readout's 3 ft speed then rolls PuttSim from the start line;
+  camera events ignored during a putt; Physics debug toggle. Phone rules: 0 resets of an active putt, ball never moves
+  after stopping on timed putts; launch delay reported (log launch_delay_s). Next: 15 cup model, 16 engine split/replay.
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
 packages/GrooveCore (Swift core), apps/GrooveLab (Mac lab app; iOS later), docs/.

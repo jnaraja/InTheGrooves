@@ -15,6 +15,7 @@ struct DanceFloorPanel: View {
     @AppStorage("undulationFlowDots") private var showDots = true
     @AppStorage("green3D") private var use3D = false
     @AppStorage("contourBoost") private var contourBoost = false
+    @AppStorage("physicsDebug") private var physicsDebug = false
 
     /// Only runs that passed the 1 ft gate with a measured speed: retrieving the ball and false runs stay off the screen
     /// (they are still in the putt log).
@@ -84,6 +85,7 @@ struct DanceFloorPanel: View {
                     Toggle("Rolling dots", isOn: $showDots)
                     Toggle("3D green (test)", isOn: $use3D)
                     if use3D { Toggle("Exaggerate contours ×3 (display only)", isOn: $contourBoost) }
+                    Toggle("Physics debug", isOn: $physicsDebug)
                 }
                 .font(.callout)
                 Text("Tap the green to aim. The ball starts on your aim (the camera measures speed, not the start line).")

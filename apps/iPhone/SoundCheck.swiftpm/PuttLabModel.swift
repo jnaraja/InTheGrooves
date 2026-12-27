@@ -18,6 +18,9 @@ struct PhonePuttRow: Identifiable {
     /// "result": rolled again from the result) and that early speed (m/s), for the log.
     var pathFrom: String? = nil
     var earlySpeed3Mps: Double? = nil
+    /// Milestone 14: seconds from the camera seeing the roll start to the virtual launch; camera events ignored so far.
+    var launchDelayS: Double? = nil
+    var ignoredEvents: Int? = nil
     /// Target game (Milestone 11): estimated roll (ft) at the green speed then set, the target, the result.
     var estimateFt: Double? = nil
     var targetFt: Double? = nil
@@ -63,28 +66,102 @@ final class PuttLabModel: ObservableObject {
     @Published var logURL: URL?
     /// Dance Floor target game (Milestone 11).
     @Published var targetFt = UserDefaults.standard.object(forKey: "targetFt") as? Double ?? 6 {
-        didSet { UserDefaults.standard.set(targetFt, forKey: "targetFt"); aimRad = 0 }  // a new hole: aim straight again
+        didSet { UserDefaults.standard.set(targetFt, forKey: "targetFt"); aimRad = 0; resetPutt() }  // a new hole: aim straight again
     }
     /// Undulation (Milestone 12): mode, the green (seed + severity) and the aim (radians from the hole, + = right).
     @Published var greenMode = GreenMode(rawValue: UserDefaults.standard.string(forKey: "greenMode") ?? "") ?? .flat {
-        didSet { UserDefaults.standard.set(greenMode.rawValue, forKey: "greenMode") }
+        didSet { UserDefaults.standard.set(greenMode.rawValue, forKey: "greenMode"); resetPutt() }
     }
     @Published var severity = GreenSurface.Severity(rawValue: UserDefaults.standard.string(forKey: "greenSeverity") ?? "") ?? .medium {
-        didSet { UserDefaults.standard.set(severity.rawValue, forKey: "greenSeverity"); aimRad = 0 }
+        didSet { UserDefaults.standard.set(severity.rawValue, forKey: "greenSeverity"); aimRad = 0; resetPutt() }
     }
     @Published var greenSeed = UInt64(UserDefaults.standard.integer(forKey: "greenSeed")) {
-        didSet { UserDefaults.standard.set(Int(truncatingIfNeeded: greenSeed), forKey: "greenSeed"); aimRad = 0 }
+        didSet { UserDefaults.standard.set(Int(truncatingIfNeeded: greenSeed), forKey: "greenSeed"); aimRad = 0; resetPutt() }
     }
     @Published var aimRad = 0.0
-    /// The readout's speed at 3 ft (m/s), ~0.1 s after the ball passes 3 ft: the same number the scored result uses.
-    /// The green starts the putt's path from it (2026-12-27 "snap_right": an earlier, different speed made the drawn
-    /// ball stop in one place and slide to the scored stop when the result came).
-    @Published private(set) var speedAt3ID = 0
-    /// The putt's roll on the green, started from the early 3 ft speed (2026-12-27, "snaps left after the putt"):
-    /// the drawn ball plays this path, and the score uses it too when the result's 3 ft speed agrees (same
-    /// crossing, within 2%), so the ball rolls once and stays where it stops.
-    struct EarlyRoll { let speedMps, crossingS, estimateM, aimRad, holeM: Double; let path: [(Double, Double)]; let holed: Bool }
-    private(set) var earlyRoll: EarlyRoll?
+    /// Milestone 14 (Jonathan, 2026-12-27): one virtual putt at a time. Groove Vision starts it (the readout's speed
+    /// at 3 ft, ~0.1 s after the ball passes 3 ft, or the scored result if that comes first); Groove Physics (PuttSim)
+    /// rolls it from the start line; the green only draws it. Camera events during it are ignored (PuttLifecycle).
+    struct VirtualPutt: Equatable {
+        let id: Int
+        let path: [(Double, Double)]      // m, every PuttSim.dt from the launch
+        let holed: Bool
+        let launchedAt: Date
+        let launchDelayS: Double?         // from the camera seeing the roll start to the launch
+        let source: String                // "early_3ft" or "result"
+        let speed3Mps: Double?
+        var duration: Double { Double(max(path.count - 1, 0)) * PuttSim.dt }
+        static func == (a: Self, b: Self) -> Bool { a.id == b.id }
+    }
+    @Published private(set) var virtualPutt: VirtualPutt?
+    @Published private(set) var lifecyclePhase: PuttPhase = .ready
+    private var lifecycle = PuttLifecycle()
+    private var virtualCount = 0
+    private var cameraRollAt: Date?
+    private var lastLiveRoll = 0
+    private var lifecycleTimer: Timer?
+    private var pendingArrival: PhonePuttRow?
+    private static func clock(_ d: Date = Date()) -> Double { d.timeIntervalSinceReferenceDate }
+
+    /// Back to ready (new hole, green, severity or mode): no putt in flight.
+    func resetPutt() {
+        lifecycle.reset(now: Self.clock()); virtualPutt = nil; pendingArrival = nil; lifecyclePhase = .ready
+    }
+
+    private func tickLifecycle() {
+        let before = lifecycle.phase
+        lifecycle.tick(now: Self.clock())
+        guard lifecycle.phase != before else { return }
+        lifecyclePhase = lifecycle.phase
+        if lifecycle.phase == .result, let row = pendingArrival {      // ball stopped (or in the cup) and scored
+            pendingArrival = nil
+            if greenShowing { playArrival(row, cup: row.holed) }
+        }
+        if lifecycle.phase == .ready { virtualPutt = nil }               // rearmed: ball back at the start
+    }
+
+    /// Launch the virtual putt from a speed at 3 ft (m/s). Returns it, or nil if a putt is already active.
+    private func launch(speed3Mps v: Double?, estimateM m: Double, crossingS: Double?, source: String) -> VirtualPutt? {
+        let a = RollEstimate.deceleration(stimpFt: stimpFt), holeM = targetFt * RollEstimate.metersPerFoot
+        let sim = PuttSim.roll(on: surface, speed: (2 * a * m).squareRoot(), aim: aimRad, rollDecel: a, holeM: holeM)
+        let now = Date()
+        guard lifecycle.launch(crossingS: crossingS, durationS: sim.duration, now: Self.clock(now)) else { return nil }
+        virtualCount += 1
+        let vp = VirtualPutt(id: virtualCount, path: sim.path, holed: sim.holed, launchedAt: now,
+                             launchDelayS: cameraRollAt.map { now.timeIntervalSince($0) }, source: source, speed3Mps: v)
+        virtualPutt = vp
+        lifecyclePhase = lifecycle.phase
+        return vp
+    }
+
+    #if targetEnvironment(simulator)
+    /// Simulator only (no camera): launch a made-up putt of flat estimate `ft`, scored like a real one after `resultS`.
+    /// Never on a phone; not logged.
+    func demoPutt(estimateFt ft: Double, resultS: Double) {
+        let m = ft * RollEstimate.metersPerFoot
+        cameraRollStarted(); cameraRollAt = Date()
+        guard let vp = launch(speed3Mps: nil, estimateM: m, crossingS: nil, source: "demo") else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + resultS) { [self] in
+            guard lifecycle.resultArrived(crossingS: nil, now: Self.clock()) == .sameAsLaunch else { return }
+            let holeM = targetFt * RollEstimate.metersPerFoot, end = vp.path.last ?? (0, 0)
+            var row = PhonePuttRow(when: Date(), timeText: "demo", speedText: "demo")
+            row.speedMps = 1; row.estimateFt = ft; row.targetFt = targetFt; row.undulation = true; row.simPath = vp.path
+            row.holed = vp.holed; row.fromHoleFt = vp.holed ? 0 : hypot(end.0, end.1 - holeM) / RollEstimate.metersPerFoot
+            row.tier = GrooveTier.forMiss(ft: row.fromHoleFt ?? 0); row.pathFrom = "demo"
+            putts.insert(row, at: 0)
+            lifecyclePhase = lifecycle.phase
+        }
+    }
+    #endif
+
+    private func cameraRollStarted() {
+        guard greenMode == .undulation else { return }
+        let wasReady = lifecycle.phase == .ready || lifecycle.phase == .detecting
+        lifecycle.cameraRollStarted(now: Self.clock())
+        if wasReady { cameraRollAt = Date() }
+        lifecyclePhase = lifecycle.phase
+    }
+
     /// Realistic greens (2026-12-27): the whole green; the hole is cut for this putt's distance (same seed = same
     /// green, a new distance cuts a new hole). Cached: placing the hole takes a few hundred tries.
     var surface: GreenSurface {
@@ -130,7 +207,17 @@ final class PuttLabModel: ObservableObject {
         timer.onLastGateSpeed = { [weak self] v, tc in
             DispatchQueue.main.async { self?.startEarlyRoll(speedMps: v, crossingS: tc) }
         }
-        timer.onBall = { [weak self] pts, px in DispatchQueue.main.async { self?.live.add(pts: pts, pixel: px) } }
+        timer.onBall = { [weak self] pts, px in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.live.add(pts: pts, pixel: px)
+                if self.live.rollID != self.lastLiveRoll { self.lastLiveRoll = self.live.rollID; self.cameraRollStarted() }
+            }
+        }
+        lifecycle.resultHoldS = 5          // the ball sits where it stopped this long before rearming
+        lifecycleTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tickLifecycle() }
+        }
         if let name = UserDefaults.standard.string(forKey: "calibrationFile") {
             load(Self.calFolder.appendingPathComponent(name))
         }
@@ -288,10 +375,7 @@ final class PuttLabModel: ObservableObject {
         guard greenMode == .undulation,
               let m = RollEstimate.distanceFromStartM(speedAtFirstMps: nil, speedAtSecondMps: v,
                                                       deceleration: RollEstimate.deceleration(stimpFt: stimpFt)) else { return }
-        let a = RollEstimate.deceleration(stimpFt: stimpFt), holeM = targetFt * RollEstimate.metersPerFoot
-        let sim = PuttSim.roll(on: surface, speed: (2 * a * m).squareRoot(), aim: aimRad, rollDecel: a, holeM: holeM)
-        earlyRoll = EarlyRoll(speedMps: v, crossingS: tc, estimateM: m, aimRad: aimRad, holeM: holeM, path: sim.path, holed: sim.holed)
-        speedAt3ID += 1
+        _ = launch(speed3Mps: v, estimateM: m, crossingS: tc, source: "early_3ft")
     }
 
     private func record(_ r: GateResult) {
@@ -308,23 +392,30 @@ final class PuttLabModel: ObservableObject {
             let est = m / RollEstimate.metersPerFoot
             row.estimateFt = est; row.targetFt = targetFt; row.stimpAtPutt = stimpFt
             if greenMode == .undulation {
-                // Launch speed that rolls the flat estimate on a flat green, rolled on the set green along the aim.
-                let a = RollEstimate.deceleration(stimpFt: stimpFt), holeM = targetFt * RollEstimate.metersPerFoot
-                var path: [(Double, Double)], holed: Bool
-                // The roll the ball already showed, if it is this putt's (same 3 ft crossing) and its speed agrees.
-                if let e = earlyRoll, let v2 = r.speedAtSecond, let tc = r.crossings[r.gatesMm.last ?? 0],
-                   abs(tc - e.crossingS) < 0.02, abs(e.speedMps / v2 - 1) < 0.02, e.aimRad == aimRad, e.holeM == holeM {
-                    path = e.path; holed = e.holed; row.pathFrom = "early_3ft"; row.earlySpeed3Mps = e.speedMps
-                } else {
-                    let sim = PuttSim.roll(on: surface, speed: (2 * a * m).squareRoot(), aim: aimRad, rollDecel: a, holeM: holeM)
-                    path = sim.path; holed = sim.holed; row.pathFrom = "result"; row.earlySpeed3Mps = earlyRoll?.speedMps
+                // The putt the ball is rolling (launched at 3 ft), or launch it now (no 3 ft speed came first).
+                // Another run's result during a putt is logged but neither scored nor shown (PuttLifecycle).
+                let holeM = targetFt * RollEstimate.metersPerFoot
+                let use = lifecycle.resultArrived(crossingS: r.crossings[g2], now: Self.clock())
+                var vp: VirtualPutt?
+                switch use {
+                case .sameAsLaunch: vp = virtualPutt
+                case .launchNow: vp = launch(speed3Mps: r.speedAtSecond, estimateM: m, crossingS: r.crossings[g2], source: "result")
+                case .ignored: vp = nil
                 }
-                earlyRoll = nil
-                let end = path.last ?? (0, 0)
-                let d = holed ? 0 : hypot(end.0, end.1 - holeM) / RollEstimate.metersPerFoot
-                row.undulation = true; row.aimRad = aimRad; row.simPath = path; row.holed = holed
-                row.fromHoleFt = d
-                row.tier = game.add(distanceFromHoleFt: d)
+                lifecyclePhase = lifecycle.phase
+                if let vp {
+                    let end = vp.path.last ?? (0, 0)
+                    let d = vp.holed ? 0 : hypot(end.0, end.1 - holeM) / RollEstimate.metersPerFoot
+                    row.undulation = true; row.aimRad = aimRad; row.simPath = vp.path; row.holed = vp.holed
+                    row.fromHoleFt = d; row.pathFrom = vp.source; row.earlySpeed3Mps = vp.source == "early_3ft" ? vp.speed3Mps : nil
+                    row.launchDelayS = vp.launchDelayS
+                    row.tier = game.add(distanceFromHoleFt: d)
+                    if lifecycle.phase == .result { if greenShowing { playArrival(row, cup: row.holed) } }
+                    else { pendingArrival = row }
+                } else {
+                    row.pathFrom = "ignored"; row.speedMps = nil          // not shown, not scored
+                }
+                row.ignoredEvents = lifecycle.ignored
             } else {
                 let res = game.add(estimateFt: est, targetFt: targetFt)
                 row.tier = res.tier; row.missFt = res.missFt
@@ -360,7 +451,8 @@ final class PuttLabModel: ObservableObject {
         cols += [UserDefaults.standard.bool(forKey: "green3D") && greenMode == .undulation ? "3d" : "2d",
                  stats.map { String(format: "%.1f", $0.median) } ?? "", stats.map { String(format: "%.1f", $0.low) } ?? "",
                  RenderStats.memoryMB().map { String(format: "%.0f", $0) } ?? "",
-                 row.undulation ? "realistic" : "", row.pathFrom ?? "", f(row.earlySpeed3Mps)]
+                 row.undulation ? "realistic" : "", row.pathFrom ?? "", f(row.earlySpeed3Mps),
+                 f(row.launchDelayS), row.ignoredEvents.map { "\($0)" } ?? ""]
         let line = cols.joined(separator: ",")
         let header = Self.logHeader
         if !FileManager.default.fileExists(atPath: url.path) {
@@ -374,5 +466,5 @@ final class PuttLabModel: ObservableObject {
     static let logHeader = "wall_time,first_frame,last_frame,start_x_mm,start_y_mm,cross_1ft_s,cross_3ft_s,time_1to3_s,speed_at_1ft_mps,travel_mm,toward,calibration,skipped_so_far"
         + ",search_mean_ms,search_max_ms,camera_drops,drops_late,drops_out_of_buffers,drops_other,thermal_state,speed_at_3ft_mps,stimp_ft,target_ft,estimate_ft,points"
         + ",mode,green_seed,severity,aim_deg,end_x_ft,end_z_ft,holed,from_hole_ft"
-        + ",green_view,render_fps_median,render_fps_low,memory_mb,green_model,path_from,early_speed_3ft_mps"
+        + ",green_view,render_fps_median,render_fps_low,memory_mb,green_model,path_from,early_speed_3ft_mps,launch_delay_s,ignored_events"
 }
