@@ -22,6 +22,11 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   v3.4.5 (BSD 2-Clause; license shown and approved 2026-12-20; vendored as GrooveCore's CAprilTag; credit it in the app). Card v1: calibration/card-v1.pdf, geometry in calibration/card-v1.json.
 - Internal units: meters, seconds, radians. Every shot field is tagged measured, estimated, or unavailable.
 - Process locally; no paid services or cloud dependencies for now.
+- Graphics engine: RealityKit (Apple, free, Swift; iPhone + Mac; Windows would need a separate port later), chosen
+  over Unity/Unreal/Metal/WebGPU (Jonathan, 2026-12-27). GrooveCore physics stays the source of truth; graphics only
+  draw it. First step: a 3D Dance Floor (same green, PuttSim, scoring; low camera; slope grid), measured on the
+  phone (fps, memory, heat) before any demo hole. Full-swing shots are not measured yet (SC4: CSV only), so a
+  future tee box would use typed, imported or made-up shots, labelled as such.
 
 ## Hardware (facts to verify, not assume)
 - OBSBOT Meet 2 webcam (published: 4K30, 1080p60, 720p60, 79.4 deg diagonal FOV, USB 2.0 link; NOT measured on his unit).
@@ -192,6 +197,9 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   (GrooveCore GreenSurface, PuttSim; tests PuttSimTests), tap to aim, slope colours + draped grid + rolling dots,
   random hole 3-20 ft, scored by simulated distance from the hole. Game simulation from the measured speed; the start
   line is the tapped aim (not measured). Simulator only so far. Accuracy putting samples come after (Jonathan).
+  2026-12-27: dots ride the grid lines; ball follows its curving route live; 2D scenery and per-pixel grass
+  (the 2D drawing's limit; superseded by milestone 13 once that works).
+- Milestone 13 3D Dance Floor (RealityKit): Planned (2026-12-27).
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
 packages/GrooveCore (Swift core), apps/GrooveLab (Mac lab app; iOS later), docs/.
