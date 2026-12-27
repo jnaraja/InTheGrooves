@@ -575,6 +575,16 @@
   Simulator only so far (Mac GPU; says nothing about phone speed): set-up 271 ms, ground 83 ms; screenshots of
   a demo putt (medium seed 7, 11 ft, -3 deg: 5.1 ft from the hole, same as 2D) and slope colours (match 2D).
   Not run on the phone.
+- 2026-12-27: Fix: Undulation ball went far right and then back up into the hole (Jonathan's screen recording
+  01-13-31: 5 ft hole, medium green, aim 8 in left, scored "Holed"). Cause: until the scored result arrived (~1 s
+  later) the drawn ball followed the real ball's distance on the mat (no cup, mat's slowing, not the green's), so
+  it rolled on past the hole breaking right; the 0.6 s blend then pulled it back to the scored path in the cup.
+  Fix: LiveBall signals when the ball first passes 3 ft (with its speed); the green then rolls PuttSim right away
+  from that speed (same estimate as the scored result: flat roll from the 3 ft speed, launch speed that rolls it)
+  and plays that path from where the ball is; the scored result only corrects it a little. The live route now
+  covers only the first 3 ft. Dashed trail = where the ball was actually drawn. Applies to 2D and 3D.
+  Simulator check (demo, -preview3ft): one smooth curve, no swing back. Not yet on the phone; the mat case
+  (real ball rolling longer than the virtual green) can only be checked there.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

@@ -16,6 +16,11 @@ import simd
 final class LiveBall: ObservableObject {
     @Published private(set) var rollID = 0
     @Published private(set) var endID = 0
+    /// Changes once per roll when the ball first passes 3 ft with a speed: the green then starts the putt's
+    /// simulated path right away (2026-12-27: the drawn ball used to follow the mat's distance past the hole).
+    @Published private(set) var at3ftID = 0
+    private(set) var speedAt3FtS = 0.0
+    private var passed3 = false
     private(set) var rolling = false
     private(set) var ft = 0.0
     private(set) var speedFtS = 0.0
@@ -66,6 +71,7 @@ final class LiveBall: ObservableObject {
                 speeds = []
                 along = [(pts, simd_dot(p - r, forward))]
                 ft = along[0].d / Self.mmPerFt
+                passed3 = false
                 rollID += 1
             }
             return
@@ -86,6 +92,11 @@ final class LiveBall: ObservableObject {
                 speedFtS = max(num / den, 0) / Self.mmPerFt
                 speeds.append((pts, speedFtS))
                 speeds.removeAll { pts - $0.t > 0.3 }
+            }
+            if !passed3, ft >= 3, speedFtS > 0.15 {
+                passed3 = true
+                speedAt3FtS = speedFtS
+                at3ftID += 1
             }
             if speedFtS < 0.15, pts - rollStartT > 0.25 { end() }
         }

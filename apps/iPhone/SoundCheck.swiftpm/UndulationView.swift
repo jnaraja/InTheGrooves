@@ -469,6 +469,16 @@ private final class LiveRoute {
     }
 }
 
+/// Positions the ball was drawn at during one putt (ft), for the dashed trail.
+private final class DrawnTrail {
+    private(set) var points: [(Double, Double)] = []
+    func reset() { points = [] }
+    func add(_ x: Double, _ z: Double) {
+        if let l = points.last, hypot(x - l.0, z - l.1) < 0.05 { return }
+        points.append((x, z))
+    }
+}
+
 struct UndulationView: View {
     @ObservedObject var putt: PuttLabModel
     @ObservedObject var live: LiveBall
@@ -481,12 +491,15 @@ struct UndulationView: View {
         case idle
         case live
         case carry(s0: Double, v0: Double, t0: Date)
+        /// The putt's simulated path, started from the live speed at 3 ft before the scored result arrives.
+        case preview(path: [(Double, Double)], cum: [Double], i0: Int, t0: Date, off: (Double, Double))
         case final(row: PhonePuttRow, cum: [Double], i0: Int, t0: Date, speedup: Double, off: (Double, Double))
     }
     @State private var mode: Mode = .idle
     @State private var animating = false
     @State private var dots = FlowDots()
     @State private var route = LiveRoute()
+    @State private var trail = DrawnTrail()
 
     private static let ballR = 0.07
     private static let maxPlayS = 8.0
@@ -543,6 +556,11 @@ struct UndulationView: View {
                         route.reset(aim: putt.aimRad); animating = true
                         mode = .carry(s0: 0, v0: (2 * greenDecel * e).squareRoot(), t0: Date())
                     }
+                    if args.contains("-preview3ft") {   // the early path at 3 ft, as the live ball does on the phone
+                        let v0 = (2 * greenDecel * e).squareRoot(), a = greenDecel
+                        let t3 = (v0 - (max(v0 * v0 - 2 * a * 3, 0)).squareRoot()) / a
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1 + t3) { startPreview(ft: 3, speedFtS: v0 - a * t3) }
+                    }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1 + ls) { finish(with: p) }
                 } else {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1) { finish(with: p) }
@@ -551,7 +569,8 @@ struct UndulationView: View {
             #endif
         }
         .onDisappear { putt.greenShowing = false }
-        .onChange(of: live.rollID) { _, _ in route.reset(aim: putt.aimRad); mode = .live; animating = true }
+        .onChange(of: live.rollID) { _, _ in route.reset(aim: putt.aimRad); trail.reset(); mode = .live; animating = true }
+        .onChange(of: live.at3ftID) { _, _ in startPreview(ft: live.ft, speedFtS: live.speedAt3FtS) }
         .onChange(of: live.endID) { _, _ in
             guard case .live = mode else { return }
             let t0 = Date()
@@ -598,16 +617,46 @@ struct UndulationView: View {
         }
     }
 
+    /// The live ball passed 3 ft: roll the putt now on the set green, from the live speed there, the same way the
+    /// scored result will (flat estimate from the speed at 3 ft, launch speed that rolls it, PuttSim along the aim),
+    /// and play that path from where the ball is. The scored result then only corrects it slightly.
+    private func startPreview(ft: Double, speedFtS: Double) {
+        switch mode { case .live, .carry: break; default: return }
+        let now = Date()
+        let cur = ball(now)
+        let a = RollEstimate.deceleration(stimpFt: putt.stimpFt), m = 0.3048
+        let sNowM = max(ft, 3) * m
+        let estM = RollEstimate.distanceFromStartM(speedAtFirstMps: speedFtS * m, deceleration: a, firstGateM: sNowM)
+        let sim = PuttSim.roll(on: putt.surface, speed: (2 * a * estM).squareRoot(), aim: putt.aimRad, rollDecel: a,
+                               holeM: putt.targetFt * m)
+        guard sim.path.count > 1 else { return }
+        var cum = [0.0]
+        for i in 1..<sim.path.count {
+            cum.append(cum[i - 1] + hypot(sim.path[i].0 - sim.path[i - 1].0, sim.path[i].1 - sim.path[i - 1].1))
+        }
+        let i0 = cum.firstIndex { $0 >= sNowM } ?? (cum.count - 1)
+        let q = sim.path[i0]
+        mode = .preview(path: sim.path, cum: cum, i0: i0, t0: now, off: (cur.x - q.0 / m, cur.z - q.1 / m))
+        animating = true
+        // No scored result (e.g. not a free roll): settle after the path and 3 s.
+        let wait = Double(sim.path.count - i0) * PuttSim.dt + 3
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
+            if case .preview(_, _, _, let t, _) = mode, t == now { mode = .idle; animating = false }
+        }
+    }
+
     /// The timed putt arrived: play its simulated path from where the drawn ball already is (same distance rolled).
     private func finish(with p: PhonePuttRow) {
         guard p.simPath.count > 1 else { return }
         let now = Date()
+        let cur = ball(now)                 // where the ball is drawn now (ft)
         var sNow = 0.0, off = (0.0, 0.0)
         switch mode {
         case .live, .carry:
-            route.advance(layout, to: straightS(now), v: straightV(now))
             sNow = straightS(now) * 0.3048   // m
-        default: route.reset(aim: putt.aimRad)
+        case .preview(let path, let cum, let j0, let t0, _):
+            sNow = cum[min(j0 + Int(max(now.timeIntervalSince(t0), 0) / PuttSim.dt), path.count - 1)]
+        default: route.reset(aim: putt.aimRad); trail.reset()
         }
         var cum = [0.0]
         for i in 1..<p.simPath.count {
@@ -617,7 +666,7 @@ struct UndulationView: View {
         let i0 = cum.firstIndex { $0 >= sNow } ?? (cum.count - 1)
         if sNow > 0 {   // where the drawn ball is vs the simulated path at the same distance: faded out
             let q = p.simPath[i0]
-            off = (route.x - q.0 / 0.3048, route.z - q.1 / 0.3048)
+            off = (cur.x - q.0 / 0.3048, cur.z - q.1 / 0.3048)
         }
         let remaining = Double(cum.count - 1 - i0) * PuttSim.dt
         let speedup = max(1, remaining / Self.maxPlayS)
@@ -639,6 +688,11 @@ struct UndulationView: View {
         case .live, .carry:
             route.advance(layout, to: straightS(now), v: straightV(now))
             return (route.x, route.z, 0)
+        case .preview(let path, _, let i0, let t0, let off):
+            let real = max(now.timeIntervalSince(t0), 0)
+            let i = min(i0 + Int(real / PuttSim.dt), path.count - 1)
+            let k = max(1 - real / Self.blendS, 0)
+            return (path[i].0 / 0.3048 + off.0 * k, path[i].1 / 0.3048 + off.1 * k, 0)
         case .final(let row, _, let i0, let t0, let speedup, let off):
             let real = max(now.timeIntervalSince(t0), 0)  // the timeline's date can be just before t0
             let t = real * speedup
@@ -670,30 +724,17 @@ struct UndulationView: View {
         }
         // Path rolled so far (final mode), then the ball.
         let b = ball(now)
-        var trail = Path()
-        func add(_ x: Double, _ z: Double) {
-            let pt = cam.p(x, z, L.y(x, z) + 0.02)
-            if trail.isEmpty { trail.move(to: pt) } else { trail.addLine(to: pt) }
-        }
-        switch mode {
-        case .live, .carry:
-            for q in route.points { add(q.0, q.1) }
-            add(b.x, b.z)
-        case .final(let row, _, let i0, let t0, let speedup, _):
-            let t = max(now.timeIntervalSince(t0), 0) * speedup  // the timeline's date can be just before t0
-            let iNow = min(i0 + Int(t / PuttSim.dt), row.simPath.count - 1)
-            let ft = 1 / 0.3048
-            if i0 > 0, route.points.count > 1 {
-                for q in route.points { add(q.0, q.1) }   // the part drawn live, then the simulated rest
-            } else {
-                for i in stride(from: 0, to: i0, by: 4) { add(row.simPath[i].0 * ft, row.simPath[i].1 * ft) }
+        // Trail: exactly where the ball has been drawn this putt (live route, early path, scored path).
+        var path = Path()
+        if case .idle = mode {} else {
+            trail.add(b.x, b.z)
+            for (i, q) in trail.points.enumerated() {
+                let pt = cam.p(q.0, q.1, L.y(q.0, q.1) + 0.02)
+                if i == 0 { path.move(to: pt) } else { path.addLine(to: pt) }
             }
-            if iNow > i0 { for i in stride(from: i0, through: iNow, by: 4) { add(row.simPath[i].0 * ft, row.simPath[i].1 * ft) } }
-            add(b.x, b.z)
-        case .idle: break
         }
-        if !trail.isEmpty {
-            ctx.stroke(trail, with: .color(.white.opacity(0.45)), style: StrokeStyle(lineWidth: 2, dash: [3, 5]))
+        if !path.isEmpty {
+            ctx.stroke(path, with: .color(.white.opacity(0.45)), style: StrokeStyle(lineWidth: 2, dash: [3, 5]))
         }
         if b.drop >= 1 { return }
         let s = cam.scale(b.z)
