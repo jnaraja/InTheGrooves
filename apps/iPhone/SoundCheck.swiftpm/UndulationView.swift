@@ -614,7 +614,7 @@ struct UndulationView: View {
                     if args.contains("-preview3ft") {   // the early path at 3 ft, as the live ball does on the phone
                         let v0 = (2 * greenDecel * e).squareRoot(), a = greenDecel
                         let t3 = (v0 - (max(v0 * v0 - 2 * a * 3, 0)).squareRoot()) / a
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 1 + t3) { startPreview(ft: 3, speedAt3Mps: (v0 - a * t3) * 0.3048) }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1 + t3) { startPreview(ft: 3, path: p.simPath) }
                     }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1 + ls) { finish(with: p) }
                 } else {
@@ -625,12 +625,12 @@ struct UndulationView: View {
         }
         .onDisappear { putt.greenShowing = false }
         .onChange(of: live.rollID) { _, _ in route.reset(aim: putt.aimRad); trail.reset(); mode = .live; animating = true }
-        .onChange(of: putt.speedAt3ID) { _, _ in startPreview(ft: live.ft, speedAt3Mps: putt.speedAt3Mps) }
+        .onChange(of: putt.speedAt3ID) { _, _ in if let e = putt.earlyRoll { startPreview(ft: live.ft, path: e.path) } }
         .onChange(of: live.endID) { _, _ in
             guard case .live = mode else { return }
             let t0 = Date()
             mode = .carry(s0: live.endFt, v0: live.endSpeedFtS, t0: t0)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 15) {   // was 3 s: a later result replayed from the start
                 if case .carry(_, _, let t) = mode, t == t0 { mode = .idle; animating = false }
             }
         }
@@ -672,21 +672,17 @@ struct UndulationView: View {
         }
     }
 
-    /// The live ball passed 3 ft: roll the putt now on the set green, from the live speed there, the same way the
-    /// scored result will (flat estimate from the speed at 3 ft, launch speed that rolls it, PuttSim along the aim),
-    /// and play that path from where the ball is. The scored result then only corrects it slightly.
-    /// `ft`: how far the drawn ball has rolled now; `speedAt3Mps`: the readout's speed at 3 ft. The estimate is worked
-    /// out exactly as the scored one (RollEstimate from the 3 ft speed), so the result only confirms this path.
-    private func startPreview(ft: Double, speedAt3Mps: Double) {
+    /// The readout measured the speed at 3 ft (~0.1 s after the ball passed it): play the putt's roll on the green
+    /// from where the drawn ball is.
+    /// `ft`: how far the drawn ball has rolled now; `path`: the putt's roll on the green (PuttLabModel.earlyRoll),
+    /// which the score also uses, so the ball stays where this path ends.
+    private func startPreview(ft: Double, path: [(Double, Double)]) {
         switch mode { case .live, .carry: break; default: return }
         let now = Date()
         let cur = ball(now)
-        let a = RollEstimate.deceleration(stimpFt: putt.stimpFt), m = 0.3048
+        let m = 0.3048
         let sNowM = max(ft, 3) * m
-        guard let estM = RollEstimate.distanceFromStartM(speedAtFirstMps: nil, speedAtSecondMps: speedAt3Mps, deceleration: a)
-        else { return }
-        let sim = PuttSim.roll(on: putt.surface, speed: (2 * a * estM).squareRoot(), aim: putt.aimRad, rollDecel: a,
-                               holeM: putt.targetFt * m)
+        let sim = (path: path, holed: false)
         guard sim.path.count > 1 else { return }
         var cum = [0.0]
         for i in 1..<sim.path.count {
@@ -696,8 +692,9 @@ struct UndulationView: View {
         let q = sim.path[i0]
         mode = .preview(path: sim.path, cum: cum, i0: i0, t0: now, off: (cur.x - q.0 / m, cur.z - q.1 / m))
         animating = true
-        // No scored result (e.g. not a free roll): settle after the path and 3 s.
-        let wait = Double(sim.path.count - i0) * PuttSim.dt + 3
+        // No scored result (e.g. not a free roll): clear 15 s after the ball stops. (Was 3 s: a result arriving later
+        // found the green idle and replayed the putt from the start.)
+        let wait = Double(sim.path.count - i0) * PuttSim.dt + 15
         DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
             if case .preview(_, _, _, let t, _) = mode, t == now { mode = .idle; animating = false }
         }

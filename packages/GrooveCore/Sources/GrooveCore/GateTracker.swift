@@ -58,11 +58,11 @@ public final class GateTracker {
     private var pending: [(run: [(frame: Int, p: P2)], before: [(frame: Int, p: P2)], need: Int)] = []
     public private(set) var results: [GateResult] = []
     public var onPutt: ((GateResult) -> Void)?
-    /// Early speed at the last gate (m/s), once per run, as soon as the fit window past it has been seen (~0.1 s
+    /// Early speed at the last gate (m/s) and its crossing time (s, camera clock), once per run, as soon as the fit window past it has been seen (~0.1 s
     /// after the crossing): the same crossing and fit as the putt's `speedAtSecond`, on the frame times known so far
     /// (the final result uses times 2 s later; they differ by under 0.4 ms). For display only (2026-12-27: the
     /// green's early path used a different speed and the ball slid to the scored stop when the result came).
-    public var onLastGateSpeed: ((Double) -> Void)?
+    public var onLastGateSpeed: ((_ speedMps: Double, _ crossingS: Double) -> Void)?
     private var earlyDone = false
     private var earlyRest: P2?
 
@@ -141,7 +141,7 @@ public final class GateTracker {
         guard let tc = crossing(run, d, t, g: g), let tNow = t[run.last!.frame],
               tNow >= tc + max(fitHalfS, crossHalfS) + 0.02 else { return }
         earlyDone = true
-        if let v = speedFit(run, d, t, at: tc) { onLastGateSpeed?(v) }
+        if let v = speedFit(run, d, t, at: tc) { onLastGateSpeed?(v, tc) }
     }
 
     /// Time the distance first reaches g (linear between frames, then smoothed); nil if it does not.

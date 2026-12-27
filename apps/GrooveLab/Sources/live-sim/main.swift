@@ -41,8 +41,8 @@ var putts: [PuttResult] = []
 timer.onPutt = { r in stateLock.lock(); putts.append(r); stateLock.unlock() }
 var gatePutts: [GateResult] = []
 timer.onGatePutt = { r in stateLock.lock(); gatePutts.append(r); stateLock.unlock() }
-var earlySpeeds: [Double] = []
-timer.onLastGateSpeed = { v in stateLock.lock(); earlySpeeds.append(v); stateLock.unlock() }
+var earlySpeeds: [Double] = [], earlyCross: [Double] = []
+timer.onLastGateSpeed = { v, tc in stateLock.lock(); earlySpeeds.append(v); earlyCross.append(tc); stateLock.unlock() }
 // --live-ball: the phone app's live green follower (LiveBall.swift, linked from the app) on every searched frame.
 var ballSamples: [(Double, P2?)] = []
 if args.contains("--live-ball") { timer.onBall = { t, p in stateLock.lock(); ballSamples.append((t, p)); stateLock.unlock() } }
@@ -92,6 +92,12 @@ for (k, r) in putts.enumerated() {
 }
 print("early 3' speeds (m/s): " + earlySpeeds.map { String(format: "%.4f", $0) }.joined(separator: " "))
 for (k, r) in gatePutts.enumerated() {
+    if let v2 = r.speedAtSecond, let tc = r.crossings[r.gatesMm.last ?? 0] {
+        let j = earlyCross.indices.min(by: { abs(earlyCross[$0] - tc) < abs(earlyCross[$1] - tc) })
+        let ok = j.map { abs(earlyCross[$0] - tc) < 0.02 && abs(earlySpeeds[$0] / v2 - 1) < 0.02 } ?? false
+        print(String(format: "gate putt %d: 3' crossing early vs result %@ s -> score uses %@", k + 1,
+                     j.map { String(format: "%+.5f", earlyCross[$0] - tc) } ?? "none", ok ? "the early roll" : "a new roll"))
+    }
     print(String(format: "gate putt %d: frames %d-%d  rolled %.0f mm  cross 1' %@  1'->3' %@ s  speed at 1' %@ m/s", k + 1, r.firstFrame,
                  r.lastFrame, r.travelMm, r.crossings[304.8].map { String(format: "%.4f", $0) } ?? "-", r.timeBetween.map { String(format: "%.4f", $0) } ?? "-",
                  r.speedAtFirst.map { String(format: "%.3f", $0) } ?? "-") + "  speed at 3' " + (r.speedAtSecond.map { String(format: "%.3f", $0) } ?? "-") + " m/s" + (r.speedAtSecond.map { v in earlySpeeds.min(by: { abs($0 - v) < abs($1 - v) }).map { String(format: "  early %.4f (%+.3f%%)", $0, ($0 / v - 1) * 100) } ?? "" } ?? ""))

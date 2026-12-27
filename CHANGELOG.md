@@ -619,6 +619,17 @@
   (RollEstimate from the 3 ft speed). Check, live-sim on 040158Z: early vs scored speed at 3 ft within 0.19%
   (9 of 10 within 0.08%); readout results identical to before the change (11 runs). Phone build OK; not yet on the phone.
   Still a slide if the score falls back to the 1 ft speed (ball stopped within 10 cm past 3 ft).
+- 2026-12-27: Fix, second pass (Jonathan: "still snaps left after the putt ... I need the ball to react and sit
+  where it would if these were realistic greens"; no new recording or log, so judged from snap_right.MP4 and the
+  code). The ball now rolls once: when the readout's 3 ft speed arrives, the model rolls the putt on the green
+  (PuttLabModel.earlyRoll) and the drawn ball plays that path; the score uses the same path when the result is the
+  same putt (3 ft crossing within 0.02 s) and its 3 ft speed agrees within 2% (the result's own estimate is still
+  logged). Otherwise the result is rolled again (old behaviour; logged). Also: a stopped drawn ball (or a carried
+  one) went idle 3 s after stopping; a result arriving later replayed the putt from the start. Now 15 s.
+  Log columns path_from (early_3ft / result), early_speed_3ft_mps. Check, live-sim stride 4 on 040158Z and 023709Z:
+  20 of 20 timed putts pair with their early roll (crossings within 0.001 s). Phone build OK; not yet on the phone.
+  Limits: putts timed without a 3 ft speed (stopped within 10 cm past 3 ft, or never reached it) still get a path
+  from the result, which can blend; the start of the path still blends (0.6 s, while rolling) from the live route.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
