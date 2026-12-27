@@ -511,6 +511,8 @@
   was wrong for it (33% below 200 Hz). New CupSound: those tones and decays, contact noise at 2-4 kHz, a seeded
   uneven rattle. Measured: <200 4% | 200-500 58% | 0.5-1k 31% | 1-2k 3% | 2-4k 2% | >4k 2%; tones 373/456/551/808/928
   Hz (earlier build); 11 hits over 0.74 s. Not heard by me; also suits phone speakers (nothing needed below 200 Hz).
+- 2026-12-26: M11 fix: with the camera view big, "Hide panel" covered its Green button (both top right). The big camera
+  view's buttons (Rotate, Mirror, Green) now sit bottom right. Built, not run on the phone.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

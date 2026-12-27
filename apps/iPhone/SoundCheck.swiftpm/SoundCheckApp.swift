@@ -40,7 +40,8 @@ struct ContentView: View {
                            maxHeight: smallPreview ? (previewTall ? 192 : 108) : .infinity)
                     .clipShape(RoundedRectangle(cornerRadius: smallPreview ? 8 : 0))
                     .overlay { if smallPreview { RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(0.6), lineWidth: 1) } }
-                    .overlay(alignment: .topTrailing) {
+                    // Big camera view: its buttons go bottom right, clear of "Hide panel" (top right of this area).
+                    .overlay(alignment: smallPreview ? .topTrailing : .bottomTrailing) {
                         HStack(spacing: 6) {
                             if !smallPreview {
                                 // Turn and mirror the view until your feet are at the bottom (display only).
