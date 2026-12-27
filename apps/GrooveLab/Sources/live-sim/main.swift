@@ -1,6 +1,6 @@
 // live-sim: feeds a recorded overhead clip through LivePuttTimer (the Groove Lab putt readout) as if it came from
 // the camera, to check the live path before using the camera.
-//   swift run -c release live-sim <clip.mov> --cal <matcal.json> [--realtime] [--gates [--toward right|left]] [--stride N]
+//   swift run -c release live-sim <clip.mov> --cal <matcal.json> [--realtime] [--gates [--toward right|left]] [--stride N] [--skip N]
 // --realtime offers frames at their recorded pace (60 fps), so skipped frames show whether it keeps up on this
 // Mac; without it, frames are offered as fast as the timer takes them (no skips: same answers as putt-check
 // --local --subpixel vpeak, apart from the foot lines being found from the first ~4 s instead of the whole clip).
@@ -54,7 +54,11 @@ var pts0: Double?
 let host0 = hostSeconds()
 var n = 0
 var printedLines = false
+// --skip N: drop the clip's first N frames, so --stride picks a different 1-in-N phase (the phone's readout counts
+// from its own start, not the recording's, so its phase is unknown: try 0..stride-1).
+var toSkip = Int(option("--skip") ?? "0") ?? 0
 while let sb = output.copyNextSampleBuffer() {
+    if toSkip > 0 { toSkip -= 1; continue }
     let pts = CMSampleBufferGetPresentationTimeStamp(sb).seconds
     if pts0 == nil { pts0 = pts }
     if realtime {
@@ -82,8 +86,8 @@ for (k, r) in putts.enumerated() {
                  r.time8to6.map { String(format: "%.4f", $0) } ?? "-", r.speedAt8.map { String(format: "%.3f", $0) } ?? "-"))
 }
 for (k, r) in gatePutts.enumerated() {
-    print(String(format: "gate putt %d: frames %d-%d  rolled %.0f mm  1'->3' %@ s  speed at 1' %@ m/s", k + 1, r.firstFrame,
-                 r.lastFrame, r.travelMm, r.timeBetween.map { String(format: "%.4f", $0) } ?? "-",
+    print(String(format: "gate putt %d: frames %d-%d  rolled %.0f mm  cross 1' %@  1'->3' %@ s  speed at 1' %@ m/s", k + 1, r.firstFrame,
+                 r.lastFrame, r.travelMm, r.crossings[304.8].map { String(format: "%.4f", $0) } ?? "-", r.timeBetween.map { String(format: "%.4f", $0) } ?? "-",
                  r.speedAtFirst.map { String(format: "%.3f", $0) } ?? "-"))
 }
 stateLock.unlock()

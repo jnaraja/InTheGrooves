@@ -356,6 +356,22 @@
   starting from the same rest point (-35.0, 267.6 mm, repeated to 0.1 mm: a fixed object, not a placed ball;
   suspected, not checked). Search 5.2-7.3 ms mean, 0 behind, no new drops (144 from before the readout); thermal
   state fair on the last putt. No recording received, so rules (2) and (3a) cannot be scored; 6 < 8 putts anyway.
+- 2026-12-26: M9 VALIDATION SESSION: rules (2) and (3a) PASS. Clip 2026-12-27T023709Z_putts (84.3 s, 239.91 fps,
+  0 drops, 0 writer skips; readout started 12 s before recording), putt log data/live/2026-12-27T023657Z_gates.csv,
+  calibration 015208Z (rule 1 PASS above). Phone timed 10 putts live, 1'->3' 0.39-0.61 s, speed at 1' 1.16-1.86 m/s
+  (firm: every one rolled to the end of the tracked area, ~1.43 m). Search 4.2-5.6 ms mean, 0 frames behind,
+  thermal state fair throughout. The 10 untimed runs (300-480 mm) are the ball dragged back with the putter.
+  (2) live = replay: live-sim --stride 4 needs the phone's 1-in-4 phase, which counts from the readout start
+  (unknown), so live-sim got --skip N and all four phases were run: every phase within 0.2% on all 10 putts (worst
+  0.173%); phase 1 matches within 0.043% (the log rounds times to 0.1 ms = 0.025%). PASS whichever phase.
+  (3a) phone live vs slomo_check's 240 fps reference: 10/10 within 0.148% (rule 1%, >= 8): PASS.
+  slomo_check's own thinning verdict printed FAIL because of reference "putt 18" (1'->3' 0.023 s): checked on video,
+  it is the ball being dragged back right-to-left with the putter, after a false ball pick at the picture's left
+  edge (x 1 px, 100 px wide) became its rest point. Not a putt; the phone (and all four 60 fps offsets) correctly
+  did not time it. The other 10 offsets x putts within 0.12%. Output: lab/out/slomo_check/phone_023709.txt.
+  Reported, no rule: speed at 1' live vs reference within 0.2% on 8 putts, but 1.703 vs 1.628 m/s (+4.6%) on one
+  and missing on one (both above 1.6 m/s: the +/-0.15 s fit reaches back toward the putter strike on fast putts;
+  suspected). Camera height 4.3% below tape (above). Limits: one session, one mount, firm putts only, room light.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
