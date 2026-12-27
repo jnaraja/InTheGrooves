@@ -434,6 +434,18 @@
 - 2026-12-26: Jonathan accepted rule (A) with 4 firm putts instead of 5 (all 10 within 1.52%). Speed fix closed,
   Validated narrowly: one session, one mount, putts 1.03-1.75 m/s at 1 ft. Roll estimate past 3 ft on firm putts
   still not checked against stops (the mat slows faster balls more than 0.4418; open).
+- 2026-12-26: Milestone 11 started: Dance Floor target game (In development). Jonathan chose target + score, sounds
+  generated in code. GrooveCore GrooveScore.swift (+ GrooveScoreTests; 16 tests, 0 failures): tiers by how far the
+  estimated roll ends from the target: Perfect Pitch <= 0.5 ft (3 points), In the Pocket <= 1 ft (2), On Beat <= 2 ft
+  (1), Off Beat (0); groove streak = putts in a row with >= 2 points. Game rules, fixed tiers (not scaled with
+  distance); the distances are estimates. Phone: target stepper (3-20 ft) + "New" (random 3-12 ft), score, streak,
+  reset, sounds toggle; result in large type with "x ft past/short of target"; Tracklist shows tier; panel scrolls.
+  GrooveSounds.swift: synthesized notes (C major arpeggio / two notes / one note / low note; sparkle at streak >= 3),
+  AVAudioSession playback + mix with others (plays on silent). Putt log adds stimp_ft, target_ft, estimate_ft,
+  points. Check: lab/score_check.py recomputes estimate and points from the log.
+  TEST (set before the session): score_check PASS on every scored putt of a phone session (>= 10 putts), sounds
+  heard for each result, Jonathan's opinion of the feel. No accuracy claim beyond the estimate's own limits.
+  Built, not run on the phone.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

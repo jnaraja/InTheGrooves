@@ -15,7 +15,8 @@ struct DanceFloorPanel: View {
     private var played: [PhonePuttRow] { putt.putts.filter { $0.speedMps != nil } }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        ScrollView {
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("Dance Floor").font(.title2.bold())
                 Spacer()
@@ -51,26 +52,43 @@ struct DanceFloorPanel: View {
             Stepper(value: $putt.stimpFt, in: 6...15, step: 0.5) {
                 Text(String(format: "Green speed: Stimp %.1f", putt.stimpFt))
             }
+            HStack {
+                Stepper(value: $putt.targetFt, in: 3...20, step: 0.5) {
+                    Text(String(format: "Target: %.1f ft", putt.targetFt)).bold()
+                }
+                Button("New") { putt.newTarget() }.buttonStyle(.bordered)
+            }
+            HStack {
+                Text("Score \(putt.game.score)").bold()
+                Text("· \(putt.game.putts) putts").foregroundStyle(.secondary)
+                Spacer()
+                Text("Groove \(putt.game.streak) (best \(putt.game.bestStreak))")
+                Button("Reset") { putt.resetGame() }.font(.caption)
+            }
+            .font(.callout.monospacedDigit())
+            Toggle("Sounds", isOn: $putt.soundsOn).font(.callout)
 
             Text("Tracklist").font(.headline)
             if played.isEmpty {
                 Text("No putts yet").font(.caption).foregroundStyle(.secondary)
             }
-            List(played) { p in
+            ForEach(played) { p in
                 HStack {
                     Text(p.when, style: .time).font(.caption2).foregroundStyle(.secondary)
                     Spacer()
+                    Text(p.tier?.name ?? "").font(.caption).foregroundStyle(color(p.tier))
                     Text(rollText(p)).font(.callout.monospacedDigit().bold())
-                    Text(speedText(p)).font(.caption.monospacedDigit()).frame(width: 72, alignment: .trailing)
+                    Text(speedText(p)).font(.caption.monospacedDigit()).frame(width: 68, alignment: .trailing)
                 }
+                Divider()
             }
-            .listStyle(.plain)
 
             if !model.status.isEmpty && !putt.readoutOn {
                 Text(model.status).font(.caption2).foregroundStyle(.secondary)
             }
         }
         .padding(12)
+        }
         .frame(width: 360)
         .onChange(of: model.isRunning) { _, running in
             guard running, startWhenCameraRuns else { return }
@@ -82,9 +100,19 @@ struct DanceFloorPanel: View {
     @ViewBuilder private var lastPutt: some View {
         if let p = played.first {
             VStack(alignment: .leading, spacing: 4) {
+                if let tier = p.tier {
+                    Text(tier.name).font(.title.bold()).foregroundStyle(color(tier))
+                }
                 if let v = p.speedMps {
-                    Text(String(format: "%.1f ft", feet(p) ?? 0)).font(.system(size: 56, weight: .bold).monospacedDigit())
-                    Text(String(format: "roll on a Stimp %.1f green · estimated", putt.stimpFt)).font(.caption)
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(rollText(p)).font(.system(size: 48, weight: .bold).monospacedDigit())
+                        if let m = p.missFt, let t = p.targetFt {
+                            Text(abs(m) < 0.05 ? String(format: "on the %.1f ft target", t)
+                                 : String(format: "%.1f ft %@ of %.1f", abs(m), m > 0 ? "past" : "short", t))
+                                .font(.callout.monospacedDigit())
+                        }
+                    }
+                    Text(String(format: "roll on a Stimp %.1f green · estimated", p.stimpAtPutt ?? putt.stimpFt)).font(.caption)
                     Text(String(format: "%.2f mph ball speed at 1 ft · measured", v * RollEstimate.mphPerMps))
                         .font(.title3.monospacedDigit())
                 }
@@ -95,7 +123,7 @@ struct DanceFloorPanel: View {
         } else {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Ready when you are").font(.title3.bold())
-                Text("Each putt shows its ball speed and how far it would roll on the green speed below.")
+                Text("Set a target. Each putt is scored by how close its estimated roll ends to it.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -108,8 +136,19 @@ struct DanceFloorPanel: View {
             .map { $0 / RollEstimate.metersPerFoot }
     }
 
+    /// The estimate made when the putt was scored (green speed then set), so the screen matches the score.
     private func rollText(_ p: PhonePuttRow) -> String {
-        feet(p).map { String(format: "%.1f ft", $0) } ?? "–"
+        (p.estimateFt ?? feet(p)).map { String(format: "%.1f ft", $0) } ?? "–"
+    }
+
+    private func color(_ t: GrooveTier?) -> Color {
+        switch t {
+        case .perfectPitch: return .green
+        case .inThePocket: return .mint
+        case .onBeat: return .yellow
+        case .offBeat: return .orange
+        case nil: return .secondary
+        }
     }
 
     private func speedText(_ p: PhonePuttRow) -> String {

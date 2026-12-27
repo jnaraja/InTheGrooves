@@ -14,6 +14,12 @@ struct PhonePuttRow: Identifiable {
     var timeS: Double? = nil
     /// Measured speed at the 3 ft gate (m/s): the roll estimate starts from it when present.
     var speed3Mps: Double? = nil
+    /// Target game (Milestone 11): estimated roll (ft) at the green speed then set, the target, the result.
+    var estimateFt: Double? = nil
+    var targetFt: Double? = nil
+    var stimpAtPutt: Double? = nil
+    var tier: GrooveTier? = nil
+    var missFt: Double? = nil
 }
 
 /// Milestone 9: calibrate on the phone from a card clip, then the no-paint putt readout (1'->3', speed at 1'),
@@ -33,6 +39,19 @@ final class PuttLabModel: ObservableObject {
     @Published var ballSeen = false
     @Published var putts: [PhonePuttRow] = []
     @Published var logURL: URL?
+    /// Dance Floor target game (Milestone 11).
+    @Published var targetFt = UserDefaults.standard.object(forKey: "targetFt") as? Double ?? 6 {
+        didSet { UserDefaults.standard.set(targetFt, forKey: "targetFt") }
+    }
+    @Published var game = GrooveScore()
+    @Published var soundsOn = UserDefaults.standard.object(forKey: "soundsOn") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(soundsOn, forKey: "soundsOn") }
+    }
+    private lazy var sounds = GrooveSounds()
+
+    func newTarget() { targetFt = Double(Int.random(in: 6...24)) / 2 }  // 3-12 ft in half feet
+    func resetGame() { game = GrooveScore() }
+
     /// Dance Floor: green speed (Stimpmeter, feet) for the estimated roll distance.
     @Published var stimpFt = UserDefaults.standard.object(forKey: "stimpFt") as? Double ?? 10 {
         didSet { UserDefaults.standard.set(stimpFt, forKey: "stimpFt") }
@@ -199,30 +218,40 @@ final class PuttLabModel: ObservableObject {
         let g1 = r.gatesMm[0], g2 = r.gatesMm[1]
         let time = r.timeBetween.map { String(format: "%.3f s", $0) }
             ?? (r.stoppedNearLast ? "stopped near 3'" : r.crossings[g1] != nil ? "stopped before 3'" : "not timed")
-        putts.insert(PhonePuttRow(when: Date(), timeText: time,
+        var row = PhonePuttRow(when: Date(), timeText: time,
                                   speedText: r.speedAtFirst.map { String(format: "%.2f m/s", $0) } ?? "not timed",
-                                  speedMps: r.speedAtFirst, timeS: r.timeBetween, speed3Mps: r.speedAtSecond), at: 0)
+                                  speedMps: r.speedAtFirst, timeS: r.timeBetween, speed3Mps: r.speedAtSecond)
+        if let m = RollEstimate.distanceFromStartM(speedAtFirstMps: r.speedAtFirst, speedAtSecondMps: r.speedAtSecond,
+                                                   deceleration: RollEstimate.deceleration(stimpFt: stimpFt)) {
+            let est = m / RollEstimate.metersPerFoot
+            let res = game.add(estimateFt: est, targetFt: targetFt)
+            row.estimateFt = est; row.targetFt = targetFt; row.stimpAtPutt = stimpFt; row.tier = res.tier; row.missFt = res.missFt
+            if soundsOn { sounds.play(res.tier, streak: game.streak) }
+        }
+        putts.insert(row, at: 0)
         if putts.count > 50 { putts.removeLast() }
         guard let url = logURL else { return }
         let cam = cameraStats?()
         let f = { (v: Double?) in v.map { String(format: "%.4f", $0) } ?? "" }
-        let row = [ISO8601DateFormatter().string(from: Date()), "\(r.firstFrame)", "\(r.lastFrame)",
+        let line = [ISO8601DateFormatter().string(from: Date()), "\(r.firstFrame)", "\(r.lastFrame)",
                    String(format: "%.1f", r.startMm.x), String(format: "%.1f", r.startMm.y),
                    f(r.crossings[g1]), f(r.crossings[g2]), f(r.timeBetween), f(r.speedAtFirst),
                    String(format: "%.0f", r.travelMm), towardRight ? "right" : "left",
                    calibrationFile?.lastPathComponent ?? "", "\(state?.stats.skipped ?? 0)",
                    String(format: "%.1f", state?.stats.searchMeanMs ?? 0), String(format: "%.1f", state?.stats.searchMaxMs ?? 0),
                    "\(cam?.driverDrops ?? 0)", "\(cam?.dropsLate ?? 0)", "\(cam?.dropsOutOfBuffers ?? 0)", "\(cam?.dropsOther ?? 0)",
-                   "\(ProcessInfo.processInfo.thermalState.rawValue)", f(r.speedAtSecond)].joined(separator: ",")
+                   "\(ProcessInfo.processInfo.thermalState.rawValue)", f(r.speedAtSecond),
+                   String(format: "%.1f", stimpFt), row.targetFt.map { String(format: "%.1f", $0) } ?? "",
+                   row.estimateFt.map { String(format: "%.4f", $0) } ?? "", row.tier.map { "\($0.points)" } ?? ""].joined(separator: ",")
         let header = Self.logHeader
         if !FileManager.default.fileExists(atPath: url.path) {
             try? (header + "\n").write(to: url, atomically: true, encoding: .utf8)
         }
         if let h = try? FileHandle(forWritingTo: url) {
-            h.seekToEndOfFile(); h.write((row + "\n").data(using: .utf8)!); try? h.close()
+            h.seekToEndOfFile(); h.write((line + "\n").data(using: .utf8)!); try? h.close()
         }
     }
 
     static let logHeader = "wall_time,first_frame,last_frame,start_x_mm,start_y_mm,cross_1ft_s,cross_3ft_s,time_1to3_s,speed_at_1ft_mps,travel_mm,toward,calibration,skipped_so_far"
-        + ",search_mean_ms,search_max_ms,camera_drops,drops_late,drops_out_of_buffers,drops_other,thermal_state,speed_at_3ft_mps"
+        + ",search_mean_ms,search_max_ms,camera_drops,drops_late,drops_out_of_buffers,drops_other,thermal_state,speed_at_3ft_mps,stimp_ft,target_ft,estimate_ft,points"
 }
