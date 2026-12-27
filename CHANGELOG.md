@@ -585,6 +585,28 @@
   covers only the first 3 ft. Dashed trail = where the ball was actually drawn. Applies to 2D and 3D.
   Simulator check (demo, -preview3ft): one smooth curve, no swing back. Not yet on the phone; the mat case
   (real ball rolling longer than the virtual green) can only be checked there.
+- 2026-12-27: Realistic undulation greens (Jonathan: "simulate the ball rolling how it would with the undulation.
+  Please make realistic undulation putting holes"). GrooveCore GreenSurface gains a realistic model
+  (init(seed:severity:holeM:)); the classic greens are kept unchanged so old logs replay. A whole green (~20 x 26 m,
+  wobbly outline): back-to-front fall, side tilt, sometimes a tier (tanh step), long ridges and swales, gentle rolls.
+  The hole is cut where the ground within 0.6 m is fairly flat, the ball start and putt on the green; same seed =
+  same green, a new distance cuts a new hole. If no spot is flat enough in 600 tries, the whole green's relief is
+  scaled down until one is (recorded as `relief`). Rules set before (RealisticGreenTests):
+  (1) slope within 0.6 m of the hole <= 1.5 / 2 / 2.5 % (gentle / medium / severe), 200 greens each: first run FAILED
+  (1, 1, 3 greens slightly over; placement checked 9 points, the test 48). Placement now checks the same 48 points
+  with a 3% margin: PASS 0/600 over (worst 1.45 / 1.93 / 2.45 %); 1 severe green of 200 softened.
+  (2) ball and hole area on the green: PASS. (3) gradient = derivative of height: PASS (1e-7).
+  (4) every hole holeable (12 greens per severity, aim within 45 deg): first run FAILED (2 greens) with a coarse
+  search (1 deg, 0.15 m pace steps); severe seed 9 (20 ft up an ~12% tier face) holes only in a narrow window
+  (aim 5.75 deg, pace 10.9 m on flat). Finer search (0.5 deg, 0.05 m): PASS 36/36. Changed the search, not the green.
+  Statistics (200 greens each): relief median 0.32 / 0.48 / 0.73 m; tiers 14 / 41 / 72 %; steepest point on the
+  straight putt line median 1.3 / 1.9 / 2.6 %, 90th percentile 1.9 / 5.2 / 8.5 %. Physics unchanged (PuttSim).
+  App: Undulation uses the realistic model (cached per seed/severity/hole); 2D and 3D draw the real outline and
+  collar; grid and flow dots stay in the area around the putt; 2D height exaggeration 2x on realistic greens
+  (was 6x); log column green_model. GrooveCore 32 tests pass. Simulator screenshots (medium, severe, 3D slope map,
+  3D demo putt) look right; phone build succeeds; not run on the phone. Simulator crashed once in its audio service
+  when the result sound played (Simulator only; rerun with sounds off). Open: the ground outside the green keeps
+  the green's tilt (no fade in 3D); real-green slope figures are generated, not measured.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

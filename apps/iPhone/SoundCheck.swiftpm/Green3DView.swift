@@ -166,8 +166,11 @@ final class Green3DScene {
         let halfW = L.halfW * ft, halfL = L.halfL * ft, midZ = L.midZ * ft, cz = c.targetFt * ft
         let cw = halfW + 0.9 * ft, cl = halfL + 0.9 * ft
         let cupR = PuttSim.cupRadiusM
-        let greenEdge = { (a: Double) in GreenMesh.ellipseReach(cx: 0, cz: cz, angle: a, halfW: halfW, midZ: midZ, halfL: halfL) }
-        let collarEdge = { (a: Double) in GreenMesh.ellipseReach(cx: 0, cz: cz, angle: a, halfW: cw, midZ: midZ, halfL: cl) }
+        let real = L.realistic
+        let greenEdge = { (a: Double) in real ? s.edgeDistance(fromX: 0, z: cz, angle: a)
+            : GreenMesh.ellipseReach(cx: 0, cz: cz, angle: a, halfW: halfW, midZ: midZ, halfL: halfL) }
+        let collarEdge = { (a: Double) in real ? s.edgeDistance(fromX: 0, z: cz, angle: a, beyond: GreenLayout.collarFt * ft)
+            : GreenMesh.ellipseReach(cx: 0, cz: cz, angle: a, halfW: cw, midZ: midZ, halfL: cl) }
 
         // Green: fine near the cup and everywhere a ball rolls.
         var green = GreenMesh.ring(surface: s, boost: b, cx: 0, cz: cz, inner: { _ in cupR }, outer: greenEdge,
@@ -193,8 +196,8 @@ final class Green3DScene {
         // Slope grid (every foot) and tier rings: thin lines lying on the green.
         var grid = GreenMesh()
         func inside(_ x: Double, _ z: Double) -> Bool {
-            let u = x / halfW, v = (z - midZ) / halfL
-            return u * u + v * v <= 0.995 && hypot(x, z - cz) > cupR + 0.01
+            let fx = x / ft, fz = z / ft
+            return L.edge(fx, fz) <= 0.995 && L.inPuttArea(fx, fz) && hypot(x, z - cz) > cupR + 0.01
         }
         func addLine(_ pts: [(Double, Double)]) {
             var run: [(Double, Double)] = []
@@ -206,11 +209,12 @@ final class Green3DScene {
             }
             if run.count > 1 { grid.append(GreenMesh.ribbon(surface: s, boost: b, points: run, width: 0.005, lift: 0.0015)) }
         }
-        for gx in stride(from: -(halfW / ft).rounded(.down), through: halfW / ft, by: 1) {
-            addLine(stride(from: midZ - halfL, through: midZ + halfL, by: 0.05).map { (gx * ft, $0) })
+        let pw = L.puttHalfW * ft, pm = L.puttMidZ * ft, pl = L.puttHalfL * ft
+        for gx in stride(from: -(pw / ft).rounded(.down), through: pw / ft, by: 1) {
+            addLine(stride(from: pm - pl, through: pm + pl, by: 0.05).map { (gx * ft, $0) })
         }
-        for gz in stride(from: ((midZ - halfL) / ft).rounded(.up), through: (midZ + halfL) / ft, by: 1) {
-            addLine(stride(from: -halfW, through: halfW, by: 0.05).map { ($0, gz * ft) })
+        for gz in stride(from: ((pm - pl) / ft).rounded(.up), through: (pm + pl) / ft, by: 1) {
+            addLine(stride(from: -pw, through: pw, by: 0.05).map { ($0, gz * ft) })
         }
         if let e = overlay(grid, color: .white, opacity: c.showMap ? 0.35 : 0.22) { ground.addChild(e) }
         var rings = GreenMesh()

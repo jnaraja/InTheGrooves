@@ -72,7 +72,16 @@ final class PuttLabModel: ObservableObject {
         didSet { UserDefaults.standard.set(Int(truncatingIfNeeded: greenSeed), forKey: "greenSeed"); aimRad = 0 }
     }
     @Published var aimRad = 0.0
-    var surface: GreenSurface { GreenSurface(seed: greenSeed, severity: severity) }
+    /// Realistic greens (2026-12-27): the whole green; the hole is cut for this putt's distance (same seed = same
+    /// green, a new distance cuts a new hole). Cached: placing the hole takes a few hundred tries.
+    var surface: GreenSurface {
+        let holeM = targetFt * RollEstimate.metersPerFoot
+        if let s = cachedSurface, s.seed == greenSeed, s.severity == severity, s.holeM == holeM { return s }
+        let s = GreenSurface(seed: greenSeed, severity: severity, holeM: holeM)
+        cachedSurface = s
+        return s
+    }
+    private var cachedSurface: GreenSurface?
     func newGreen() { greenSeed = UInt64.random(in: 1...UInt64(Int32.max)) }
     @Published var game = GrooveScore()
     @Published var soundsOn = UserDefaults.standard.object(forKey: "soundsOn") as? Bool ?? true {
@@ -314,7 +323,8 @@ final class PuttLabModel: ObservableObject {
         let stats = RenderStats.shared.summary(lastSeconds: 6)
         cols += [UserDefaults.standard.bool(forKey: "green3D") && greenMode == .undulation ? "3d" : "2d",
                  stats.map { String(format: "%.1f", $0.median) } ?? "", stats.map { String(format: "%.1f", $0.low) } ?? "",
-                 RenderStats.memoryMB().map { String(format: "%.0f", $0) } ?? ""]
+                 RenderStats.memoryMB().map { String(format: "%.0f", $0) } ?? "",
+                 row.undulation ? "realistic" : ""]
         let line = cols.joined(separator: ",")
         let header = Self.logHeader
         if !FileManager.default.fileExists(atPath: url.path) {
@@ -328,5 +338,5 @@ final class PuttLabModel: ObservableObject {
     static let logHeader = "wall_time,first_frame,last_frame,start_x_mm,start_y_mm,cross_1ft_s,cross_3ft_s,time_1to3_s,speed_at_1ft_mps,travel_mm,toward,calibration,skipped_so_far"
         + ",search_mean_ms,search_max_ms,camera_drops,drops_late,drops_out_of_buffers,drops_other,thermal_state,speed_at_3ft_mps,stimp_ft,target_ft,estimate_ft,points"
         + ",mode,green_seed,severity,aim_deg,end_x_ft,end_z_ft,holed,from_hole_ft"
-        + ",green_view,render_fps_median,render_fps_low,memory_mb"
+        + ",green_view,render_fps_median,render_fps_low,memory_mb,green_model"
 }

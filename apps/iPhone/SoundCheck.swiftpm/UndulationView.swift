@@ -31,20 +31,72 @@ struct GreenCam {
 
 /// The parts of the green that only change with the green, the hole, the aim or the size.
 struct GreenLayout {
-    static let exaggeration = 6.0
     static let ftPerM = 1 / 0.3048
+    /// Collar width (ft).
+    static let collarFt = 0.9
     let surface: GreenSurface, target: Double
+    /// Realistic greens (whole green, its own outline) or classic (an ellipse around the putt).
+    var realistic: Bool { surface.model == .realistic }
+    /// Height exaggeration for the 2D drawing: classic greens are low, realistic ones up to ~1 m.
+    var exaggeration: Double { realistic ? 2 : 6 }
     var far: Double { target + 4 }
-    var midZ: Double { far / 2 - 0.5 }
-    var halfL: Double { far / 2 + 2.5 }
-    var halfW: Double { max(5, far * 0.45) }
-    func onGreen(_ x: Double, _ z: Double) -> Bool {
+    /// The box the green is drawn in (ft): x from -halfW to halfW, z from midZ - halfL to midZ + halfL.
+    var midZ: Double { realistic ? box.midZ : far / 2 - 0.5 }
+    var halfL: Double { realistic ? box.halfL : far / 2 + 2.5 }
+    var halfW: Double { realistic ? box.halfW : max(5, far * 0.45) }
+    /// Feet per unit of `edge` near the edge (for anti-aliasing the outline).
+    var edgeScaleFt: Double { realistic ? GreenSurface.greenHalfU * Self.ftPerM : halfW }
+    /// 1 on the green's edge, less inside.
+    func edge(_ x: Double, _ z: Double) -> Double {
+        if realistic { return surface.edgeFraction(x / Self.ftPerM, z / Self.ftPerM) }
         let u = x / halfW, v = (z - midZ) / halfL
+        return (u * u + v * v).squareRoot()
+    }
+    /// 1 on the collar's outer edge.
+    func collarEdge(_ x: Double, _ z: Double) -> Double {
+        if realistic { return edge(x, z) / (1 + Self.collarFt / edgeScaleFt) }
+        let u = x / (halfW + Self.collarFt), v = (z - midZ) / (halfL + Self.collarFt)
+        return (u * u + v * v).squareRoot()
+    }
+    func onGreen(_ x: Double, _ z: Double) -> Bool { edge(x, z) <= 1 }
+    /// The area around the putt (the classic ellipse): flow dots stay here, where the ball rolls.
+    var puttMidZ: Double { far / 2 - 0.5 }
+    var puttHalfL: Double { far / 2 + 2.5 }
+    var puttHalfW: Double { max(5, far * 0.45) }
+    func inPuttArea(_ x: Double, _ z: Double) -> Bool {
+        let u = x / puttHalfW, v = (z - puttMidZ) / puttHalfL
         return u * u + v * v <= 1
+    }
+    /// A point on the green's edge (ft), angle `a` around the hole (classic: around the ellipse's middle).
+    func outlinePoint(_ a: Double, beyondFt: Double = 0) -> (Double, Double) {
+        if realistic {
+            let d = surface.edgeDistance(fromX: 0, z: target / Self.ftPerM, angle: a, beyond: beyondFt / Self.ftPerM)
+            return (d * cos(a) * Self.ftPerM, target + d * sin(a) * Self.ftPerM)
+        }
+        return ((halfW + beyondFt) * cos(a), midZ + (halfL + beyondFt) * sin(a))
+    }
+    private struct Box { let halfW, midZ, halfL: Double }
+    private static var boxes: [String: Box] = [:]
+    private static let lock = NSLock()
+    /// Realistic: the box around the green's outline (+ collar), found once per green and hole.
+    private var box: Box {
+        let key = "\(surface.seed)-\(surface.severity.rawValue)-\(surface.holeM)-\(target)"
+        Self.lock.lock(); defer { Self.lock.unlock() }
+        if let b = Self.boxes[key] { return b }
+        var x1 = 0.0, z0 = Double.infinity, z1 = -Double.infinity
+        for i in 0..<128 {
+            let a = Double(i) / 128 * 2 * .pi, d = surface.edgeDistance(fromX: 0, z: target / Self.ftPerM, angle: a)
+            let x = d * cos(a) * Self.ftPerM, z = target + d * sin(a) * Self.ftPerM
+            x1 = max(x1, abs(x)); z0 = min(z0, z); z1 = max(z1, z)
+        }
+        let c = Self.collarFt + 0.5
+        let b = Box(halfW: x1 + c, midZ: (z0 + z1) / 2, halfL: (z1 - z0) / 2 + c)
+        Self.boxes[key] = b
+        return b
     }
     /// Height in feet, exaggerated for drawing.
     func y(_ x: Double, _ z: Double) -> Double {
-        surface.height(x / Self.ftPerM, z / Self.ftPerM) * Self.ftPerM * Self.exaggeration
+        surface.height(x / Self.ftPerM, z / Self.ftPerM) * Self.ftPerM * exaggeration
     }
     func slope(_ x: Double, _ z: Double) -> Double { surface.slopePercent(x / Self.ftPerM, z / Self.ftPerM) }
     /// Downhill direction (unit, in x/z) and slope %.
@@ -96,22 +148,28 @@ private enum GroundImage {
         let W = Int(size.width * px), Hpx = Int(size.height * px)
         guard W > 8, Hpx > 8 else { return nil }
         // Drawn heights (ft, exaggerated) and slope % on a 0.2 ft lattice.
-        let step = 0.2, x0 = -L.halfW * 2.4, z0 = L.midZ - L.halfL * 2.4
-        let nx = Int(L.halfW * 4.8 / step) + 2, nz = Int(L.halfL * 4.8 / step) + 2
-        let cw = L.halfW + 0.9, cl = L.halfL + 0.9
-        var hgt = [Double](repeating: 0, count: nx * nz), slp = [Double](repeating: 0, count: nx * nz)
-        for j in 0..<nz {
+        // Classic: heights fade to flat out to 2.1 x the collar; realistic greens are big: fade within ~5 ft.
+        let ext = L.realistic ? 1.35 : 2.4, fade = L.realistic ? 5 / L.edgeScaleFt : 1.1
+        let step = 0.2, x0 = -L.halfW * ext, z0 = L.midZ - L.halfL * ext
+        let nx = Int(L.halfW * 2 * ext / step) + 2, nz = Int(L.halfL * 2 * ext / step) + 2
+        let n = nx * nz
+        let hgt = UnsafeMutablePointer<Double>.allocate(capacity: n), slp = UnsafeMutablePointer<Double>.allocate(capacity: n)
+        let edg = UnsafeMutablePointer<Double>.allocate(capacity: n), col = UnsafeMutablePointer<Double>.allocate(capacity: n)
+        defer { hgt.deallocate(); slp.deallocate(); edg.deallocate(); col.deallocate() }
+        hgt.initialize(repeating: 0, count: n); slp.initialize(repeating: 0, count: n)
+        DispatchQueue.concurrentPerform(iterations: nz) { j in
             for i in 0..<nx {
-                let x = x0 + Double(i) * step, z = z0 + Double(j) * step
-                let u = x / cw, v = (z - L.midZ) / cl, rc = (u * u + v * v).squareRoot()
-                let t = min(max((rc - 1) / 1.1, 0), 1), wgt = 1 - t * t * (3 - 2 * t)
-                if wgt > 0 { hgt[j * nx + i] = L.y(x, z) * wgt }
-                if showMap, rc < 1.05 { slp[j * nx + i] = L.slope(x, z) }
+                let x = x0 + Double(i) * step, z = z0 + Double(j) * step, k = j * nx + i
+                let e = L.edge(x, z), rc = L.collarEdge(x, z)
+                edg[k] = e; col[k] = rc
+                let t = min(max((rc - 1) / fade, 0), 1), wgt = 1 - t * t * (3 - 2 * t)
+                if wgt > 0 { hgt[k] = L.y(x, z) * wgt }
+                if showMap, e < 1.05 { slp[k] = L.slope(x, z) }
             }
         }
-        @inline(__always) func lattice(_ a: [Double], _ x: Double, _ z: Double) -> Double {
+        @inline(__always) func lattice(_ a: UnsafeMutablePointer<Double>, _ x: Double, _ z: Double, outside: Double = 0) -> Double {
             let fx = (x - x0) / step, fz = (z - z0) / step
-            guard fx >= 0, fz >= 0, fx < Double(nx - 1), fz < Double(nz - 1) else { return 0 }
+            guard fx >= 0, fz >= 0, fx < Double(nx - 1), fz < Double(nz - 1) else { return outside }
             let i = Int(fx), j = Int(fz), tx = fx - Double(i), tz = fz - Double(j), k = j * nx + i
             return (a[k] * (1 - tx) + a[k + 1] * tx) * (1 - tz) + (a[k + nx] * (1 - tx) + a[k + nx + 1] * tx) * tz
         }
@@ -137,10 +195,9 @@ private enum GroundImage {
                     return wgt > 0 ? amp * wgt * vnoise(x / (lam * ax), z / lam, seed) : 0
                 }
                 // Regions: green, collar (ragged edge), rough.
-                let ug = x / L.halfW, vg = (z - L.midZ) / L.halfL, re = (ug * ug + vg * vg).squareRoot()
-                let uc = x / cw, vc = (z - L.midZ) / cl
-                let rc = (uc * uc + vc * vc).squareRoot() + oct(0.3, 0.015, 9)
-                let eg = 0.004 + fp / L.halfW, ec = 0.006 + fp / cw
+                let re = lattice(edg, x, z, outside: 9)
+                let rc = lattice(col, x, z, outside: 9) + oct(0.3, 0.015, 9)
+                let eg = 0.004 + fp / L.edgeScaleFt, ec = 0.006 + fp / (L.edgeScaleFt + GreenLayout.collarFt)
                 let gW = 1 - smooth(1 - eg, 1 + eg, re), cW = 1 - smooth(1 - ec, 1 + ec, rc)
                 // Grass colours.
                 let band = tanh(sin(.pi * z / 2.5) * 3) * 0.035            // mowing bands across the line
@@ -290,13 +347,11 @@ private struct StillGreen: View, Equatable {
                 ctx.draw(Image(decorative: img, scale: 2), in: CGRect(origin: .zero, size: size))
             }
             // Near rough: a few clumps of blades standing up (depth the flat picture lacks).
-            let cw = L.halfW + 0.9, cl = L.halfL + 0.9
             for _ in 0..<1600 {
                 let sx0 = Double.random(in: 0...w, using: &rng)
                 let sy0 = cam.horizon + (h - cam.horizon) * (0.3 + 0.7 * Double.random(in: 0...1, using: &rng))
                 guard let g = cam.ground(CGPoint(x: sx0, y: sy0)) else { continue }
-                let u = g.x / cw, v = (g.z - L.midZ) / cl
-                if u * u + v * v < 1.3 * 1.3 { continue }
+                if L.collarEdge(g.x, g.z) < (L.realistic ? 1 + 3 / L.edgeScaleFt : 1.3) { continue }
                 let sc = cam.scale(g.z), tone0 = Double.random(in: -0.05...0.05, using: &rng)
                 for _ in 0..<5 {
                     let sx = sx0 + Double.random(in: -0.08...0.08, using: &rng) * sc
@@ -313,7 +368,7 @@ private struct StillGreen: View, Equatable {
             var outline = Path()
             for i in 0...96 {
                 let a = Double(i) / 96 * 2 * .pi
-                let ox = L.halfW * cos(a), oz = L.midZ + L.halfL * sin(a)
+                let (ox, oz) = L.outlinePoint(a)
                 let pt = cam.p(ox, oz, L.y(ox, oz))
                 if i == 0 { outline.move(to: pt) } else { outline.addLine(to: pt) }
             }
@@ -322,19 +377,19 @@ private struct StillGreen: View, Equatable {
             gctx.clip(to: outline)
             // Grid draped over the green, every foot.
             let grid = GraphicsContext.Shading.color(.white.opacity(showMap ? 0.28 : 0.18))
-            for gx in stride(from: -Double(Int(L.halfW)), through: L.halfW, by: 1) {
+            for gx in stride(from: -Double(Int(L.puttHalfW)), through: L.puttHalfW, by: 1) {
                 var line = Path(), started = false
-                for gz in stride(from: L.midZ - L.halfL, through: L.midZ + L.halfL, by: 0.25) {
-                    guard L.onGreen(gx, gz) else { started = false; continue }
+                for gz in stride(from: L.puttMidZ - L.puttHalfL, through: L.puttMidZ + L.puttHalfL, by: 0.25) {
+                    guard L.onGreen(gx, gz), L.inPuttArea(gx, gz) else { started = false; continue }
                     let pt = cam.p(gx, gz, L.y(gx, gz))
                     if started { line.addLine(to: pt) } else { line.move(to: pt); started = true }
                 }
                 gctx.stroke(line, with: grid, lineWidth: 1)
             }
-            for gz in stride(from: (L.midZ - L.halfL).rounded(.up), through: L.midZ + L.halfL, by: 1) {
+            for gz in stride(from: (L.puttMidZ - L.puttHalfL).rounded(.up), through: L.puttMidZ + L.puttHalfL, by: 1) {
                 var line = Path(), started = false
-                for gx in stride(from: -L.halfW, through: L.halfW, by: 0.25) {
-                    guard L.onGreen(gx, gz) else { started = false; continue }
+                for gx in stride(from: -L.puttHalfW, through: L.puttHalfW, by: 0.25) {
+                    guard L.onGreen(gx, gz), L.inPuttArea(gx, gz) else { started = false; continue }
                     let pt = cam.p(gx, gz, L.y(gx, gz))
                     if started { line.addLine(to: pt) } else { line.move(to: pt); started = true }
                 }
@@ -424,7 +479,7 @@ final class FlowDots {
             let v = max(min(comp * 100 / 4 * 2, 3), -3)       // ft/s
             if dots[i].lateral { dots[i].x += v * dt } else { dots[i].z += v * dt }
             dots[i].age += dt
-            if dots[i].age > dots[i].life || !L.onGreen(dots[i].x, dots[i].z) {
+            if dots[i].age > dots[i].life || !L.onGreen(dots[i].x, dots[i].z) || !L.inPuttArea(dots[i].x, dots[i].z) {
                 dots[i] = spawn(L, lateral: dots[i].lateral, age: 0)
             }
         }
@@ -433,10 +488,10 @@ final class FlowDots {
     /// A dot on a random grid line (lines every foot), at a random place along it.
     private func spawn(_ L: GreenLayout, lateral: Bool, age: Double) -> Dot {
         while true {
-            var x = Double.random(in: -L.halfW...L.halfW, using: &rng)
-            var z = Double.random(in: (L.midZ - L.halfL)...(L.midZ + L.halfL), using: &rng)
+            var x = Double.random(in: -L.puttHalfW...L.puttHalfW, using: &rng)
+            var z = Double.random(in: (L.puttMidZ - L.puttHalfL)...(L.puttMidZ + L.puttHalfL), using: &rng)
             if lateral { z = z.rounded() } else { x = x.rounded() }
-            if L.onGreen(x, z) {
+            if L.onGreen(x, z), L.inPuttArea(x, z) {
                 return Dot(x: x, z: z, age: age, life: Double.random(in: 2...4, using: &rng), lateral: lateral)
             }
         }
