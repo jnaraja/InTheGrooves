@@ -22,10 +22,15 @@ def main():
     for path in sys.argv[1:]:
         score = streak = best = 0
         for r in csv.DictReader(open(path)):
-            if not r.get("points"):
+            if not r.get("points") and not r.get("speed_at_1ft_mps"):
                 continue
             v1 = float(r["speed_at_1ft_mps"]) if r["speed_at_1ft_mps"] else None
             v2 = float(r["speed_at_3ft_mps"]) if r["speed_at_3ft_mps"] else None
+            if not rollcheck.free_roll(v1, float(r["travel_mm"]) / 1000):
+                print(f"{r['wall_time']}  not a free roll (v1 {v1}, travel {r['travel_mm']} mm): phone points {r['points']}"
+                      + ("" if r["points"] in ("", "x") else "  MISMATCH (should not score)"))
+                bad += r["points"] not in ("", "x"); n += 1
+                continue
             a = rollcheck.decel_for_stimp(float(r["stimp_ft"]))
             est = rollcheck.estimate_m(v1, v2, a) / FT
             pts = points(est - float(r["target_ft"]))

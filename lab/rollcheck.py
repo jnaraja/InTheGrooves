@@ -38,6 +38,19 @@ def distance_from_start_m(v1, a, gate1_m=GATE1_M):
     return gate1_m + v1 * v1 / (2 * a)
 
 
+MAX_FREE_DECEL = 2.0  # m/s^2 after the 1 ft gate. Real putts here: 0.4-0.74 (lab/speed1_eval.py dev clips); runs from a
+                      # foot or a hand-stopped ball implied 3.9-7.4 (phone logs 2026-12-27T042040Z/042402Z). 2026-12-26.
+
+
+def free_roll(v1, travel_m, gate1_m=GATE1_M):
+    """False if the run stopped too soon for a free-rolling ball with speed v1 at 1 ft (a foot, a hand, a catch).
+    Runs leaving the view also pass (their travel is a lower bound, so the implied slowing only gets smaller)."""
+    if v1 is None:
+        return True
+    past = travel_m - gate1_m
+    return past > 0 and v1 * v1 / (2 * past) <= MAX_FREE_DECEL
+
+
 def estimate_m(v1, v2, a):
     """The Dance Floor's estimate (2026-12-26): from the speed at 3 ft when measured (firm putts still slide at 1 ft
     and roll by 3 ft), else from the speed at 1 ft."""

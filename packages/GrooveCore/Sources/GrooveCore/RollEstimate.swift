@@ -28,6 +28,17 @@ public enum RollEstimate {
 
     public static let secondGateM = 0.9144
 
+    /// m/s^2 after the 1 ft gate: above this the run stopped too soon for a free-rolling ball (a foot, a hand, a
+    /// catch). As rollcheck.MAX_FREE_DECEL (real putts 0.4-0.74, false runs 3.9-7.4; 2026-12-26).
+    public static let maxFreeDeceleration = 2.0
+
+    /// False if a run with speed v1 at 1 ft stopped too soon to be a free roll. Runs that leave the view pass.
+    public static func isFreeRoll(speedAtFirstMps v1: Double?, travelM: Double, firstGateM g: Double = firstGateM) -> Bool {
+        guard let v1 else { return true }
+        let past = travelM - g
+        return past > 0 && v1 * v1 / (2 * past) <= maxFreeDeceleration
+    }
+
     /// The estimate the Dance Floor shows: from the speed at 3 ft when measured (firm putts still slide at 1 ft and
     /// roll by 3 ft; 2026-12-26), else from the speed at 1 ft. nil if neither was measured.
     public static func distanceFromStartM(speedAtFirstMps v1: Double?, speedAtSecondMps v2: Double?, deceleration a: Double) -> Double? {

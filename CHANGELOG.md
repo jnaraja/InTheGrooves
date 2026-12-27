@@ -446,6 +446,15 @@
   TEST (set before the session): score_check PASS on every scored putt of a phone session (>= 10 putts), sounds
   heard for each result, Jonathan's opinion of the feel. No accuracy claim beyond the estimate's own limits.
   Built, not run on the phone.
+- 2026-12-26: M11 first phone sessions (putt logs data/live/2026-12-27T042040Z_gates.csv, 042402Z): score_check
+  18/18 scored putts match (estimates within 0.001 ft, points identical):
+  PASS. Problem: 5 of the 18 were not putts (1.49-2.13 m/s at 1 ft but stopped at 495-824 mm; most from the fixed
+  spot near (-20, 270) mm): each scored Off Beat and broke the streak. A free-rolling ball cannot stop that soon:
+  implied slowing after 1 ft 3.9-7.4 m/s^2 vs 0.4-0.74 for real putts. Fix: not scored or shown if the implied
+  slowing after 1 ft exceeds 2.0 m/s^2 (rollcheck.free_roll, RollEstimate.isFreeRoll; still in the log, points
+  empty). On all phone logs it removes exactly those 5, the foot at 04:02:02 (video-checked) and the fixed-spot run
+  at 02:23:50, and no real putt. With it, session 1's best streak would have been 5. Threshold set from these logs:
+  the next session is its test. GrooveCore 17 tests, 0 failures. Built, not run.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

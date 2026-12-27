@@ -221,7 +221,9 @@ final class PuttLabModel: ObservableObject {
         var row = PhonePuttRow(when: Date(), timeText: time,
                                   speedText: r.speedAtFirst.map { String(format: "%.2f m/s", $0) } ?? "not timed",
                                   speedMps: r.speedAtFirst, timeS: r.timeBetween, speed3Mps: r.speedAtSecond)
-        if let m = RollEstimate.distanceFromStartM(speedAtFirstMps: r.speedAtFirst, speedAtSecondMps: r.speedAtSecond,
+        let free = RollEstimate.isFreeRoll(speedAtFirstMps: r.speedAtFirst, travelM: r.travelMm / 1000)
+        if !free { row.speedMps = nil }  // a foot or a stopped ball: kept in the log, not shown or scored
+        if free, let m = RollEstimate.distanceFromStartM(speedAtFirstMps: r.speedAtFirst, speedAtSecondMps: r.speedAtSecond,
                                                    deceleration: RollEstimate.deceleration(stimpFt: stimpFt)) {
             let est = m / RollEstimate.metersPerFoot
             let res = game.add(estimateFt: est, targetFt: targetFt)

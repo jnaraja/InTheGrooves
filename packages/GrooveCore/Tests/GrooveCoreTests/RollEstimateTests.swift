@@ -18,6 +18,14 @@ final class RollEstimateTests: XCTestCase {
         XCTAssertNil(RollEstimate.distanceFromStartM(speedAtFirstMps: nil, speedAtSecondMps: nil, deceleration: 0.4418))
     }
 
+    func testFreeRoll() {
+        // phone log 042040Z: a false run (2.1284 m/s, stopped at 612 mm) and a real putt (1.0592 m/s, left the view)
+        XCTAssertFalse(RollEstimate.isFreeRoll(speedAtFirstMps: 2.1284, travelM: 0.612))
+        XCTAssertTrue(RollEstimate.isFreeRoll(speedAtFirstMps: 1.0592, travelM: 1.421))
+        XCTAssertTrue(RollEstimate.isFreeRoll(speedAtFirstMps: 0.8129, travelM: 1.014))  // soft putt, stopped in view
+        XCTAssertTrue(RollEstimate.isFreeRoll(speedAtFirstMps: nil, travelM: 0.3))
+    }
+
     func testStimpDefinitionRoundTrip() {
         // A ball at the Stimpmeter's release speed rolls S feet (measured from where it has that speed).
         let a = RollEstimate.deceleration(stimpFt: 11)
