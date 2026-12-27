@@ -13,14 +13,36 @@ struct ContentView: View {
     @StateObject private var model = SoundCheckModel()
     @StateObject private var putt = PuttLabModel()
     @AppStorage("showDanceFloor") private var danceFloor = true
+    /// Dance Floor: the camera fills the big area instead of the green (tap the small preview to swap).
+    @State private var cameraBig = false
+
+    private var smallPreview: Bool { danceFloor && !cameraBig }
 
     var body: some View {
         HStack(spacing: 0) {
             ZStack(alignment: .topLeading) {
+                if danceFloor { GreenView(putt: putt) }
+                // One preview, always at this place in the view tree (only its size changes), so the camera's
+                // preview layer is never rebuilt.
                 CameraPreview(session: model.camera.session, device: model.device,
                               arrowTowardRight: putt.cal == nil ? nil : putt.towardRight,
                               arrowY: putt.matArea.map { CGFloat(Double($0.y) + Double($0.height) / 2) / 1080 } ?? 0.5)
                     .background(Color.black)
+                    .frame(maxWidth: smallPreview ? 192 : .infinity, maxHeight: smallPreview ? 108 : .infinity)
+                    .clipShape(RoundedRectangle(cornerRadius: smallPreview ? 8 : 0))
+                    .overlay { if smallPreview { RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(0.6), lineWidth: 1) } }
+                    .overlay(alignment: .topTrailing) {
+                        if danceFloor {
+                            Button { cameraBig.toggle() } label: {
+                                Label(cameraBig ? "Green" : "Camera", systemImage: cameraBig ? "flag.fill" : "camera.fill")
+                                    .font(.caption.bold())
+                            }
+                            .buttonStyle(.borderedProminent).tint(.black.opacity(0.55))
+                            .padding(6)
+                        }
+                    }
+                    .padding(smallPreview ? 10 : 0)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                 if model.isRunning && !danceFloor {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(String(format: "%.2f fps", model.liveFPS)).font(.title3.monospacedDigit().bold())

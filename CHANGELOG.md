@@ -461,6 +461,15 @@
   on, so a flip during play did nothing. Flip now works at any time and restarts the gates in the new direction
   (a roll in progress is dropped). Not yet confirmed as the cause; the arrow itself still to be checked flipping
   while stopped.
+- 2026-12-26: M11 putting green view (built; seen in the iOS Simulator only, not run on the phone). Jonathan asked
+  for a green and an animation; chose: green replaces the camera picture on the Dance Floor (small camera preview
+  bottom-left, "Camera"/"Green" button swaps them), golfer's view, faint tier rings (0.5/1/2 ft). App GreenView:
+  hole and flag at the target, foot marks, mowing stripes; after each scored putt the ball rolls straight at the hole
+  and stops at the ESTIMATED roll, slowing evenly as on the green speed set (real roll time, capped at 6 s), then the
+  tier shows. Distance only: the putt's left/right line is not measured (not validated), so the ball always rolls on
+  the line. Redraws only while the ball rolls (a busy screen was a suspect for camera drops: to be checked on the
+  phone). Simulator-only demo: launch argument `-greenDemo <ft>` (layout check; not compiled for the phone).
+  Simulator screenshots: 5.2 ft and 7.3 ft demo putts on a 6 ft target ended In the Pocket and On Beat.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
