@@ -373,6 +373,25 @@
   and missing on one (both above 1.6 m/s: the +/-0.15 s fit reaches back toward the putter strike on fast putts;
   suspected). Camera height 4.3% below tape (above). Limits: one session, one mount, firm putts only, room light.
 - 2026-12-26: Milestone 9 closed, Validated within those limits (Jonathan); tag v0.12-phone.
+- 2026-12-26: Milestone 10 started: Dance Floor (In development). Jonathan chose: feet and mph on screen; roll
+  distance estimated from a green speed setting (Stimpmeter, default 10 ft); name "Dance Floor", putt history
+  "Tracklist". Model (lab/rollcheck.py, Python first): steady slowing after the 1 ft gate, distance from start =
+  0.3048 m + v1^2 / (2a); a green of Stimp S ft slows the ball at a = 1.83^2 / (2 * S * 0.3048) (1.83 m/s = the
+  published Stimpmeter release speed, not measured). On a real green the distance is an ESTIMATE.
+  Dev fit, mat at the phone's current mount (data/live/2026-12-27T022244Z_gates.csv, the 6 putts that stopped in view
+  and rolled >= 10 cm past 1 ft): mat deceleration 0.4418 m/s^2 (= Stimp 12.4 ft); predicted stops within 1.6%.
+  Older logs not used: the webcam mount's tracked area ends ~1.2 m (those travels are exits, not stops) and
+  015349Z had the wrong direction.
+  RULE, set before the validation data: fresh phone session at the same mount, putts of mixed speed that stop in
+  view (travel 0.405-1.30 m, speed at 1 ft logged); rollcheck.py check --decel 0.4418 --limit-pct 5: every such putt's
+  predicted distance from start within 5% of the measured travel, >= 8 putts. Tests the steady-slowing model and the
+  live speed at 1 ft on this mat; says nothing about real greens or the Stimpmeter conversion.
+  Built (not run on the phone): GrooveCore RollEstimate.swift (port; RollEstimateTests match Python to 1e-9; GrooveCore
+  tests 13, 0 failures). Phone app opens on the Dance Floor panel (DanceFloorView.swift): last putt in large type
+  (estimated roll in feet on the chosen Stimp, measured ball speed at 1 ft in mph, measured 1'->3' time), Start/Stop
+  (starts the camera with Sound Check's lens/size/rate if needed), Flip direction, green speed stepper (Stimp 6-15,
+  0.5 steps, saved), Tracklist (last 50). "Sound Check" button opens the old setup/test panel; its overlay is hidden
+  on the Dance Floor. Timing code unchanged.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

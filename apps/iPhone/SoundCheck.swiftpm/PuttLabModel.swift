@@ -9,6 +9,9 @@ struct PhonePuttRow: Identifiable {
     let when: Date
     let timeText: String
     let speedText: String
+    /// Measured: speed at the 1 ft gate (m/s) and 1'->3' time (s), nil if not measured.
+    var speedMps: Double? = nil
+    var timeS: Double? = nil
 }
 
 /// Milestone 9: calibrate on the phone from a card clip, then the no-paint putt readout (1'->3', speed at 1'),
@@ -28,6 +31,10 @@ final class PuttLabModel: ObservableObject {
     @Published var ballSeen = false
     @Published var putts: [PhonePuttRow] = []
     @Published var logURL: URL?
+    /// Dance Floor: green speed (Stimpmeter, feet) for the estimated roll distance.
+    @Published var stimpFt = UserDefaults.standard.object(forKey: "stimpFt") as? Double ?? 10 {
+        didSet { UserDefaults.standard.set(stimpFt, forKey: "stimpFt") }
+    }
 
     // Below the camera's frame queue: frames and the encoder come first (first phone session dropped frames in bursts).
     private let timer = LivePuttTimer(qos: .userInitiated)
@@ -191,8 +198,9 @@ final class PuttLabModel: ObservableObject {
         let time = r.timeBetween.map { String(format: "%.3f s", $0) }
             ?? (r.stoppedNearLast ? "stopped near 3'" : r.crossings[g1] != nil ? "stopped before 3'" : "not timed")
         putts.insert(PhonePuttRow(when: Date(), timeText: time,
-                                  speedText: r.speedAtFirst.map { String(format: "%.2f m/s", $0) } ?? "not timed"), at: 0)
-        if putts.count > 20 { putts.removeLast() }
+                                  speedText: r.speedAtFirst.map { String(format: "%.2f m/s", $0) } ?? "not timed",
+                                  speedMps: r.speedAtFirst, timeS: r.timeBetween), at: 0)
+        if putts.count > 50 { putts.removeLast() }
         guard let url = logURL else { return }
         let cam = cameraStats?()
         let f = { (v: Double?) in v.map { String(format: "%.4f", $0) } ?? "" }

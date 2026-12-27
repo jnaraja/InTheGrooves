@@ -12,6 +12,7 @@ struct SoundCheckApp: App {
 struct ContentView: View {
     @StateObject private var model = SoundCheckModel()
     @StateObject private var putt = PuttLabModel()
+    @AppStorage("showDanceFloor") private var danceFloor = true
 
     var body: some View {
         HStack(spacing: 0) {
@@ -20,7 +21,7 @@ struct ContentView: View {
                               arrowTowardRight: putt.cal == nil ? nil : putt.towardRight,
                               arrowY: putt.matArea.map { CGFloat(Double($0.y) + Double($0.height) / 2) / 1080 } ?? 0.5)
                     .background(Color.black)
-                if model.isRunning {
+                if model.isRunning && !danceFloor {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(String(format: "%.2f fps", model.liveFPS)).font(.title3.monospacedDigit().bold())
                         Text(String(format: "camera set to %.0f fps", model.setFPS))
@@ -46,7 +47,11 @@ struct ContentView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
+            if danceFloor {
+                DanceFloorPanel(model: model, putt: putt) { danceFloor = false }
+            } else {
             Form {
+                Button("← Dance Floor") { danceFloor = true }
                 Section("Camera") {
                     Picker("Lens", selection: $model.deviceID) {
                         ForEach(model.devices, id: \.uniqueID) { d in Text(d.localizedName).tag(Optional(d.uniqueID)) }
@@ -154,6 +159,7 @@ struct ContentView: View {
                 }
             }
             .frame(width: 360)
+            }
         }
         .ignoresSafeArea(edges: .vertical)
         .task {
