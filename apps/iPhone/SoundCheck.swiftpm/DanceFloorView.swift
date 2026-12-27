@@ -36,7 +36,6 @@ struct DanceFloorPanel: View {
                 Spacer()
                 Button("Flip direction") { putt.towardRight.toggle() }
                     .buttonStyle(.bordered)
-                    .disabled(putt.readoutOn)
             }
             if putt.cal == nil {
                 Text("Not calibrated yet: open Sound Check, record a card clip and calibrate from it.")

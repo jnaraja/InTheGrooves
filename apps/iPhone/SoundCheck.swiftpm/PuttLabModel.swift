@@ -32,7 +32,12 @@ final class PuttLabModel: ObservableObject {
     @Published var calibrating = false
     @Published var calProgress = ""
     @Published var towardRight = UserDefaults.standard.object(forKey: "puttTowardRight") as? Bool ?? false {
-        didSet { UserDefaults.standard.set(towardRight, forKey: "puttTowardRight") }
+        didSet {
+            UserDefaults.standard.set(towardRight, forKey: "puttTowardRight")
+            // Flipping during the readout takes effect at once (it used to be greyed out then, which looked
+            // like a flip that did nothing). Restarting the gates drops any roll in progress.
+            if readoutOn && oldValue != towardRight { timer.startGates(towardRight: towardRight) }
+        }
     }
     @Published var readoutOn = false
     @Published var readoutText = ""

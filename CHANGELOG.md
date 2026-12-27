@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+
+- M11 fix (built, not run on the phone): Jonathan reported the putt direction reads backwards whichever way it is
+  set (arrow points against his putts flipped or not). Found: "Flip direction" was greyed out while the readout was
+  on, so a flip during play did nothing. Flip now works at any time and restarts the gates in the new direction
+  (a roll in progress is dropped). Not yet confirmed as the cause; the arrow itself still to be checked flipping
+  while stopped.
 - 2026-12-20: Swift putt timing (GrooveCore PuttTracker.swift: FootLineFinder (port of matmarks.find_marks),
   height-corrected contact points, putt runs, 8'/6' crossings on steady times (2 s look-ahead), speed at 8';
   BallFollower: small search window that follows the ball) + putt-check + lab/putt_parity.py, on 6 clips (2 putt

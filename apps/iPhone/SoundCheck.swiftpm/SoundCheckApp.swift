@@ -97,7 +97,6 @@ struct ContentView: View {
                     }
                     if !putt.calProgress.isEmpty { Text(putt.calProgress).font(.caption.monospacedDigit()) }
                     Button("Flip direction") { putt.towardRight.toggle() }
-                        .disabled(putt.readoutOn)
                     Text("Putt the way the yellow arrow on the preview points. If it points against your putts, tap Flip direction.")
                         .font(.caption)
                     .disabled(putt.readoutOn)
