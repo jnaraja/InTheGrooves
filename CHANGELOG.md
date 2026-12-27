@@ -513,6 +513,23 @@
   Hz (earlier build); 11 hits over 0.74 s. Not heard by me; also suits phone speakers (nothing needed below 200 Hz).
 - 2026-12-26: M11 fix: with the camera view big, "Hide panel" covered its Green button (both top right). The big camera
   view's buttons (Rotate, Mirror, Green) now sit bottom right. Built, not run on the phone.
+- 2026-12-26: M11 cup sound changed to a ceramic cup (Jonathan's request): clear rings 1.18/1.63/2.79/4.12/5.6 kHz
+  (typical range for a small ceramic cup, not measured), clink, low knock; same hit pattern; loudness normalised.
+- 2026-12-26: Milestone 12 Undulation started (In development; Jonathan: build before the accuracy putting samples).
+  Two Dance Floor modes: Flat (unchanged) and Undulation. Jonathan chose: generated greens with a severity setting;
+  reading aids = colour slope map, grid draped over the slopes, dots rolling downhill (no arrows, no break-line
+  preview); random hole 3-20 ft; scoring by distance from the hole, same tiers.
+  GrooveCore GreenSurface (seeded height field: tilt + Gaussian humps/hollows) and PuttSim (rolling ball: slope pull
+  (5/7) g x slope, Stimp slowing against motion; cup: centre within 54 mm at <= 1.3 m/s dead centre, less off centre:
+  a rule of thumb, not measured). Launch speed sqrt(2 a E) from the measured Flat estimate E, along the tapped aim
+  (the start line is not measured). Tests (PuttSimTests, 6): flat stops at E within 5 mm (agrees with Flat), straight
+  uphill stops at v^2/(2(a+k s)), side slope breaks downhill, cup accepts slow / rejects fast and 10 deg off line,
+  same seed same green, gradient matches height. Steepest slope over 50 greens: gentle 1.8%, medium 3.9%, severe 5.5%
+  (severe toned down from 7.3%). App: UndulationView (golfer's view, tap to aim, aim shown in inches left/right of
+  the hole, path played from the live ball's distance), panel mode/severity/New green/toggles, log columns mode,
+  green_seed, severity, aim_deg, end_x_ft, end_z_ft, holed, from_hole_ft; score_check reads them. Simulator only:
+  fixed a crash (timeline date just before the putt's start gave a negative path index) and the flag being clipped.
+  Not run on the phone; GrooveCore 23 tests pass.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

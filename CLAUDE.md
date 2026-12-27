@@ -187,6 +187,11 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   GrooveScore, app GrooveSounds). Check lab/score_check.py on a phone log. First sessions: score_check 18/18; false runs
   now filtered (isFreeRoll, built). Putting green view (GreenView, golfer's view, ball rolls to the estimate; distance
   only) built, Simulator only. Flip direction now works during the readout (direction bug report; cause unconfirmed).
+  Later the same day: live green (follows the real ball), ceramic cup sound, panel hide, camera view Rotate/Mirror/Turn.
+- Milestone 12 Undulation: In development (2026-12-26). Dance Floor modes Flat / Undulation: generated sloped greens
+  (GrooveCore GreenSurface, PuttSim; tests PuttSimTests), tap to aim, slope colours + draped grid + rolling dots,
+  random hole 3-20 ft, scored by simulated distance from the hole. Game simulation from the measured speed; the start
+  line is the tapped aim (not measured). Simulator only so far. Accuracy putting samples come after (Jonathan).
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
 packages/GrooveCore (Swift core), apps/GrooveLab (Mac lab app; iOS later), docs/.

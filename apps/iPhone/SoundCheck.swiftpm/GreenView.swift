@@ -43,7 +43,7 @@ struct GreenView: View {
     private static let ballR = 0.07       // ft (42.7 mm ball)
     private static let holeR = GreenRoll.holeR
 
-    private var latest: PhonePuttRow? { putt.putts.first { $0.speedMps != nil && $0.estimateFt != nil } }
+    private var latest: PhonePuttRow? { putt.putts.first { $0.speedMps != nil && $0.estimateFt != nil && !$0.undulation } }
     /// The green's slowing (ft/s^2) at the Stimp set.
     private var greenDecel: Double { RollEstimate.deceleration(stimpFt: putt.stimpFt) / RollEstimate.metersPerFoot }
 

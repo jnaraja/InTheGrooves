@@ -46,4 +46,15 @@ public struct GrooveScore {
         bestStreak = max(bestStreak, streak)
         return (tier, miss)
     }
+
+    /// Undulation (Milestone 12): scores by distance from the hole (ft, any direction); a holed putt is 0.
+    @discardableResult
+    public mutating func add(distanceFromHoleFt d: Double) -> GrooveTier {
+        let tier = GrooveTier.forMiss(ft: d)
+        score += tier.points
+        putts += 1
+        streak = tier.points >= Self.streakPoints ? streak + 1 : 0
+        bestStreak = max(bestStreak, streak)
+        return tier
+    }
 }

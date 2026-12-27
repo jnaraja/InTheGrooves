@@ -1,5 +1,5 @@
 """Milestone 11 check: the phone's target-game scoring vs a recalculation from its own putt log (2026-12-26).
-For every scored putt: estimate (rollcheck.estimate_m at the logged Stimp, from the logged speeds at 1 and 3 ft)
+For every scored putt (Flat, and Undulation since Milestone 12: points from the logged from_hole_ft): estimate (rollcheck.estimate_m at the logged Stimp, from the logged speeds at 1 and 3 ft)
 within 0.001 ft of the logged estimate_ft, and the same points (tiers: <= 0.5 ft 3, <= 1 ft 2, <= 2 ft 1, else 0).
 Also prints the total score and best groove streak (putts in a row with >= 2 points).
 
@@ -33,7 +33,10 @@ def main():
                 continue
             a = rollcheck.decel_for_stimp(float(r["stimp_ft"]))
             est = rollcheck.estimate_m(v1, v2, a) / FT
-            pts = points(est - float(r["target_ft"]))
+            und = r.get("mode") == "undulation"
+            # Undulation (M12): scored by the simulated distance from the hole (the roll itself is Swift PuttSim,
+            # checked by GrooveCore PuttSimTests); here: the estimate feeding it and the tier from the logged distance.
+            pts = points(float(r["from_hole_ft"])) if und else points(est - float(r["target_ft"]))
             ok = abs(est - float(r["estimate_ft"])) <= 0.001 and pts == int(r["points"])
             n += 1; bad += not ok
             score += pts; streak = streak + 1 if pts >= 2 else 0; best = max(best, streak)

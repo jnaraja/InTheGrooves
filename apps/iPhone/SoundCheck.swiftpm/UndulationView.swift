@@ -1,0 +1,450 @@
+import GrooveCore
+import SwiftUI
+
+/// Milestone 12: Undulation, the sloped green (golfer's view). Tap the green to aim; after a putt the ball rolls on
+/// the green (PuttSim) from the measured speed along the chosen aim. Game simulation: the camera does not measure the
+/// putt's start line, so the ball always starts on the aim.
+/// Reading aids (Jonathan's choice): a colour slope map, a grid draped over the green (heights exaggerated), and dots
+/// that roll downhill.
+
+/// Golfer's-view projection, in feet: x right, z toward the hole, y up (heights exaggerated by the caller).
+struct GreenCam {
+    let F: Double, D: Double, H: Double, cx: Double, horizon: Double
+    init(size: CGSize) {
+        D = 8; H = 4
+        horizon = size.height * 0.22
+        F = (size.height * 0.86 - horizon) * D / H
+        cx = size.width * 0.62   // line right of centre: the small camera sits bottom-left
+    }
+    func p(_ x: Double, _ z: Double, _ y: Double = 0) -> CGPoint {
+        let d = max(z + D, 0.05)
+        return CGPoint(x: cx + F * x / d, y: horizon + F * (H - y) / d)
+    }
+    func scale(_ z: Double) -> Double { F / max(z + D, 0.05) }
+    /// Screen point to the green (ground level), nil above the horizon.
+    func ground(_ s: CGPoint) -> (x: Double, z: Double)? {
+        guard s.y > horizon + 2 else { return nil }
+        let d = F * H / (s.y - horizon)
+        return ((s.x - cx) * d / F, d - D)
+    }
+}
+
+/// The parts of the green that only change with the green, the hole, the aim or the size.
+private struct GreenLayout {
+    static let exaggeration = 6.0
+    static let ftPerM = 1 / 0.3048
+    let surface: GreenSurface, target: Double
+    var far: Double { target + 4 }
+    var midZ: Double { far / 2 - 0.5 }
+    var halfL: Double { far / 2 + 2.5 }
+    var halfW: Double { max(5, far * 0.45) }
+    func onGreen(_ x: Double, _ z: Double) -> Bool {
+        let u = x / halfW, v = (z - midZ) / halfL
+        return u * u + v * v <= 1
+    }
+    /// Height in feet, exaggerated for drawing.
+    func y(_ x: Double, _ z: Double) -> Double {
+        surface.height(x / Self.ftPerM, z / Self.ftPerM) * Self.ftPerM * Self.exaggeration
+    }
+    func slope(_ x: Double, _ z: Double) -> Double { surface.slopePercent(x / Self.ftPerM, z / Self.ftPerM) }
+    /// Downhill direction (unit, in x/z) and slope %.
+    func downhill(_ x: Double, _ z: Double) -> (Double, Double, Double) {
+        let g = surface.gradient(x / Self.ftPerM, z / Self.ftPerM)
+        let n = (g.0 * g.0 + g.1 * g.1).squareRoot()
+        return n > 1e-9 ? (-g.0 / n, -g.1 / n, 100 * n) : (0, 0, 0)
+    }
+}
+
+/// Slope colours, flat to steep: green, yellow-green, yellow, orange, red (0, 1.5, 3, 4.5, 6 %).
+private func slopeColor(_ pct: Double) -> Color {
+    let stops: [(Double, (Double, Double, Double))] = [(0, (0.13, 0.50, 0.24)), (1.5, (0.42, 0.68, 0.20)),
+                                                       (3, (0.88, 0.80, 0.16)), (4.5, (0.95, 0.52, 0.12)), (6, (0.85, 0.22, 0.15))]
+    let p = min(max(pct, 0), 6)
+    for i in 1..<stops.count where p <= stops[i].0 {
+        let (p0, c0) = stops[i - 1], (p1, c1) = stops[i]
+        let t = (p - p0) / (p1 - p0)
+        return Color(red: c0.0 + (c1.0 - c0.0) * t, green: c0.1 + (c1.1 - c0.1) * t, blue: c0.2 + (c1.2 - c0.2) * t)
+    }
+    return Color(red: 0.85, green: 0.22, blue: 0.15)
+}
+
+/// The still picture: fringe, green (slope colours or plain), draped grid, hole, flag, rings, aim line.
+/// Equatable, so it is redrawn only when one of these inputs changes (not on every readout update).
+private struct StillGreen: View, Equatable {
+    let surface: GreenSurface, target: Double, aimRad: Double, showMap: Bool
+
+    var body: some View {
+        Canvas { ctx, size in
+            let L = GreenLayout(surface: surface, target: target), cam = GreenCam(size: size)
+            let w = size.width, h = size.height
+            var fringe = Path(); fringe.addRect(CGRect(x: 0, y: cam.horizon, width: w, height: h - cam.horizon))
+            ctx.fill(fringe, with: .linearGradient(Gradient(colors: [Color(red: 0.06, green: 0.22, blue: 0.10),
+                                                                     Color(red: 0.10, green: 0.36, blue: 0.16)]),
+                                                   startPoint: CGPoint(x: 0, y: cam.horizon), endPoint: CGPoint(x: 0, y: h)))
+            // The green's outline, draped; cells are clipped to it (a smooth edge, not steps).
+            var outline = Path()
+            for i in 0...96 {
+                let a = Double(i) / 96 * 2 * .pi
+                let ox = L.halfW * cos(a), oz = L.midZ + L.halfL * sin(a)
+                let pt = cam.p(ox, oz, L.y(ox, oz))
+                if i == 0 { outline.move(to: pt) } else { outline.addLine(to: pt) }
+            }
+            outline.closeSubpath()
+            var gctx = ctx      // a copy: only the green and grid are clipped, not the flag above them
+            gctx.clip(to: outline)
+            // Green cells, far to near, 0.5 ft.
+            let cell = 0.5
+            var z = L.midZ + L.halfL
+            while z > L.midZ - L.halfL - cell {
+                var x = -L.halfW
+                while x < L.halfW {
+                    let cx = x + cell / 2, cz = z - cell / 2
+                    if L.onGreen(cx * 0.92, (cz - L.midZ) * 0.92 + L.midZ) || L.onGreen(cx, cz) {
+                        var q = Path()
+                        q.move(to: cam.p(x, z - cell, L.y(x, z - cell)))
+                        q.addLine(to: cam.p(x + cell, z - cell, L.y(x + cell, z - cell)))
+                        q.addLine(to: cam.p(x + cell, z, L.y(x + cell, z)))
+                        q.addLine(to: cam.p(x, z, L.y(x, z)))
+                        q.closeSubpath()
+                        let color: Color
+                        if showMap {
+                            color = slopeColor(L.slope(cx, cz))
+                        } else {
+                            let lift = min(max(L.y(cx, cz) / GreenLayout.exaggeration * 3, -0.12), 0.12)  // higher = lighter
+                            color = Color(red: 0.20 + lift, green: 0.62 + lift, blue: 0.28 + lift)
+                        }
+                        gctx.fill(q, with: .color(color))
+                        gctx.stroke(q, with: .color(color), lineWidth: 0.6)  // hide hairline seams
+                    }
+                    x += cell
+                }
+                z -= cell
+            }
+            // Grid draped over the green, every foot.
+            let grid = GraphicsContext.Shading.color(.white.opacity(0.28))
+            for gx in stride(from: -Double(Int(L.halfW)), through: L.halfW, by: 1) {
+                var line = Path(), started = false
+                for gz in stride(from: L.midZ - L.halfL, through: L.midZ + L.halfL, by: 0.25) {
+                    guard L.onGreen(gx, gz) else { started = false; continue }
+                    let pt = cam.p(gx, gz, L.y(gx, gz))
+                    if started { line.addLine(to: pt) } else { line.move(to: pt); started = true }
+                }
+                gctx.stroke(line, with: grid, lineWidth: 1)
+            }
+            for gz in stride(from: (L.midZ - L.halfL).rounded(.up), through: L.midZ + L.halfL, by: 1) {
+                var line = Path(), started = false
+                for gx in stride(from: -L.halfW, through: L.halfW, by: 0.25) {
+                    guard L.onGreen(gx, gz) else { started = false; continue }
+                    let pt = cam.p(gx, gz, L.y(gx, gz))
+                    if started { line.addLine(to: pt) } else { line.move(to: pt); started = true }
+                }
+                gctx.stroke(line, with: grid, lineWidth: 1)
+            }
+            // Tier rings, hole, flag.
+            for (r, op) in [(2.0, 0.35), (1.0, 0.45), (0.5, 0.55)] {
+                ctx.stroke(draped(L, cam, z: target, r: r), with: .color(.white.opacity(op)), lineWidth: 1.5)
+            }
+            ctx.fill(draped(L, cam, z: target, r: GreenRoll.holeR), with: .color(Color(white: 0.06)))
+            let yh = L.y(0, target)
+            let base = cam.p(0, target, yh), top = cam.p(0, target, yh + 3.8)
+            var pole = Path(); pole.move(to: base); pole.addLine(to: top)
+            ctx.stroke(pole, with: .color(.white.opacity(0.9)), lineWidth: max(1.5, cam.scale(target) * 0.04))
+            let fl = cam.scale(target) * 1.4, fh = cam.scale(target) * 0.9
+            var flag = Path()
+            flag.move(to: top); flag.addLine(to: CGPoint(x: top.x + fl, y: top.y + fh / 2))
+            flag.addLine(to: CGPoint(x: top.x, y: top.y + fh)); flag.closeSubpath()
+            ctx.fill(flag, with: .color(Color(red: 1.0, green: 0.82, blue: 0.1)))
+            // Aim: straight start line out to the hole's distance, and a marker.
+            let ax = target * sin(aimRad), az = target * cos(aimRad)
+            var aim = Path()
+            for i in 0...40 {
+                let t = Double(i) / 40
+                let pt = cam.p(ax * t, az * t, L.y(ax * t, az * t) + 0.02)
+                if i == 0 { aim.move(to: pt) } else { aim.addLine(to: pt) }
+            }
+            ctx.stroke(aim, with: .color(.white.opacity(0.85)), style: StrokeStyle(lineWidth: 2, dash: [6, 6]))
+            let m = cam.p(ax, az, L.y(ax, az)), mr = max(5, cam.scale(az) * 0.25)
+            ctx.stroke(Path(ellipseIn: CGRect(x: m.x - mr, y: m.y - mr * 0.45, width: 2 * mr, height: mr * 0.9)),
+                       with: .color(.white), lineWidth: 2)
+        }
+    }
+
+    private func draped(_ L: GreenLayout, _ cam: GreenCam, z: Double, r: Double) -> Path {
+        var p = Path()
+        for i in 0...48 {
+            let a = Double(i) / 48 * 2 * .pi
+            let x = r * cos(a), zz = z + r * sin(a)
+            let pt = cam.p(x, zz, L.y(x, zz))
+            if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+        }
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// Dots that roll downhill over the green, faster where it is steeper (a reading aid, not a ball simulation).
+private final class FlowDots {
+    struct Dot { var x, z, age, life: Double }
+    var dots: [Dot] = []
+    var lastT: Date?
+    var key = ""
+    private var rng = SystemRandomNumberGenerator()
+
+    func step(_ L: GreenLayout, now: Date) {
+        let k = "\(L.surface.seed)-\(L.surface.severity)-\(L.target)"
+        if k != key { key = k; dots = []; lastT = nil }
+        let dt = min(lastT.map { now.timeIntervalSince($0) } ?? 0, 0.1)
+        lastT = now
+        while dots.count < 90 { dots.append(spawn(L, age: Double.random(in: 0...3, using: &rng))) }
+        for i in dots.indices {
+            let d = L.downhill(dots[i].x, dots[i].z)
+            let speed = min(d.2 / 4, 1.5) * 2.0  // ft/s: 2 ft/s at 4 %
+            dots[i].x += d.0 * speed * dt
+            dots[i].z += d.1 * speed * dt
+            dots[i].age += dt
+            if dots[i].age > dots[i].life || !L.onGreen(dots[i].x, dots[i].z) { dots[i] = spawn(L, age: 0) }
+        }
+    }
+
+    private func spawn(_ L: GreenLayout, age: Double) -> Dot {
+        while true {
+            let x = Double.random(in: -L.halfW...L.halfW, using: &rng)
+            let z = Double.random(in: (L.midZ - L.halfL)...(L.midZ + L.halfL), using: &rng)
+            if L.onGreen(x, z) { return Dot(x: x, z: z, age: age, life: Double.random(in: 2...4, using: &rng)) }
+        }
+    }
+}
+
+struct UndulationView: View {
+    @ObservedObject var putt: PuttLabModel
+    @ObservedObject var live: LiveBall
+    @AppStorage("undulationSlopeMap") private var showMap = true
+    @AppStorage("undulationFlowDots") private var showDots = true
+
+    private enum Mode {
+        case idle
+        case live
+        case carry(s0: Double, v0: Double, t0: Date)
+        case final(row: PhonePuttRow, cum: [Double], i0: Int, t0: Date, speedup: Double)
+    }
+    @State private var mode: Mode = .idle
+    @State private var animating = false
+    @State private var dots = FlowDots()
+
+    private static let ballR = 0.07
+    private static let maxPlayS = 8.0
+
+    private var latest: PhonePuttRow? { putt.putts.first { $0.speedMps != nil && $0.estimateFt != nil && $0.undulation } }
+    private var greenDecel: Double { RollEstimate.deceleration(stimpFt: putt.stimpFt) / RollEstimate.metersPerFoot }
+    private var layout: GreenLayout { GreenLayout(surface: putt.surface, target: putt.targetFt) }
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                StillGreen(surface: putt.surface, target: putt.targetFt, aimRad: putt.aimRad, showMap: showMap)
+                    .equatable()
+                TimelineView(.animation(minimumInterval: 1 / 30, paused: !(animating || showDots))) { tl in
+                    Canvas { ctx, size in drawMoving(&ctx, size, now: tl.date) }
+                }
+                .allowsHitTesting(false)
+            }
+            .contentShape(Rectangle())
+            .gesture(SpatialTapGesture().onEnded { v in aim(at: v.location, size: geo.size) })
+        }
+        .overlay(alignment: .topLeading) { caption }
+        .overlay(alignment: .bottomTrailing) { if showMap { legend } }
+        .background(Color(red: 0.05, green: 0.07, blue: 0.12))
+        .onAppear {
+            putt.greenShowing = true
+            #if targetEnvironment(simulator)
+            // Layout check in the Simulator only (no camera there): `-undulationDemo <flat estimate ft>` rolls a
+            // made-up putt on the set green along the set aim. Never on a phone; never logged or scored.
+            let args = ProcessInfo.processInfo.arguments
+            if let i = args.firstIndex(of: "-undulationDemo"), i + 1 < args.count, let e = Double(args[i + 1]) {
+                if let j = args.firstIndex(of: "-aimDeg"), j + 1 < args.count, let d = Double(args[j + 1]) { putt.aimRad = d * .pi / 180 }
+                let a = RollEstimate.deceleration(stimpFt: putt.stimpFt), holeM = putt.targetFt * 0.3048
+                let sim = PuttSim.roll(on: putt.surface, speed: (2 * a * e * 0.3048).squareRoot(), aim: putt.aimRad,
+                                       rollDecel: a, holeM: holeM)
+                var p = PhonePuttRow(when: Date(), timeText: "", speedText: "")
+                p.speedMps = 1; p.estimateFt = e; p.targetFt = putt.targetFt; p.undulation = true; p.simPath = sim.path
+                p.holed = sim.holed; p.fromHoleFt = sim.holed ? 0 : hypot(sim.end.0, sim.end.1 - holeM) / 0.3048
+                p.tier = GrooveTier.forMiss(ft: p.fromHoleFt ?? 0)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { finish(with: p) }
+            }
+            #endif
+        }
+        .onDisappear { putt.greenShowing = false }
+        .onChange(of: live.rollID) { _, _ in mode = .live; animating = true }
+        .onChange(of: live.endID) { _, _ in
+            guard case .live = mode else { return }
+            let t0 = Date()
+            mode = .carry(s0: live.endFt, v0: live.endSpeedFtS, t0: t0)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                if case .carry(_, _, let t) = mode, t == t0 { mode = .idle; animating = false }
+            }
+        }
+        .onChange(of: latest?.id) { _, _ in
+            if let p = latest, p.undulation { finish(with: p) }
+        }
+        .onChange(of: putt.targetFt) { _, _ in mode = .idle; animating = false }
+        .onChange(of: putt.greenSeed) { _, _ in mode = .idle; animating = false }
+        .onChange(of: putt.severity) { _, _ in mode = .idle; animating = false }
+    }
+
+    // MARK: aim
+
+    private func aim(at pt: CGPoint, size: CGSize) {
+        guard let g = GreenCam(size: size).ground(pt), g.z > 0.5 else { return }
+        let a = atan2(g.x, g.z)
+        putt.aimRad = min(max(a, -.pi / 4), .pi / 4)
+    }
+
+    // MARK: motion
+
+    /// Distance rolled along the aim before the timed result (live, then carried at the green's slowing).
+    private func straightS(_ now: Date) -> Double {
+        switch mode {
+        case .live: return live.ft
+        case .carry(let s0, let v0, let t0):
+            let a = greenDecel, t = min(now.timeIntervalSince(t0), a > 0 ? v0 / a : 0)
+            return s0 + v0 * t - a * t * t / 2
+        default: return 0
+        }
+    }
+
+    /// The timed putt arrived: play its simulated path from where the drawn ball already is (same distance rolled).
+    private func finish(with p: PhonePuttRow) {
+        guard p.simPath.count > 1 else { return }
+        let now = Date()
+        let sNow = straightS(now) * 0.3048   // m
+        var cum = [0.0]
+        for i in 1..<p.simPath.count {
+            let a = p.simPath[i - 1], b = p.simPath[i]
+            cum.append(cum[i - 1] + hypot(b.0 - a.0, b.1 - a.1))
+        }
+        let i0 = cum.firstIndex { $0 >= sNow } ?? (cum.count - 1)
+        let remaining = Double(cum.count - 1 - i0) * PuttSim.dt
+        let speedup = max(1, remaining / Self.maxPlayS)
+        mode = .final(row: p, cum: cum, i0: i0, t0: now, speedup: speedup)
+        animating = true
+        let end = remaining / speedup + (p.holed ? GreenRoll.dropS : 0)
+        let id = p.id
+        DispatchQueue.main.asyncAfter(deadline: .now() + end + 0.05) {
+            guard case .final(let q, _, _, _, _) = mode, q.id == id else { return }
+            animating = false
+            putt.playArrival(p, cup: p.holed)
+        }
+    }
+
+    /// Ball position (ft) and how far into the cup drop (0...1).
+    private func ball(_ now: Date) -> (x: Double, z: Double, drop: Double) {
+        switch mode {
+        case .idle: return (0, 0, 0)
+        case .live, .carry:
+            let s = straightS(now)
+            return (s * sin(putt.aimRad), s * cos(putt.aimRad), 0)
+        case .final(let row, _, let i0, let t0, let speedup):
+            let t = max(now.timeIntervalSince(t0), 0) * speedup  // the timeline's date can be just before t0
+            let i = min(i0 + Int(t / PuttSim.dt), row.simPath.count - 1)
+            let p = row.simPath[i]
+            var drop = 0.0
+            if row.holed, i == row.simPath.count - 1 {
+                let tEnd = Double(row.simPath.count - 1 - i0) * PuttSim.dt
+                drop = min(max((t - tEnd) / speedup / GreenRoll.dropS, 0), 1)
+            }
+            let ft = 1 / 0.3048
+            return (p.0 * ft, p.1 * ft, drop)
+        }
+    }
+
+    private func drawMoving(_ ctx: inout GraphicsContext, _ size: CGSize, now: Date) {
+        let L = layout, cam = GreenCam(size: size)
+        if showDots {
+            dots.step(L, now: now)
+            for d in dots.dots {
+                let fade = min(d.age / 0.4, 1) * min((d.life - d.age) / 0.6, 1)
+                let pt = cam.p(d.x, d.z, L.y(d.x, d.z) + 0.03)
+                let r = max(1.2, cam.scale(d.z) * 0.035)
+                ctx.fill(Path(ellipseIn: CGRect(x: pt.x - r, y: pt.y - r, width: 2 * r, height: 2 * r)),
+                         with: .color(.white.opacity(0.6 * max(fade, 0))))
+            }
+        }
+        // Path rolled so far (final mode), then the ball.
+        let b = ball(now)
+        if case .final(let row, _, let i0, let t0, let speedup) = mode {
+            let t = max(now.timeIntervalSince(t0), 0) * speedup  // the timeline's date can be just before t0
+            let iNow = min(i0 + Int(t / PuttSim.dt), row.simPath.count - 1)
+            var trail = Path()
+            let ft = 1 / 0.3048
+            for i in stride(from: 0, through: iNow, by: 4) {
+                let q = row.simPath[i], pt = cam.p(q.0 * ft, q.1 * ft, L.y(q.0 * ft, q.1 * ft) + 0.02)
+                if i == 0 { trail.move(to: pt) } else { trail.addLine(to: pt) }
+            }
+            ctx.stroke(trail, with: .color(.white.opacity(0.45)), style: StrokeStyle(lineWidth: 2, dash: [3, 5]))
+        }
+        if b.drop >= 1 { return }
+        let s = cam.scale(b.z)
+        let c = cam.p(b.x, b.z, L.y(b.x, b.z) + Self.ballR * (1 - 2.2 * b.drop))
+        let r = max(Self.ballR * s, 3) * (1 - 0.55 * b.drop)
+        ctx.opacity = 1 - b.drop * b.drop
+        ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)),
+                 with: .radialGradient(Gradient(colors: [.white, Color(white: 0.78)]),
+                                       center: CGPoint(x: c.x - r * 0.35, y: c.y - r * 0.35), startRadius: 0, endRadius: r * 1.4))
+    }
+
+    // MARK: caption
+
+    /// Key for the slope colours.
+    private var legend: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text("Slope").font(.caption2.bold())
+            LinearGradient(colors: [0, 1.5, 3, 4.5, 6].map { slopeColor($0) }, startPoint: .leading, endPoint: .trailing)
+                .frame(width: 150, height: 10).clipShape(Capsule())
+            HStack { Text("0%"); Spacer(); Text("3%"); Spacer(); Text("6%") }.font(.caption2.monospacedDigit()).frame(width: 150)
+        }
+        .foregroundStyle(.white)
+        .padding(8)
+        .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
+        .padding(10)
+        .allowsHitTesting(false)
+    }
+
+    private var aimText: String {
+        let inches = putt.targetFt * tan(putt.aimRad) * 12
+        if abs(inches) < 0.5 { return "Aim: straight at the hole" }
+        return abs(inches) < 24 ? String(format: "Aim: %.0f in %@ of the hole", abs(inches), inches > 0 ? "right" : "left")
+            : String(format: "Aim: %.1f ft %@ of the hole", abs(inches) / 12, inches > 0 ? "right" : "left")
+    }
+
+    @ViewBuilder private var caption: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(String(format: "Hole %.1f ft · %@ green", putt.targetFt, putt.severity.rawValue))
+                .font(.headline.monospacedDigit())
+            Text(aimText).font(.callout.monospacedDigit())
+            if case .final(let row, _, _, _, _) = mode, !animating {
+                if row.holed { Text("In the cup!").font(.headline) }
+                Text(row.tier?.name ?? "").font(.title.bold()).foregroundStyle(tierColor(row.tier))
+                if !row.holed, let d = row.fromHoleFt {
+                    Text(String(format: "%.1f ft from the hole · simulated roll", d)).font(.callout.monospacedDigit())
+                }
+            } else if case .idle = mode {
+                Text("Tap the green to aim").font(.caption).foregroundStyle(.white.opacity(0.8))
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 12).padding(.vertical, 6)
+        .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 10))
+        .padding(10)
+        .allowsHitTesting(false)
+    }
+
+    private func tierColor(_ t: GrooveTier?) -> Color {
+        switch t {
+        case .perfectPitch: return .green
+        case .inThePocket: return .mint
+        case .onBeat: return .yellow
+        case .offBeat: return .orange
+        case nil: return .secondary
+        }
+    }
+}

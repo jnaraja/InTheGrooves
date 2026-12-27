@@ -11,6 +11,8 @@ struct DanceFloorPanel: View {
     @State private var startWhenCameraRuns = false
     /// Camera view turn (degrees), display only: shared with the preview (ContentView).
     @AppStorage("previewRotation") private var previewRotation = 0
+    @AppStorage("undulationSlopeMap") private var showMap = true
+    @AppStorage("undulationFlowDots") private var showDots = true
 
     /// Only runs that passed the 1 ft gate with a measured speed: retrieving the ball and false runs stay off the screen
     /// (they are still in the putt log).
@@ -60,9 +62,32 @@ struct DanceFloorPanel: View {
             Stepper(value: $putt.stimpFt, in: 6...15, step: 0.5) {
                 Text(String(format: "Green speed: Stimp %.1f", putt.stimpFt))
             }
+            Picker("Mode", selection: $putt.greenMode) {
+                Text("Flat").tag(GreenMode.flat)
+                Text("Undulation").tag(GreenMode.undulation)
+            }
+            .pickerStyle(.segmented)
+            if putt.greenMode == .undulation {
+                HStack {
+                    Picker("Slopes", selection: $putt.severity) {
+                        Text("Gentle").tag(GreenSurface.Severity.gentle)
+                        Text("Medium").tag(GreenSurface.Severity.medium)
+                        Text("Severe").tag(GreenSurface.Severity.severe)
+                    }
+                    .pickerStyle(.segmented)
+                    Button("New green") { putt.newGreen() }.buttonStyle(.bordered)
+                }
+                HStack {
+                    Toggle("Slope colours", isOn: $showMap)
+                    Toggle("Rolling dots", isOn: $showDots)
+                }
+                .font(.callout)
+                Text("Tap the green to aim. The ball starts on your aim (the camera measures speed, not the start line).")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             HStack {
                 Stepper(value: $putt.targetFt, in: 3...20, step: 0.5) {
-                    Text(String(format: "Target: %.1f ft", putt.targetFt)).bold()
+                    Text(String(format: putt.greenMode == .undulation ? "Hole: %.1f ft" : "Target: %.1f ft", putt.targetFt)).bold()
                 }
                 Button("New") { putt.newTarget() }.buttonStyle(.bordered)
             }
@@ -114,13 +139,17 @@ struct DanceFloorPanel: View {
                 if let v = p.speedMps {
                     HStack(alignment: .firstTextBaseline) {
                         Text(rollText(p)).font(.system(size: 48, weight: .bold).monospacedDigit())
-                        if let m = p.missFt, let t = p.targetFt {
+                        if p.undulation {
+                            Text(p.holed ? "in the cup" : String(format: "from the hole (%.1f ft putt)", p.targetFt ?? 0))
+                                .font(.callout.monospacedDigit())
+                        } else if let m = p.missFt, let t = p.targetFt {
                             Text(abs(m) < 0.05 ? String(format: "on the %.1f ft target", t)
                                  : String(format: "%.1f ft %@ of %.1f", abs(m), m > 0 ? "past" : "short", t))
                                 .font(.callout.monospacedDigit())
                         }
                     }
-                    Text(String(format: "roll on a Stimp %.1f green · estimated", p.stimpAtPutt ?? putt.stimpFt)).font(.caption)
+                    Text(p.undulation ? String(format: "simulated on a Stimp %.1f sloped green, from the measured speed", p.stimpAtPutt ?? putt.stimpFt)
+                         : String(format: "roll on a Stimp %.1f green · estimated", p.stimpAtPutt ?? putt.stimpFt)).font(.caption)
                     Text(String(format: "%.2f mph ball speed at 1 ft · measured", v * RollEstimate.mphPerMps))
                         .font(.title3.monospacedDigit())
                 }
@@ -146,7 +175,8 @@ struct DanceFloorPanel: View {
 
     /// The estimate made when the putt was scored (green speed then set), so the screen matches the score.
     private func rollText(_ p: PhonePuttRow) -> String {
-        (p.estimateFt ?? feet(p)).map { String(format: "%.1f ft", $0) } ?? "–"
+        if p.undulation { return p.holed ? "Holed" : p.fromHoleFt.map { String(format: "%.1f ft", $0) } ?? "–" }
+        return (p.estimateFt ?? feet(p)).map { String(format: "%.1f ft", $0) } ?? "–"
     }
 
     private func color(_ t: GrooveTier?) -> Color {

@@ -20,7 +20,17 @@ struct PhonePuttRow: Identifiable {
     var stimpAtPutt: Double? = nil
     var tier: GrooveTier? = nil
     var missFt: Double? = nil
+    /// Undulation (Milestone 12): the simulated roll on the green that was set (game simulation from the measured
+    /// speed and the chosen aim; the start line is not measured). Path in metres, ball at the origin, hole at (0, hole).
+    var undulation = false
+    var aimRad: Double? = nil
+    var simPath: [(Double, Double)] = []
+    var holed = false
+    var fromHoleFt: Double? = nil
 }
+
+/// Dance Floor modes: Flat (distance control) and Undulation (sloped greens, aim by tapping).
+enum GreenMode: String, CaseIterable { case flat, undulation }
 
 /// Milestone 9: calibrate on the phone from a card clip, then the no-paint putt readout (1'->3', speed at 1'),
 /// gate timing on every 4th frame at 240 fps (60 fps processing, as on the Mac).
@@ -49,8 +59,21 @@ final class PuttLabModel: ObservableObject {
     @Published var logURL: URL?
     /// Dance Floor target game (Milestone 11).
     @Published var targetFt = UserDefaults.standard.object(forKey: "targetFt") as? Double ?? 6 {
-        didSet { UserDefaults.standard.set(targetFt, forKey: "targetFt") }
+        didSet { UserDefaults.standard.set(targetFt, forKey: "targetFt"); aimRad = 0 }  // a new hole: aim straight again
     }
+    /// Undulation (Milestone 12): mode, the green (seed + severity) and the aim (radians from the hole, + = right).
+    @Published var greenMode = GreenMode(rawValue: UserDefaults.standard.string(forKey: "greenMode") ?? "") ?? .flat {
+        didSet { UserDefaults.standard.set(greenMode.rawValue, forKey: "greenMode") }
+    }
+    @Published var severity = GreenSurface.Severity(rawValue: UserDefaults.standard.string(forKey: "greenSeverity") ?? "") ?? .medium {
+        didSet { UserDefaults.standard.set(severity.rawValue, forKey: "greenSeverity"); aimRad = 0 }
+    }
+    @Published var greenSeed = UInt64(UserDefaults.standard.integer(forKey: "greenSeed")) {
+        didSet { UserDefaults.standard.set(Int(truncatingIfNeeded: greenSeed), forKey: "greenSeed"); aimRad = 0 }
+    }
+    @Published var aimRad = 0.0
+    var surface: GreenSurface { GreenSurface(seed: greenSeed, severity: severity) }
+    func newGreen() { greenSeed = UInt64.random(in: 1...UInt64(Int32.max)) }
     @Published var game = GrooveScore()
     @Published var soundsOn = UserDefaults.standard.object(forKey: "soundsOn") as? Bool ?? true {
         didSet { UserDefaults.standard.set(soundsOn, forKey: "soundsOn") }
@@ -61,7 +84,8 @@ final class PuttLabModel: ObservableObject {
     /// True while the green is on screen: it then plays each result's sound when the drawn ball arrives.
     var greenShowing = false
 
-    func newTarget() { targetFt = Double(Int.random(in: 6...24)) / 2 }  // 3-12 ft in half feet
+    /// New target (Flat: 3-12 ft) or new hole (Undulation: 3-20 ft), in half feet.
+    func newTarget() { targetFt = Double(Int.random(in: greenMode == .undulation ? 6...40 : 6...24)) / 2 }
     func resetGame() { game = GrooveScore() }
 
     /// Dance Floor: green speed (Stimpmeter, feet) for the estimated roll distance.
@@ -247,8 +271,19 @@ final class PuttLabModel: ObservableObject {
         if free, let m = RollEstimate.distanceFromStartM(speedAtFirstMps: r.speedAtFirst, speedAtSecondMps: r.speedAtSecond,
                                                    deceleration: RollEstimate.deceleration(stimpFt: stimpFt)) {
             let est = m / RollEstimate.metersPerFoot
-            let res = game.add(estimateFt: est, targetFt: targetFt)
-            row.estimateFt = est; row.targetFt = targetFt; row.stimpAtPutt = stimpFt; row.tier = res.tier; row.missFt = res.missFt
+            row.estimateFt = est; row.targetFt = targetFt; row.stimpAtPutt = stimpFt
+            if greenMode == .undulation {
+                // Launch speed that rolls the flat estimate on a flat green, rolled on the set green along the aim.
+                let a = RollEstimate.deceleration(stimpFt: stimpFt), holeM = targetFt * RollEstimate.metersPerFoot
+                let sim = PuttSim.roll(on: surface, speed: (2 * a * m).squareRoot(), aim: aimRad, rollDecel: a, holeM: holeM)
+                let d = sim.holed ? 0 : hypot(sim.end.0, sim.end.1 - holeM) / RollEstimate.metersPerFoot
+                row.undulation = true; row.aimRad = aimRad; row.simPath = sim.path; row.holed = sim.holed
+                row.fromHoleFt = d
+                row.tier = game.add(distanceFromHoleFt: d)
+            } else {
+                let res = game.add(estimateFt: est, targetFt: targetFt)
+                row.tier = res.tier; row.missFt = res.missFt
+            }
             if soundsOn && !greenShowing, let tier = row.tier { sounds.play(tier, streak: game.streak) }
         }
         putts.insert(row, at: 0)
@@ -256,7 +291,7 @@ final class PuttLabModel: ObservableObject {
         guard let url = logURL else { return }
         let cam = cameraStats?()
         let f = { (v: Double?) in v.map { String(format: "%.4f", $0) } ?? "" }
-        let line = [ISO8601DateFormatter().string(from: Date()), "\(r.firstFrame)", "\(r.lastFrame)",
+        var cols: [String] = [ISO8601DateFormatter().string(from: Date()), "\(r.firstFrame)", "\(r.lastFrame)",
                    String(format: "%.1f", r.startMm.x), String(format: "%.1f", r.startMm.y),
                    f(r.crossings[g1]), f(r.crossings[g2]), f(r.timeBetween), f(r.speedAtFirst),
                    String(format: "%.0f", r.travelMm), towardRight ? "right" : "left",
@@ -265,7 +300,17 @@ final class PuttLabModel: ObservableObject {
                    "\(cam?.driverDrops ?? 0)", "\(cam?.dropsLate ?? 0)", "\(cam?.dropsOutOfBuffers ?? 0)", "\(cam?.dropsOther ?? 0)",
                    "\(ProcessInfo.processInfo.thermalState.rawValue)", f(r.speedAtSecond),
                    String(format: "%.1f", stimpFt), row.targetFt.map { String(format: "%.1f", $0) } ?? "",
-                   row.estimateFt.map { String(format: "%.4f", $0) } ?? "", row.tier.map { "\($0.points)" } ?? ""].joined(separator: ",")
+                   row.estimateFt.map { String(format: "%.4f", $0) } ?? "", row.tier.map { "\($0.points)" } ?? ""]
+        let endFt = row.simPath.last.map { (String(format: "%.4f", $0.0 / RollEstimate.metersPerFoot),
+                                            String(format: "%.4f", $0.1 / RollEstimate.metersPerFoot)) }
+        let undCols: [String] = [row.tier == nil ? "" : (row.undulation ? "undulation" : "flat"),
+                   row.undulation ? "\(greenSeed)" : "", row.undulation ? severity.rawValue : "",
+                   row.aimRad.map { String(format: "%.2f", $0 * 180 / .pi) } ?? "",
+                   endFt?.0 ?? "", endFt?.1 ?? "",
+                   row.undulation ? (row.holed ? "1" : "0") : "",
+                   row.fromHoleFt.map { String(format: "%.4f", $0) } ?? ""]
+        cols += undCols
+        let line = cols.joined(separator: ",")
         let header = Self.logHeader
         if !FileManager.default.fileExists(atPath: url.path) {
             try? (header + "\n").write(to: url, atomically: true, encoding: .utf8)
@@ -277,4 +322,5 @@ final class PuttLabModel: ObservableObject {
 
     static let logHeader = "wall_time,first_frame,last_frame,start_x_mm,start_y_mm,cross_1ft_s,cross_3ft_s,time_1to3_s,speed_at_1ft_mps,travel_mm,toward,calibration,skipped_so_far"
         + ",search_mean_ms,search_max_ms,camera_drops,drops_late,drops_out_of_buffers,drops_other,thermal_state,speed_at_3ft_mps,stimp_ft,target_ft,estimate_ft,points"
+        + ",mode,green_seed,severity,aim_deg,end_x_ft,end_z_ft,holed,from_hole_ft"
 }
