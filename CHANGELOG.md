@@ -401,6 +401,7 @@
   Again 8 short runs from one fixed spot (-37, 268 mm; 7 never reached 1 ft, one did, with no speed): between
   putts, so probably the ball being brought back; cause not checked. They showed in the Tracklist as empty rows:
   the Dance Floor now lists only putts with a measured speed at 1 ft (still all in the log). Built, not run.
+- 2026-12-26: Milestone 10 closed, Validated within those limits (Jonathan); tag v0.13-dancefloor.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
