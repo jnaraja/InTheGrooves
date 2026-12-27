@@ -557,6 +557,24 @@
   haze far away; heights fade to level ground over ~1 ft-wide ring outside the collar (a steeper fade showed a false
   dark bank). Slope colours keep the grass texture. Near rough keeps a few drawn blade clumps. 33-37 ms per picture
   in the Simulator (Mac); phone time not measured.
+- 2026-12-27: Milestone 13 3D Dance Floor (RealityKit) started; In development. Jonathan chose RealityKit and a 3D
+  Dance Floor first, approved the rules below and the iOS 18 minimum (phone runs iOS 27.3).
+  Rules set before testing (phone, 10-minute putting session, live readout at 240 fps, "3D green" on):
+  (1) 0 dropped camera frames; live timing = live-sim within 0.2% (graphics must not hurt timing);
+  (2) render fps median >= 60 during putts, no 0.5 s stretch under 30; (3) memory not growing over the session
+  (numbers reported); (4) heat "fair" or better.
+  Built: GrooveCore GreenMesh (rings around the cup straight from GreenSurface heights; ribbons; tests: vertex
+  heights = surface to float rounding, triangle centres within 0.037 mm, triangles face up, normals = slope; 28
+  GrooveCore tests pass). App: Green3DView/Green3DScene (green, collar, rough out to 170 m on the same surface;
+  cup with liner and the hole cut in the green; 7 ft flagstick, swaying flag; 80 trees 38-110 m out; sun with
+  shadows; sky that also lights the scene; dimpled 1.68 in ball that rolls; slope grid, tier rings, dashed aim,
+  rolling dots; slope colours; tap to aim by tracing the tap onto the green; crouched camera 1 m up, 2 m back,
+  moving half as far as the ball and watching it). GrassTextures: all pictures generated in code (original).
+  Panel: "3D green (test)", "Exaggerate contours x3 (display only)". Ball = the same PuttSim path / live route as
+  the 2D view (by construction). Log columns green_view, render_fps_median, render_fps_low (last 6 s), memory_mb.
+  Simulator only so far (Mac GPU; says nothing about phone speed): set-up 271 ms, ground 83 ms; screenshots of
+  a demo putt (medium seed 7, 11 ft, -3 deg: 5.1 ft from the hole, same as 2D) and slope colours (match 2D).
+  Not run on the phone.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

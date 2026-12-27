@@ -1,0 +1,520 @@
+import GrooveCore
+import Metal
+import RealityKit
+import SwiftUI
+
+/// Milestone 13: the 3D Dance Floor (RealityKit). It only draws: the green is built from the same `GreenSurface` the
+/// putt simulation uses, and the ball, dots and aim come from the Undulation view (same PuttSim path, same live
+/// route). Heights are true unless "Exaggerate contours" is on (display only; the ball follows the drawn heights).
+struct Green3DView: View {
+    let surface: GreenSurface
+    let targetFt: Double
+    let aimRad: Double
+    let showMap: Bool
+    let showDots: Bool
+    let boost: Double
+    let ballAt: (Date) -> (x: Double, z: Double, drop: Double)   // ft
+    let dotsAt: (Date) -> [FlowDots.Dot]                          // ft
+    let onAim: (Double) -> Void
+    @State private var scene = Green3DScene()
+
+    var body: some View {
+        GeometryReader { geo in
+            RealityView { content in
+                content.camera = .virtual
+                content.add(scene.root)
+                scene.subscription = content.subscribe(to: SceneEvents.Update.self) { e in
+                    let dt = e.deltaTime
+                    MainActor.assumeIsolated { scene.frame(dt: dt) }
+                }
+            } update: { _ in
+                scene.ballAt = ballAt
+                scene.dotsAt = dotsAt
+                scene.showDots = showDots
+                scene.configure(.init(surface: surface, targetFt: targetFt, showMap: showMap, boost: boost))
+                scene.setAim(aimRad)
+            }
+            .gesture(SpatialTapGesture().onEnded { v in
+                if let a = scene.aim(at: v.location, size: geo.size) { onAim(a) }
+            })
+        }
+    }
+}
+
+/// Everything in the 3D scene. Rebuilds the ground only when the green, hole, map or contour setting changes.
+@MainActor
+final class Green3DScene {
+    struct Config: Equatable { var surface: GreenSurface, targetFt: Double, showMap: Bool, boost: Double }
+
+    static let ballR = 0.021335          // m (1.68 in ball)
+    static let fovY: Float = 42          // degrees, vertical
+    static let ft = 0.3048
+
+    let root = Entity()
+    var subscription: EventSubscription?
+    var ballAt: ((Date) -> (x: Double, z: Double, drop: Double))?
+    var dotsAt: ((Date) -> [FlowDots.Dot])?
+    var showDots = true
+
+    private let ground = Entity(), aimLayer = Entity(), iblEntity = Entity()
+    private let camera = PerspectiveCamera()
+    private let sun = DirectionalLight()
+    private var ball = ModelEntity()
+    private var dotPool: [ModelEntity] = []
+    private var flag: Entity?
+    private var config: Config?
+    private var aimRad = 0.0, aimBuilt: (Double, Config)?
+    private var camEye: SIMD3<Float>?, camLook: SIMD3<Float>?
+    private var lastBall: SIMD3<Float>?
+    private var t = 0.0
+    private var textures: [String: TextureResource] = [:]
+    private(set) var lastBuildMs = 0.0
+
+
+    init() {
+        let t0 = CACurrentMediaTime()
+        defer {
+            #if targetEnvironment(simulator)
+            print(String(format: "3D scene set up in %.0f ms", (CACurrentMediaTime() - t0) * 1000))
+            #endif
+        }
+        root.addChild(ground); root.addChild(aimLayer); root.addChild(iblEntity)
+        camera.camera = PerspectiveCameraComponent(near: 0.02, far: 1200, fieldOfViewInDegrees: Self.fovY, fieldOfViewOrientation: .vertical)
+        root.addChild(camera)
+        // Sun high on the upper left, beyond the hole: shadows fall right and toward the golfer.
+        let sunFrom = SIMD3<Float>(-6, 8, -4)
+        sun.light.intensity = 4200
+        sun.shadow = DirectionalLightComponent.Shadow(maximumDistance: 14, depthBias: 2)
+        sun.look(at: .zero, from: sunFrom, relativeTo: nil)
+        root.addChild(sun)
+        let sunDir = simd_normalize(sunFrom)
+        if let skyImg = GrassTextures.sky(sunAzimuth: Double(atan2(sunDir.z, sunDir.x)), sunElevation: Double(asin(sunDir.y))) {
+            if let env = try? EnvironmentResource(equirectangular: skyImg) {
+                iblEntity.components.set(ImageBasedLightComponent(source: .single(env), intensityExponent: 0.4))
+            }
+            if let tex = try? TextureResource.generate(from: skyImg, options: .init(semantic: .color)),
+               let mesh = try? MeshResource.generate(from: [Self.skyDome(radius: 900)]) {
+                var m = UnlitMaterial(); m.color = .init(tint: .white, texture: .init(tex))
+                root.addChild(ModelEntity(mesh: mesh, materials: [m]))
+            }
+        }
+        // Ball: white, a little glossy, dimpled.
+        var bm = PhysicallyBasedMaterial()
+        bm.baseColor = .init(tint: .init(white: 0.96, alpha: 1))
+        bm.roughness = 0.3; bm.metallic = 0.0
+        bm.clearcoat = 0.6; bm.clearcoatRoughness = 0.15
+        if let img = GrassTextures.dimples(), let tex = try? TextureResource.generate(from: img, options: .init(semantic: .normal)) {
+            bm.normal = .init(texture: .init(tex))
+        }
+        ball = ModelEntity(mesh: .generateSphere(radius: Float(Self.ballR)), materials: [bm])
+        lit(ball)
+        root.addChild(ball)
+        // Rolling dots (reading aid): small unlit beads.
+        let dotMesh = MeshResource.generateSphere(radius: 0.007)
+        let white = UnlitMaterial(color: .white), blue = UnlitMaterial(color: UIColor(red: 0.55, green: 0.85, blue: 1, alpha: 1))
+        for i in 0..<110 {
+            let d = ModelEntity(mesh: dotMesh, materials: [i % 2 == 0 ? white : blue])
+            d.components.set(DynamicLightShadowComponent(castsShadow: false))
+            d.isEnabled = false
+            root.addChild(d); dotPool.append(d)
+        }
+    }
+
+    // MARK: building
+
+    func configure(_ c: Config) {
+        guard c != config else { return }
+        config = c
+        let t0 = CACurrentMediaTime()
+        ground.children.removeAll()
+        buildGround(c)
+        lastBuildMs = (CACurrentMediaTime() - t0) * 1000
+        #if targetEnvironment(simulator)
+        print(String(format: "3D ground built in %.0f ms", lastBuildMs))
+        #endif
+        aimBuilt = nil
+        setAim(aimRad)
+        camEye = nil
+    }
+
+    func setAim(_ a: Double) {
+        aimRad = a
+        guard let c = config, aimBuilt.map({ $0.0 != a || $0.1 != c }) ?? true else { return }
+        aimBuilt = (a, c)
+        aimLayer.children.removeAll()
+        let target = c.targetFt * Self.ft
+        var dash = GreenMesh()
+        var s = 0.35
+        while s < target {
+            let e = min(s + 0.12, target)
+            let pts = stride(from: s, through: e, by: 0.03).map { ($0 * sin(a), $0 * cos(a)) }
+            dash.append(GreenMesh.ribbon(surface: c.surface, boost: c.boost, points: pts, width: 0.012, lift: 0.002))
+            s += 0.22
+        }
+        let ex = target * sin(a), ez = target * cos(a)
+        let ring = (0...64).map { i -> (Double, Double) in
+            let q = Double(i) / 64 * 2 * .pi
+            return (ex + 0.09 * cos(q), ez + 0.09 * sin(q))
+        }
+        dash.append(GreenMesh.ribbon(surface: c.surface, boost: c.boost, points: ring, width: 0.012, lift: 0.002))
+        if let e = overlay(dash, color: .white, opacity: 0.85) { aimLayer.addChild(e) }
+    }
+
+    private func buildGround(_ c: Config) {
+        let s = c.surface, b = c.boost, ft = Self.ft
+        let L = GreenLayout(surface: s, target: c.targetFt)
+        let halfW = L.halfW * ft, halfL = L.halfL * ft, midZ = L.midZ * ft, cz = c.targetFt * ft
+        let cw = halfW + 0.9 * ft, cl = halfL + 0.9 * ft
+        let cupR = PuttSim.cupRadiusM
+        let greenEdge = { (a: Double) in GreenMesh.ellipseReach(cx: 0, cz: cz, angle: a, halfW: halfW, midZ: midZ, halfL: halfL) }
+        let collarEdge = { (a: Double) in GreenMesh.ellipseReach(cx: 0, cz: cz, angle: a, halfW: cw, midZ: midZ, halfL: cl) }
+
+        // Green: fine near the cup and everywhere a ball rolls.
+        var green = GreenMesh.ring(surface: s, boost: b, cx: 0, cz: cz, inner: { _ in cupR }, outer: greenEdge,
+                                   angular: 224, radial: 110, power: 1.6)
+        if c.showMap {
+            let minZ = midZ - halfL, maxZ = midZ + halfL
+            green.uvs = green.uvs.map { SIMD2(Float((Double($0.x) + halfW) / (2 * halfW)), Float(1 - (Double($0.y) - minZ) / (maxZ - minZ))) }
+            let img = GrassTextures.slopeMap(s, halfW: halfW, minZ: minZ, maxZ: maxZ, slopeRGB: { slopeRGB($0) })
+            add(green, material: pbr(img.flatMap { try? TextureResource.generate(from: $0, options: .init(semantic: .color)) },
+                                     repeating: false, roughness: 0.8))
+        } else {
+            green.uvs = green.uvs.map { $0 / Float(GrassTextures.greenTileM) }
+            add(green, material: pbr(texture("green", GrassTextures.green), repeating: true, roughness: 0.82))
+        }
+        var collar = GreenMesh.ring(surface: s, boost: b, cx: 0, cz: cz, inner: greenEdge, outer: collarEdge, angular: 224, radial: 3)
+        collar.uvs = collar.uvs.map { $0 / Float(GrassTextures.collarTileM) }
+        add(collar, material: pbr(texture("collar", GrassTextures.collar), repeating: true, roughness: 0.88))
+        var rough = GreenMesh.ring(surface: s, boost: b, cx: 0, cz: cz, inner: collarEdge, outer: { _ in 170 },
+                                   angular: 224, radial: 80, power: 2.6)
+        rough.uvs = rough.uvs.map { $0 / Float(GrassTextures.roughTileM) }
+        add(rough, material: pbr(texture("rough", GrassTextures.rough), repeating: true, roughness: 0.95))
+
+        // Slope grid (every foot) and tier rings: thin lines lying on the green.
+        var grid = GreenMesh()
+        func inside(_ x: Double, _ z: Double) -> Bool {
+            let u = x / halfW, v = (z - midZ) / halfL
+            return u * u + v * v <= 0.995 && hypot(x, z - cz) > cupR + 0.01
+        }
+        func addLine(_ pts: [(Double, Double)]) {
+            var run: [(Double, Double)] = []
+            for p in pts {
+                if inside(p.0, p.1) { run.append(p) } else {
+                    if run.count > 1 { grid.append(GreenMesh.ribbon(surface: s, boost: b, points: run, width: 0.004, lift: 0.0015)) }
+                    run = []
+                }
+            }
+            if run.count > 1 { grid.append(GreenMesh.ribbon(surface: s, boost: b, points: run, width: 0.005, lift: 0.0015)) }
+        }
+        for gx in stride(from: -(halfW / ft).rounded(.down), through: halfW / ft, by: 1) {
+            addLine(stride(from: midZ - halfL, through: midZ + halfL, by: 0.05).map { (gx * ft, $0) })
+        }
+        for gz in stride(from: ((midZ - halfL) / ft).rounded(.up), through: (midZ + halfL) / ft, by: 1) {
+            addLine(stride(from: -halfW, through: halfW, by: 0.05).map { ($0, gz * ft) })
+        }
+        if let e = overlay(grid, color: .white, opacity: c.showMap ? 0.35 : 0.22) { ground.addChild(e) }
+        var rings = GreenMesh()
+        for r in [0.5, 1.0, 2.0] {
+            rings.append(GreenMesh.ribbon(surface: s, boost: b, points: (0...96).map { i in
+                let q = Double(i) / 96 * 2 * .pi
+                return (r * ft * cos(q), cz + r * ft * sin(q))
+            }, width: 0.007, lift: 0.0018))
+        }
+        if let e = overlay(rings, color: .white, opacity: 0.5) { ground.addChild(e) }
+
+        buildCupAndFlag(s, b, cz)
+        buildTrees(s, b, cz)
+    }
+
+    private func buildCupAndFlag(_ s: GreenSurface, _ b: Double, _ cz: Double) {
+        let r = PuttSim.cupRadiusM, depth = 0.10, n = 64
+        let hc = s.height(0, cz) * b
+        var liner = GreenMesh(), bottom = GreenMesh()
+        for i in 0...n {
+            let a = Double(i) / Double(n) * 2 * .pi
+            let x = r * cos(a), z = cz + r * sin(a)
+            let top = s.height(x, z) * b - 0.002
+            liner.positions += [SIMD3(Float(x), Float(top), Float(-z)), SIMD3(Float(x), Float(hc - depth), Float(-z))]
+            let inward = SIMD3<Float>(Float(-cos(a)), 0, Float(sin(a)))
+            liner.normals += [inward, inward]
+            liner.uvs += [SIMD2(Float(i) / Float(n), 0), SIMD2(Float(i) / Float(n), 1)]
+        }
+        for i in 0..<UInt32(n) {
+            let a = 2 * i, b2 = 2 * i + 1, c = 2 * i + 2, d = 2 * i + 3
+            liner.indices += [a, b2, c, b2, d, c, a, c, b2, b2, c, d]   // both sides
+        }
+        bottom.positions = [SIMD3(0, Float(hc - depth), Float(-cz))]
+        bottom.normals = [SIMD3(0, 1, 0)]; bottom.uvs = [.zero]
+        for i in 0...n {
+            let a = Double(i) / Double(n) * 2 * .pi
+            bottom.positions.append(SIMD3(Float(r * cos(a)), Float(hc - depth), Float(-(cz + r * sin(a)))))
+            bottom.normals.append(SIMD3(0, 1, 0)); bottom.uvs.append(.zero)
+        }
+        for i in 1...UInt32(n) { bottom.indices += [0, i, i + 1, 0, i + 1, i] }
+        var lm = PhysicallyBasedMaterial(); lm.baseColor = .init(tint: .init(white: 0.92, alpha: 1)); lm.roughness = 0.5
+        add(liner, material: lm)
+        var dm = PhysicallyBasedMaterial(); dm.baseColor = .init(tint: .init(white: 0.08, alpha: 1)); dm.roughness = 1.0
+        add(bottom, material: dm)
+
+        // Flagstick: 7 ft, standing in the cup; flag near the top.
+        let stickH: Float = 2.134 + Float(depth)
+        var sm = PhysicallyBasedMaterial(); sm.baseColor = .init(tint: .init(white: 0.97, alpha: 1)); sm.roughness = 0.35
+        let stick = ModelEntity(mesh: .generateCylinder(height: stickH, radius: 0.0064), materials: [sm])
+        stick.position = SIMD3(0, Float(hc - depth) + stickH / 2, Float(-cz))
+        lit(stick); ground.addChild(stick)
+        let pivot = Entity()
+        pivot.position = SIMD3(0, Float(hc - depth) + stickH - 0.02, Float(-cz))
+        var cloth = GreenMesh()
+        let fw = 0.5, fh = 0.34, cols = 16, rows = 8
+        for j in 0...rows {
+            for i in 0...cols {
+                let u = Double(i) / Double(cols), v = Double(j) / Double(rows)
+                let wave = 0.03 * u * sin(u * 7 + v * 1.5)
+                cloth.positions.append(SIMD3(Float(u * fw), Float(-v * fh - u * 0.04), Float(wave)))
+                cloth.normals.append(SIMD3(0, 0, 1)); cloth.uvs.append(SIMD2(Float(u), Float(v)))
+            }
+        }
+        let rw = UInt32(cols + 1)
+        for j in 0..<UInt32(rows) {
+            for i in 0..<UInt32(cols) {
+                let p = j * rw + i, q = p + 1, r2 = p + rw, s2 = r2 + 1
+                cloth.indices += [p, r2, q, q, r2, s2, p, q, r2, q, s2, r2]   // both sides
+            }
+        }
+        var fm = PhysicallyBasedMaterial()
+        fm.baseColor = .init(tint: UIColor(red: 1.0, green: 0.80, blue: 0.08, alpha: 1)); fm.roughness = 0.7
+        if let mesh = try? MeshResource.generate(from: [Self.descriptor(cloth)]) {
+            let e = ModelEntity(mesh: mesh, materials: [fm])
+            e.position = SIMD3(0.006, 0, 0)
+            lit(e); pivot.addChild(e)
+        }
+        ground.addChild(pivot)
+        flag = pivot
+    }
+
+    /// Trees well beyond the green, on the same ground: crowns made of many leaf clumps, a few shades of green.
+    private func buildTrees(_ s: GreenSurface, _ b: Double, _ cz: Double) {
+        var rng = SplitMix64(seed: s.seed &+ 0x7EE5)
+        let clump = MeshResource.generateSphere(radius: 1), trunk = MeshResource.generateCylinder(height: 1, radius: 1)
+        let leafTex = texture("leaves", GrassTextures.leaves)
+        let shades: [UIColor] = [UIColor(red: 0.85, green: 1.0, blue: 0.85, alpha: 1), UIColor(red: 1.0, green: 1.0, blue: 0.8, alpha: 1),
+                                 UIColor(red: 0.75, green: 0.9, blue: 0.85, alpha: 1)]
+        let leaves = shades.map { tint -> PhysicallyBasedMaterial in
+            var m = PhysicallyBasedMaterial()
+            m.baseColor = leafTex.map { .init(tint: tint, texture: Self.repeatTex($0)) } ?? .init(tint: tint)
+            m.roughness = 0.95
+            return m
+        }
+        var bark = PhysicallyBasedMaterial(); bark.baseColor = .init(tint: UIColor(red: 0.28, green: 0.21, blue: 0.15, alpha: 1)); bark.roughness = 1.0
+        let tree = Entity()
+        for _ in 0..<80 {
+            let a = rng.uniform(0...(2 * .pi)), r = rng.uniform(38...110)
+            let x = r * cos(a), z = cz + r * sin(a)
+            let y = Float(s.height(x, z) * b)
+            let h = Float(rng.uniform(3...6)), w = Float(rng.uniform(0.2...0.35))
+            let tr = ModelEntity(mesh: trunk, materials: [bark])
+            tr.scale = SIMD3(w, h, w); tr.position = SIMD3(Float(x), y + h / 2, Float(-z))
+            tree.addChild(tr)
+            let crownR = Float(rng.uniform(2.5...4.5)), crownH = Float(rng.uniform(3.5...7))
+            let mat = leaves[Int(rng.next() % UInt64(leaves.count))]
+            for _ in 0..<9 {
+                let cr = ModelEntity(mesh: clump, materials: [mat])
+                let u = Float(rng.uniform(-1...1)), v = Float(rng.uniform(0...1)), q = Float(rng.uniform(-1...1))
+                let sc = crownR * Float(rng.uniform(0.35...0.6)) * (1 - 0.35 * v)
+                cr.scale = SIMD3(sc, sc * 0.85, sc)
+                cr.position = SIMD3(Float(x) + u * crownR * 0.6, y + h + v * crownH, Float(-z) + q * crownR * 0.6)
+                tree.addChild(cr)
+            }
+        }
+        for e in tree.children { lit(e) }
+        ground.addChild(tree)
+    }
+
+    // MARK: per frame
+
+    func frame(dt: Double) {
+        t += dt
+        RenderStats.shared.frame(dt)
+        guard let c = config else { return }
+        let now = Date()
+        let s = c.surface, b = c.boost, ft = Self.ft
+        let bp = ballAt?(now) ?? (x: 0, z: 0, drop: 0)
+        let bx = bp.x * ft, bz = bp.z * ft
+        let p = SIMD3(Float(bx), Float(s.height(bx, bz) * b + Self.ballR - bp.drop * 0.08), Float(-bz))
+        if let last = lastBall {   // roll: turn about the axis across the motion
+            let d = p - last, dist = simd_length(SIMD2(d.x, d.z))
+            if dist > 1e-5, dist < 0.5 {
+                let axis = simd_normalize(SIMD3(-d.z, 0, d.x))
+                ball.orientation = simd_quatf(angle: -dist / Float(Self.ballR), axis: axis) * ball.orientation
+            }
+        }
+        lastBall = p
+        ball.position = p
+        ball.isEnabled = bp.drop < 1
+
+        // Crouched golfer's eye about 1 m up, 2 m behind the ball, along the aim. While the ball rolls the camera moves
+        // half as far as the ball and keeps looking at it, so the ball, the hole and the flag stay in view.
+        let dx = sin(aimRad), dz = cos(aimRad), target = c.targetFt * ft
+        let moving = bx * bx + bz * bz > 1e-6
+        let back = 2.0
+        let ex = (moving ? bx * 0.5 : 0) - dx * back, ez = (moving ? bz * 0.5 : 0) - dz * back
+        let lx = moving ? bx + dx * 0.4 : dx * target * 0.55, lz = moving ? bz + dz * 0.4 : dz * target * 0.55
+        let eye = SIMD3(Float(ex), Float(s.height(ex, ez) * b + 1.0), Float(-ez))
+        let look = SIMD3(Float(lx), Float(s.height(lx, lz) * b + 0.15), Float(-lz))
+        let k = Float(1 - exp(-dt * 2.5))
+        camEye = camEye.map { $0 + (eye - $0) * k } ?? eye
+        camLook = camLook.map { $0 + (look - $0) * k } ?? look
+        camera.look(at: camLook!, from: camEye!, relativeTo: nil)
+
+        // Dots ride the grid lines (same FlowDots as the 2D view).
+        let dots = showDots ? (dotsAt?(now) ?? []) : []
+        for (i, e) in dotPool.enumerated() {
+            guard i < dots.count else { e.isEnabled = false; continue }
+            let d = dots[i], x = d.x * ft, z = d.z * ft
+            let fade = max(min(d.age / 0.4, 1) * min((d.life - d.age) / 0.6, 1), 0)
+            e.isEnabled = fade > 0.02
+            e.position = SIMD3(Float(x), Float(s.height(x, z) * b + 0.007), Float(-z))
+            e.scale = SIMD3(repeating: Float(fade))
+        }
+        flag?.orientation = simd_quatf(angle: Float(0.35 + 0.12 * sin(t * 1.3) + 0.05 * sin(t * 3.1)), axis: SIMD3(0, 1, 0))
+    }
+
+    /// Tap: the point on the green under the finger, as an aim angle (radians, right positive).
+    func aim(at pt: CGPoint, size: CGSize) -> Double? {
+        guard let c = config, size.width > 0, size.height > 0 else { return nil }
+        let m = camera.transformMatrix(relativeTo: nil)
+        let tanY = tan(Double(Self.fovY) * .pi / 360), aspect = size.width / size.height
+        let nx = (2 * pt.x / size.width - 1) * tanY * aspect, ny = (1 - 2 * pt.y / size.height) * tanY
+        let dc = simd_normalize(SIMD4<Float>(Float(nx), Float(ny), -1, 0))
+        let dirW = m * dc
+        let dir = simd_normalize(SIMD3(dirW.x, dirW.y, dirW.z)), o = SIMD3(m.columns.3.x, m.columns.3.y, m.columns.3.z)
+        var tt: Float = 0
+        while tt < 40 {
+            let q = o + dir * tt
+            let x = Double(q.x), z = Double(-q.z)
+            if Double(q.y) <= c.surface.height(x, z) * c.boost {
+                return z > 0.15 ? atan2(x, z) : nil
+            }
+            tt += 0.01
+        }
+        return nil
+    }
+
+    // MARK: helpers
+
+    private func lit(_ e: Entity) {
+        e.components.set(ImageBasedLightReceiverComponent(imageBasedLight: iblEntity))
+    }
+
+    private func add(_ mesh: GreenMesh, material: any RealityKit.Material) {
+        guard !mesh.indices.isEmpty, let res = try? MeshResource.generate(from: [Self.descriptor(mesh)]) else { return }
+        let e = ModelEntity(mesh: res, materials: [material])
+        lit(e)
+        ground.addChild(e)
+    }
+
+    private func overlay(_ mesh: GreenMesh, color: UIColor, opacity: Float) -> ModelEntity? {
+        guard !mesh.indices.isEmpty, let res = try? MeshResource.generate(from: [Self.descriptor(mesh)]) else { return nil }
+        var m = UnlitMaterial(color: color)
+        m.blending = .transparent(opacity: .init(floatLiteral: opacity))
+        let e = ModelEntity(mesh: res, materials: [m])
+        e.components.set(DynamicLightShadowComponent(castsShadow: false))
+        return e
+    }
+
+    private func texture(_ key: String, _ make: () -> CGImage?) -> TextureResource? {
+        if let t = textures[key] { return t }
+        guard let img = make(), let t = try? TextureResource.generate(from: img, options: .init(semantic: .color)) else { return nil }
+        textures[key] = t
+        return t
+    }
+
+    private func pbr(_ tex: TextureResource?, repeating: Bool, roughness: Float) -> PhysicallyBasedMaterial {
+        var m = PhysicallyBasedMaterial()
+        if let tex { m.baseColor = .init(tint: .white, texture: repeating ? Self.repeatTex(tex) : .init(tex)) }
+        m.roughness = .init(floatLiteral: roughness)
+        m.metallic = 0.0
+        return m
+    }
+
+    private static func repeatTex(_ t: TextureResource) -> MaterialParameters.Texture {
+        let d = MTLSamplerDescriptor()
+        d.sAddressMode = .repeat; d.tAddressMode = .repeat
+        d.minFilter = .linear; d.magFilter = .linear; d.mipFilter = .linear
+        d.maxAnisotropy = 8
+        return .init(t, sampler: .init(d))
+    }
+
+    static func descriptor(_ m: GreenMesh) -> MeshDescriptor {
+        var d = MeshDescriptor(name: "mesh")
+        d.positions = MeshBuffers.Positions(m.positions)
+        d.normals = MeshBuffers.Normals(m.normals)
+        d.textureCoordinates = MeshBuffers.TextureCoordinates(m.uvs)
+        d.primitives = .triangles(m.indices)
+        return d
+    }
+
+    /// Inside-facing sphere for the sky; texture u = azimuth from +x toward +z (world -Z ahead), v = 0 at the top.
+    static func skyDome(radius: Float) -> MeshDescriptor {
+        var m = GreenMesh()
+        let na = 64, ne = 32
+        for j in 0...ne {
+            let v = Double(j) / Double(ne), el = (0.5 - v) * .pi
+            for i in 0...na {
+                let u = Double(i) / Double(na), az = u * 2 * .pi
+                let dir = SIMD3(Float(cos(el) * cos(az)), Float(sin(el)), Float(cos(el) * sin(az)))
+                m.positions.append(dir * radius); m.normals.append(-dir)
+                m.uvs.append(SIMD2(Float(u), Float(1 - v)))   // texture v runs bottom-up
+            }
+        }
+        let row = UInt32(na + 1)
+        for j in 0..<UInt32(ne) {
+            for i in 0..<UInt32(na) {
+                let p = j * row + i, q = p + 1, r = p + row, s = r + 1
+                m.indices += [p, q, r, q, s, r, p, r, q, q, r, s]   // both sides: winding never hides it
+            }
+        }
+        return descriptor(m)
+    }
+}
+
+/// Frame times and memory, for the putt log (milestone 13 rules: fps during putts, memory not growing).
+@MainActor
+final class RenderStats {
+    static let shared = RenderStats()
+    private var frames: [(t: Double, dt: Double)] = []
+    private var clock = 0.0
+
+    func frame(_ dt: Double) {
+        clock = CACurrentMediaTime()
+        frames.append((clock, dt))
+        if frames.count > 2000 { frames.removeFirst(frames.count - 2000) }
+    }
+
+    /// Median fps and the lowest fps over any 0.5 s, for frames in the last `seconds`; nil if not rendering.
+    func summary(lastSeconds seconds: Double) -> (median: Double, low: Double)? {
+        let now = CACurrentMediaTime()
+        let recent = frames.filter { now - $0.t <= seconds && $0.dt > 0 }
+        guard recent.count > 10, now - (recent.last?.t ?? 0) < 1 else { return nil }
+        let fps = recent.map { 1 / $0.dt }.sorted()
+        var low = Double.infinity, j = 0
+        for i in recent.indices {
+            while recent[i].t - recent[j].t > 0.5 { j += 1 }
+            if recent[i].t - recent[recent.startIndex].t >= 0.5 {
+                let span = recent[i].t - recent[j].t
+                if span > 0.25 { low = min(low, Double(i - j) / span) }
+            }
+        }
+        return (fps[fps.count / 2], low.isFinite ? low : fps[0])
+    }
+
+    /// App memory footprint (MB), as the system counts it.
+    static func memoryMB() -> Double? {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let kr = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+        }
+        return kr == KERN_SUCCESS ? Double(info.phys_footprint) / 1_048_576 : nil
+    }
+}

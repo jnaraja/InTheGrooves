@@ -310,6 +310,11 @@ final class PuttLabModel: ObservableObject {
                    row.undulation ? (row.holed ? "1" : "0") : "",
                    row.fromHoleFt.map { String(format: "%.4f", $0) } ?? ""]
         cols += undCols
+        // Milestone 13: which green was showing, its frame rate over the last 6 s (median, lowest 0.5 s) and memory.
+        let stats = RenderStats.shared.summary(lastSeconds: 6)
+        cols += [UserDefaults.standard.bool(forKey: "green3D") && greenMode == .undulation ? "3d" : "2d",
+                 stats.map { String(format: "%.1f", $0.median) } ?? "", stats.map { String(format: "%.1f", $0.low) } ?? "",
+                 RenderStats.memoryMB().map { String(format: "%.0f", $0) } ?? ""]
         let line = cols.joined(separator: ",")
         let header = Self.logHeader
         if !FileManager.default.fileExists(atPath: url.path) {
@@ -323,4 +328,5 @@ final class PuttLabModel: ObservableObject {
     static let logHeader = "wall_time,first_frame,last_frame,start_x_mm,start_y_mm,cross_1ft_s,cross_3ft_s,time_1to3_s,speed_at_1ft_mps,travel_mm,toward,calibration,skipped_so_far"
         + ",search_mean_ms,search_max_ms,camera_drops,drops_late,drops_out_of_buffers,drops_other,thermal_state,speed_at_3ft_mps,stimp_ft,target_ft,estimate_ft,points"
         + ",mode,green_seed,severity,aim_deg,end_x_ft,end_z_ft,holed,from_hole_ft"
+        + ",green_view,render_fps_median,render_fps_low,memory_mb"
 }

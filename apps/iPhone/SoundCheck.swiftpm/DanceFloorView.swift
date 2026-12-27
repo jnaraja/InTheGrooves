@@ -13,6 +13,8 @@ struct DanceFloorPanel: View {
     @AppStorage("previewRotation") private var previewRotation = 0
     @AppStorage("undulationSlopeMap") private var showMap = true
     @AppStorage("undulationFlowDots") private var showDots = true
+    @AppStorage("green3D") private var use3D = false
+    @AppStorage("contourBoost") private var contourBoost = false
 
     /// Only runs that passed the 1 ft gate with a measured speed: retrieving the ball and false runs stay off the screen
     /// (they are still in the putt log).
@@ -80,6 +82,8 @@ struct DanceFloorPanel: View {
                 HStack {
                     Toggle("Slope colours", isOn: $showMap)
                     Toggle("Rolling dots", isOn: $showDots)
+                    Toggle("3D green (test)", isOn: $use3D)
+                    if use3D { Toggle("Exaggerate contours ×3 (display only)", isOn: $contourBoost) }
                 }
                 .font(.callout)
                 Text("Tap the green to aim. The ball starts on your aim (the camera measures speed, not the start line).")

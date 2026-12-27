@@ -199,7 +199,11 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   line is the tapped aim (not measured). Simulator only so far. Accuracy putting samples come after (Jonathan).
   2026-12-27: dots ride the grid lines; ball follows its curving route live; 2D scenery and per-pixel grass
   (the 2D drawing's limit; superseded by milestone 13 once that works).
-- Milestone 13 3D Dance Floor (RealityKit): Planned (2026-12-27).
+- Milestone 13 3D Dance Floor (RealityKit): In development (2026-12-27). Panel "3D green (test)" in Undulation;
+  Green3DView.swift, GrassTextures.swift, GrooveCore GreenMesh (+ tests). App minimum iOS 18 (phone: iOS 27.3).
+  Rules (set before testing, approved): 0 camera drops and live = live-sim within 0.2%; render fps median >= 60
+  during putts, no 0.5 s under 30; memory not growing (report numbers); heat fair or better. 10-minute phone
+  session with the live readout at 240 fps. Simulator only so far.
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
 packages/GrooveCore (Swift core), apps/GrooveLab (Mac lab app; iOS later), docs/.

@@ -30,7 +30,7 @@ struct GreenCam {
 }
 
 /// The parts of the green that only change with the green, the hole, the aim or the size.
-private struct GreenLayout {
+struct GreenLayout {
     static let exaggeration = 6.0
     static let ftPerM = 1 / 0.3048
     let surface: GreenSurface, target: Double
@@ -74,7 +74,7 @@ private func slopeColor(_ pct: Double) -> Color {
     return Color(red: c.0, green: c.1, blue: c.2)
 }
 
-private func slopeRGB(_ pct: Double) -> (Double, Double, Double) {
+func slopeRGB(_ pct: Double) -> (Double, Double, Double) {
     let stops: [(Double, (Double, Double, Double))] = [(0, (0.13, 0.50, 0.24)), (1.5, (0.42, 0.68, 0.20)),
                                                        (3, (0.88, 0.80, 0.16)), (4.5, (0.95, 0.52, 0.12)), (6, (0.85, 0.22, 0.15))]
     let p = min(max(pct, 0), 6)
@@ -405,7 +405,7 @@ private struct StillGreen: View, Equatable {
 /// Dots that ride the grid lines (Jonathan, 2026-12-27): on the left-right lines they slide left or right with the
 /// side slope (the break), on the forward-back lines toward or away from the golfer with the up/down slope; faster
 /// where that part of the slope is steeper (2 ft/s at 4 %). A reading aid, not a ball simulation.
-private final class FlowDots {
+final class FlowDots {
     struct Dot { var x, z, age, life: Double; let lateral: Bool }  // lateral: on a left-right line (fixed z)
     var dots: [Dot] = []
     var lastT: Date?
@@ -474,6 +474,8 @@ struct UndulationView: View {
     @ObservedObject var live: LiveBall
     @AppStorage("undulationSlopeMap") private var showMap = true
     @AppStorage("undulationFlowDots") private var showDots = true
+    @AppStorage("green3D") private var use3D = false                 // milestone 13 (test)
+    @AppStorage("contourBoost") private var contourBoost = false     // 3D only: heights x3, display only
 
     private enum Mode {
         case idle
@@ -496,18 +498,26 @@ struct UndulationView: View {
 
     var body: some View {
         GeometryReader { geo in
-            ZStack {
-                StillGreen(surface: putt.surface, target: putt.targetFt, showMap: showMap)
-                    .equatable()
-                AimMark(surface: putt.surface, target: putt.targetFt, aimRad: putt.aimRad)
-                    .equatable()
-                TimelineView(.animation(minimumInterval: 1 / 30, paused: !(animating || showDots))) { tl in
-                    Canvas { ctx, size in drawMoving(&ctx, size, now: tl.date) }
+            if use3D {
+                Green3DView(surface: putt.surface, targetFt: putt.targetFt, aimRad: putt.aimRad, showMap: showMap,
+                            showDots: showDots, boost: contourBoost ? 3 : 1,
+                            ballAt: { ball($0) },
+                            dotsAt: { now in dots.step(layout, now: now); return dots.dots },
+                            onAim: { a in putt.aimRad = min(max(a, -.pi / 4), .pi / 4) })
+            } else {
+                ZStack {
+                    StillGreen(surface: putt.surface, target: putt.targetFt, showMap: showMap)
+                        .equatable()
+                    AimMark(surface: putt.surface, target: putt.targetFt, aimRad: putt.aimRad)
+                        .equatable()
+                    TimelineView(.animation(minimumInterval: 1 / 30, paused: !(animating || showDots))) { tl in
+                        Canvas { ctx, size in drawMoving(&ctx, size, now: tl.date) }
+                    }
+                    .allowsHitTesting(false)
                 }
-                .allowsHitTesting(false)
+                .contentShape(Rectangle())
+                .gesture(SpatialTapGesture().onEnded { v in aim(at: v.location, size: geo.size) })
             }
-            .contentShape(Rectangle())
-            .gesture(SpatialTapGesture().onEnded { v in aim(at: v.location, size: geo.size) })
         }
         .overlay(alignment: .topLeading) { caption }
         .overlay(alignment: .bottomTrailing) { if showMap || showDots { legend } }
