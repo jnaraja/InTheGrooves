@@ -484,6 +484,13 @@
   (restitution 0.5, a guess) so gaps shrink and hits fade, then a soft settle. lab/cup_sound_wav.sh renders the same
   code to a WAV and plays it on the Mac. Measured on the WAV: hits at 0 / 0.14 / 0.215 / 0.25 s, levels
   0.71 / 0.37 / 0.16 / 0.10, strongest tones 790 and 1710 Hz. Whether it sounds real: Jonathan's ears.
+- 2026-12-26: M11 screen controls (built; panel checked in the Simulator, camera view not run on the phone).
+  "Hide panel" / "Show panel" button (top right of the green) hides the right-hand Dance Floor panel so the green
+  fills the screen (remembered). Camera view: Jonathan saw the as-recorded landscape preview upside down, then
+  mirrored, and wants his feet at the bottom: no automatic "up" exists with the phone pointing down, so the camera
+  view now has Rotate (quarter turns) and Mirror buttons (shown when the camera view is big), display only, remembered;
+  recordings, calibration and timing unchanged. The small window turns tall for 90/270. Arrow still drawn through
+  the preview layer's conversion (should follow the turn and mirror: to check on the phone).
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

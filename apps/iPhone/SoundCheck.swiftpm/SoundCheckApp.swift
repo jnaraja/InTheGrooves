@@ -15,8 +15,15 @@ struct ContentView: View {
     @AppStorage("showDanceFloor") private var danceFloor = true
     /// Dance Floor: the camera fills the big area instead of the green (tap the small preview to swap).
     @State private var cameraBig = false
+    /// Dance Floor: the right-hand panel hidden, so the green fills the screen (remembered).
+    @AppStorage("danceFloorPanelHidden") private var panelHidden = false
+    /// Camera view turn (degrees) and mirror, display only: set once so the golfer's feet are at the bottom.
+    @AppStorage("previewRotation") private var previewRotation = 0
+    @AppStorage("previewMirrored") private var previewMirrored = false
 
     private var smallPreview: Bool { danceFloor && !cameraBig }
+    /// A quarter-turned view is taller than wide: the small window follows.
+    private var previewTall: Bool { previewRotation % 180 == 90 }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -26,20 +33,34 @@ struct ContentView: View {
                 // preview layer is never rebuilt.
                 CameraPreview(session: model.camera.session, device: model.device,
                               arrowTowardRight: putt.cal == nil ? nil : putt.towardRight,
-                              arrowY: putt.matArea.map { CGFloat(Double($0.y) + Double($0.height) / 2) / 1080 } ?? 0.5)
+                              arrowY: putt.matArea.map { CGFloat(Double($0.y) + Double($0.height) / 2) / 1080 } ?? 0.5,
+                              rotation: previewRotation, mirrored: previewMirrored)
                     .background(Color.black)
-                    .frame(maxWidth: smallPreview ? 192 : .infinity, maxHeight: smallPreview ? 108 : .infinity)
+                    .frame(maxWidth: smallPreview ? (previewTall ? 108 : 192) : .infinity,
+                           maxHeight: smallPreview ? (previewTall ? 192 : 108) : .infinity)
                     .clipShape(RoundedRectangle(cornerRadius: smallPreview ? 8 : 0))
                     .overlay { if smallPreview { RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(0.6), lineWidth: 1) } }
                     .overlay(alignment: .topTrailing) {
-                        if danceFloor {
-                            Button { cameraBig.toggle() } label: {
-                                Label(cameraBig ? "Green" : "Camera", systemImage: cameraBig ? "flag.fill" : "camera.fill")
-                                    .font(.caption.bold())
+                        HStack(spacing: 6) {
+                            if !smallPreview {
+                                // Turn and mirror the view until your feet are at the bottom (display only).
+                                Button { previewRotation = (previewRotation + 90) % 360 } label: {
+                                    Label("Rotate", systemImage: "rotate.right").font(.caption.bold())
+                                }
+                                Button { previewMirrored.toggle() } label: {
+                                    Label("Mirror", systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right")
+                                        .font(.caption.bold())
+                                }
                             }
-                            .buttonStyle(.borderedProminent).tint(.black.opacity(0.55))
-                            .padding(6)
+                            if danceFloor {
+                                Button { cameraBig.toggle() } label: {
+                                    Label(cameraBig ? "Green" : "Camera", systemImage: cameraBig ? "flag.fill" : "camera.fill")
+                                        .font(.caption.bold())
+                                }
+                            }
                         }
+                        .buttonStyle(.borderedProminent).tint(.black.opacity(0.55))
+                        .padding(6)
                     }
                     .padding(smallPreview ? 10 : 0)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
@@ -68,9 +89,25 @@ struct ContentView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .topTrailing) {
+                if danceFloor {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.25)) { panelHidden.toggle() }
+                    } label: {
+                        Label(panelHidden ? "Show panel" : "Hide panel",
+                              systemImage: panelHidden ? "sidebar.right" : "arrow.up.left.and.arrow.down.right")
+                            .font(.caption.bold())
+                    }
+                    .buttonStyle(.borderedProminent).tint(.black.opacity(0.55))
+                    .padding(10)
+                }
+            }
 
             if danceFloor {
-                DanceFloorPanel(model: model, putt: putt) { danceFloor = false }
+                if !panelHidden {
+                    DanceFloorPanel(model: model, putt: putt) { danceFloor = false }
+                        .transition(.move(edge: .trailing))
+                }
             } else {
             Form {
                 Button("← Dance Floor") { danceFloor = true }
