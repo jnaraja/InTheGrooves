@@ -55,6 +55,19 @@ private struct GreenLayout {
     }
 }
 
+/// Small seeded generator for drawing textures (same picture each redraw).
+private struct SplitMix: RandomNumberGenerator {
+    var state: UInt64
+    init(seed: UInt64) { state = seed }
+    mutating func next() -> UInt64 {
+        state &+= 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        return z ^ (z >> 31)
+    }
+}
+
 /// Slope colours, flat to steep: green, yellow-green, yellow, orange, red (0, 1.5, 3, 4.5, 6 %).
 private func slopeColor(_ pct: Double) -> Color {
     let stops: [(Double, (Double, Double, Double))] = [(0, (0.13, 0.50, 0.24)), (1.5, (0.42, 0.68, 0.20)),
@@ -77,10 +90,55 @@ private struct StillGreen: View, Equatable {
         Canvas { ctx, size in
             let L = GreenLayout(surface: surface, target: target), cam = GreenCam(size: size)
             let w = size.width, h = size.height
-            var fringe = Path(); fringe.addRect(CGRect(x: 0, y: cam.horizon, width: w, height: h - cam.horizon))
-            ctx.fill(fringe, with: .linearGradient(Gradient(colors: [Color(red: 0.06, green: 0.22, blue: 0.10),
-                                                                     Color(red: 0.10, green: 0.36, blue: 0.16)]),
-                                                   startPoint: CGPoint(x: 0, y: cam.horizon), endPoint: CGPoint(x: 0, y: h)))
+            var rng = SplitMix(seed: 0x9E37 &+ UInt64(surface.seed & 0xFFFF))  // same texture for the same green
+            // Sky and a distant tree line.
+            ctx.fill(Path(CGRect(x: 0, y: 0, width: w, height: cam.horizon + 1)),
+                     with: .linearGradient(Gradient(colors: [Color(red: 0.36, green: 0.56, blue: 0.80),
+                                                             Color(red: 0.78, green: 0.87, blue: 0.93)]),
+                                           startPoint: .zero, endPoint: CGPoint(x: 0, y: cam.horizon)))
+            for (layer, (top, col)) in [(26.0, Color(red: 0.12, green: 0.27, blue: 0.16)),
+                                        (16.0, Color(red: 0.07, green: 0.19, blue: 0.10))].enumerated() {
+                var trees = Path(); trees.move(to: CGPoint(x: 0, y: cam.horizon + 1))
+                var x = 0.0
+                while x <= w + 20 {
+                    let r = Double.random(in: 0.4...1, using: &rng) * top * h / 600
+                    trees.addQuadCurve(to: CGPoint(x: x + r * 1.6, y: cam.horizon - r * (layer == 0 ? 1.1 : 0.8)),
+                                       control: CGPoint(x: x, y: cam.horizon - r * 1.4))
+                    x += r * 1.6
+                }
+                trees.addLine(to: CGPoint(x: w + 20, y: cam.horizon + 1)); trees.closeSubpath()
+                ctx.fill(trees, with: .color(col))
+            }
+            // Rough: darker, longer grass with blades (deterministic, drawn once per green).
+            var rough = Path(); rough.addRect(CGRect(x: 0, y: cam.horizon, width: w, height: h - cam.horizon))
+            ctx.fill(rough, with: .linearGradient(Gradient(colors: [Color(red: 0.13, green: 0.30, blue: 0.13),
+                                                                    Color(red: 0.17, green: 0.40, blue: 0.15)]),
+                                                  startPoint: CGPoint(x: 0, y: cam.horizon), endPoint: CGPoint(x: 0, y: h)))
+            let roughW = L.halfW + 1.2, roughL = L.halfL + 1.2
+            for _ in 0..<3200 {
+                let sx = Double.random(in: 0...w, using: &rng)
+                let sy = cam.horizon + (h - cam.horizon) * pow(Double.random(in: 0.002...1, using: &rng), 1.6)
+                guard let g = cam.ground(CGPoint(x: sx, y: sy)) else { continue }
+                let u = g.x / roughW, v = (g.z - L.midZ) / roughL
+                if u * u + v * v < 1 { continue }
+                let len = cam.scale(g.z) * Double.random(in: 0.08...0.2, using: &rng)
+                let lean = len * Double.random(in: -0.35...0.35, using: &rng)
+                let tone = Double.random(in: -0.06...0.08, using: &rng)
+                var blade = Path(); blade.move(to: CGPoint(x: sx, y: sy))
+                blade.addQuadCurve(to: CGPoint(x: sx + lean, y: sy - len), control: CGPoint(x: sx, y: sy - len * 0.6))
+                ctx.stroke(blade, with: .color(Color(red: 0.16 + tone, green: 0.40 + tone * 1.5, blue: 0.14 + tone * 0.5)),
+                           lineWidth: max(0.6, cam.scale(g.z) * 0.012))
+            }
+            // Collar (fringe): a band of slightly longer grass around the green.
+            var collar = Path()
+            for i in 0...96 {
+                let a = Double(i) / 96 * 2 * .pi
+                let ox = (L.halfW + 0.9) * cos(a), oz = L.midZ + (L.halfL + 0.9) * sin(a)
+                let pt = cam.p(ox, oz, L.y(ox, oz))
+                if i == 0 { collar.move(to: pt) } else { collar.addLine(to: pt) }
+            }
+            collar.closeSubpath()
+            ctx.fill(collar, with: .color(Color(red: 0.17, green: 0.47, blue: 0.20)))
             // The green's outline, draped; cells are clipped to it (a smooth edge, not steps).
             var outline = Path()
             for i in 0...96 {
@@ -106,13 +164,27 @@ private struct StillGreen: View, Equatable {
                         q.addLine(to: cam.p(x + cell, z, L.y(x + cell, z)))
                         q.addLine(to: cam.p(x, z, L.y(x, z)))
                         q.closeSubpath()
-                        let color: Color
+                        // Sunlight from the upper left on the (exaggerated) slope, mowing stripes, a little grain.
+                        let gr = L.surface.gradient(cx / GreenLayout.ftPerM, cz / GreenLayout.ftPerM)
+                        let E = GreenLayout.exaggeration
+                        let nx = -gr.0 * E, nz = -gr.1 * E, nn = (nx * nx + 1 + nz * nz).squareRoot()
+                        let lx = -0.45, ly = 0.85, lz = 0.28, ln = (lx * lx + ly * ly + lz * lz).squareRoot()
+                        let light = (nx * lx + ly + nz * lz) / (nn * ln) / (ly / ln)     // 1 on flat ground
+                        let shade = min(max(1 + (light - 1) * 1.5, 0.75), 1.2)
+                        // Mown bands across the line, 2 ft wide (on cell edges, so no stair steps).
+                        let stripe = Int((cz / 2).rounded(.down)) & 1 == 0 ? 0.03 : -0.02
+                        let grain = 0.0
+                        let base: (Double, Double, Double)
                         if showMap {
-                            color = slopeColor(L.slope(cx, cz))
+                            let c = UIColor(slopeColor(L.slope(cx, cz)))
+                            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+                            c.getRed(&r, green: &g, blue: &b, alpha: &a)
+                            base = (Double(r), Double(g), Double(b))
                         } else {
-                            let lift = min(max(L.y(cx, cz) / GreenLayout.exaggeration * 3, -0.12), 0.12)  // higher = lighter
-                            color = Color(red: 0.20 + lift, green: 0.62 + lift, blue: 0.28 + lift)
+                            base = (0.24 + stripe * 0.6 + grain, 0.58 + stripe + grain * 1.5, 0.25 + stripe * 0.4 + grain)
                         }
+                        let k = showMap ? 1 + (shade - 1) * 0.5 : shade
+                        let color = Color(red: min(base.0 * k, 1), green: min(base.1 * k, 1), blue: min(base.2 * k, 1))
                         gctx.fill(q, with: .color(color))
                         gctx.stroke(q, with: .color(color), lineWidth: 0.6)  // hide hairline seams
                     }
@@ -121,7 +193,7 @@ private struct StillGreen: View, Equatable {
                 z -= cell
             }
             // Grid draped over the green, every foot.
-            let grid = GraphicsContext.Shading.color(.white.opacity(0.28))
+            let grid = GraphicsContext.Shading.color(.white.opacity(showMap ? 0.28 : 0.22))
             for gx in stride(from: -Double(Int(L.halfW)), through: L.halfW, by: 1) {
                 var line = Path(), started = false
                 for gz in stride(from: L.midZ - L.halfL, through: L.midZ + L.halfL, by: 0.25) {
@@ -144,16 +216,44 @@ private struct StillGreen: View, Equatable {
             for (r, op) in [(2.0, 0.35), (1.0, 0.45), (0.5, 0.55)] {
                 ctx.stroke(draped(L, cam, z: target, r: r), with: .color(.white.opacity(op)), lineWidth: 1.5)
             }
-            ctx.fill(draped(L, cam, z: target, r: GreenRoll.holeR), with: .color(Color(white: 0.06)))
-            let yh = L.y(0, target)
+            // Cup: you see the far inside wall (white liner, lit) fading into the dark.
+            let hole = draped(L, cam, z: target, r: GreenRoll.holeR), hb = hole.boundingRect
+            ctx.fill(hole, with: .linearGradient(Gradient(stops: [.init(color: Color(white: 0.72), location: 0),
+                                                                  .init(color: Color(white: 0.35), location: 0.35),
+                                                                  .init(color: Color(white: 0.03), location: 0.6)]),
+                                                 startPoint: CGPoint(x: hb.midX, y: hb.minY), endPoint: CGPoint(x: hb.midX, y: hb.maxY)))
+            ctx.stroke(hole, with: .color(Color(red: 0.08, green: 0.25, blue: 0.10).opacity(0.8)), lineWidth: 1)
+            // Flagstick: a white rod with shading, its shadow on the green, a waving flag.
+            let yh = L.y(0, target), sc = cam.scale(target)
             let base = cam.p(0, target, yh), top = cam.p(0, target, yh + 3.8)
-            var pole = Path(); pole.move(to: base); pole.addLine(to: top)
-            ctx.stroke(pole, with: .color(.white.opacity(0.9)), lineWidth: max(1.5, cam.scale(target) * 0.04))
-            let fl = cam.scale(target) * 1.4, fh = cam.scale(target) * 0.9
-            var flag = Path()
-            flag.move(to: top); flag.addLine(to: CGPoint(x: top.x + fl, y: top.y + fh / 2))
-            flag.addLine(to: CGPoint(x: top.x, y: top.y + fh)); flag.closeSubpath()
-            ctx.fill(flag, with: .color(Color(red: 1.0, green: 0.82, blue: 0.1)))
+            let pw = max(2, sc * 0.05)
+            var shadow = Path(); shadow.move(to: base)
+            for i in 1...12 {   // cast toward the back right, along the ground
+                let t = Double(i) / 12, sx = 1.6 * t, sz = target + 1.1 * t
+                shadow.addLine(to: cam.p(sx, sz, L.y(sx, sz)))
+            }
+            ctx.stroke(shadow, with: .color(.black.opacity(0.22)), style: StrokeStyle(lineWidth: pw * 0.8, lineCap: .round))
+            let rod = Path(CGRect(x: base.x - pw / 2, y: top.y, width: pw, height: base.y - top.y))
+            ctx.fill(rod, with: .linearGradient(Gradient(colors: [Color(white: 0.62), .white, Color(white: 0.95), Color(white: 0.55)]),
+                                                startPoint: CGPoint(x: base.x - pw / 2, y: 0), endPoint: CGPoint(x: base.x + pw / 2, y: 0)))
+            ctx.fill(Path(ellipseIn: CGRect(x: top.x - pw * 0.7, y: top.y - pw * 0.9, width: pw * 1.4, height: pw * 1.4)),
+                     with: .radialGradient(Gradient(colors: [.white, Color(white: 0.6)]), center: CGPoint(x: top.x - pw * 0.2, y: top.y - pw * 0.4),
+                                           startRadius: 0, endRadius: pw))
+            let fl = sc * 1.4, fh = sc * 0.85, fx = top.x + pw / 2, fy = top.y + pw * 0.3
+            var flag = Path()   // cloth: wavy top and bottom edges, the free end hanging a little lower
+            flag.move(to: CGPoint(x: fx, y: fy))
+            flag.addCurve(to: CGPoint(x: fx + fl, y: fy + fh * 0.12),
+                          control1: CGPoint(x: fx + fl * 0.33, y: fy - fh * 0.14), control2: CGPoint(x: fx + fl * 0.66, y: fy + fh * 0.22))
+            flag.addCurve(to: CGPoint(x: fx + fl * 0.98, y: fy + fh * 1.02),
+                          control1: CGPoint(x: fx + fl * 1.04, y: fy + fh * 0.45), control2: CGPoint(x: fx + fl * 0.95, y: fy + fh * 0.75))
+            flag.addCurve(to: CGPoint(x: fx, y: fy + fh),
+                          control1: CGPoint(x: fx + fl * 0.66, y: fy + fh * 1.1), control2: CGPoint(x: fx + fl * 0.33, y: fy + fh * 0.76))
+            flag.closeSubpath()
+            let yel = Color(red: 1.0, green: 0.82, blue: 0.10), fold = Color(red: 0.80, green: 0.58, blue: 0.04)
+            ctx.fill(flag, with: .linearGradient(Gradient(stops: [.init(color: fold, location: 0), .init(color: yel, location: 0.18),
+                                                                  .init(color: fold, location: 0.48), .init(color: yel, location: 0.75),
+                                                                  .init(color: Color(red: 0.92, green: 0.70, blue: 0.07), location: 1)]),
+                                                 startPoint: CGPoint(x: fx, y: 0), endPoint: CGPoint(x: fx + fl, y: 0)))
             // Aim: straight start line out to the hole's distance, and a marker.
             let ax = target * sin(aimRad), az = target * cos(aimRad)
             var aim = Path()

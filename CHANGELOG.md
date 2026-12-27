@@ -541,6 +541,11 @@
   timed it slides onto the simulated path over 0.6 s. Display only; the score is still PuttSim's. Simulator demo
   `-liveSeconds <s>` (with -undulationDemo) plays the rolling part first. Simulator screenshots (medium seed 7,
   11 ft, -3 deg): curve during the roll continues smoothly into the final path. Not run on the phone.
+- 2026-12-27: Undulation green looks more real (Jonathan: "make the grass and flag pole more realistic"). All drawn
+  in code, no images: sky and a tree line at the horizon, rough with grass blades (seeded per green), a collar
+  around the green, mown bands 2 ft wide across the line, sunlight shading from the (exaggerated) slopes (also,
+  milder, under the slope colours), cup with a white liner, round shaded flagstick with a shadow, waving flag with
+  folds. Drawn only when the green, hole, aim or size changes. Simulator screenshots only; not run on the phone.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
