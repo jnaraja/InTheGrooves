@@ -350,6 +350,12 @@
   drawn in recording coordinates through the preview layer's conversion, shows the way the readout times.
   Then (Jonathan found the recording's right/left labels confusing): the picker is replaced by a "Flip direction"
   button; the arrow is the only direction shown.
+- 2026-12-26: First live phone putts timed (putt log data/live/2026-12-27T022244Z_gates.csv; Flip direction build;
+  Jonathan saw the arrow pointing against his putts with the saved "left" setting and flipped it). 17 runs in 68 s,
+  6 timed live (1'->3' 0.476-0.925 s, speed at 1' 0.87-1.53 m/s); 6 stopped before 3 ft + 10 cm; 6 short runs all
+  starting from the same rest point (-35.0, 267.6 mm, repeated to 0.1 mm: a fixed object, not a placed ball;
+  suspected, not checked). Search 5.2-7.3 ms mean, 0 behind, no new drops (144 from before the readout); thermal
+  state fair on the last putt. No recording received, so rules (2) and (3a) cannot be scored; 6 < 8 putts anyway.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
