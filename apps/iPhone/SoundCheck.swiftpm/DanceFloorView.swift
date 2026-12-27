@@ -10,6 +10,10 @@ struct DanceFloorPanel: View {
     let openSoundCheck: () -> Void
     @State private var startWhenCameraRuns = false
 
+    /// Only runs that passed the 1 ft gate with a measured speed: retrieving the ball and false runs stay off the screen
+    /// (they are still in the putt log).
+    private var played: [PhonePuttRow] { putt.putts.filter { $0.speedMps != nil } }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -49,10 +53,10 @@ struct DanceFloorPanel: View {
             }
 
             Text("Tracklist").font(.headline)
-            if putt.putts.isEmpty {
+            if played.isEmpty {
                 Text("No putts yet").font(.caption).foregroundStyle(.secondary)
             }
-            List(putt.putts) { p in
+            List(played) { p in
                 HStack {
                     Text(p.when, style: .time).font(.caption2).foregroundStyle(.secondary)
                     Spacer()
@@ -76,16 +80,13 @@ struct DanceFloorPanel: View {
     }
 
     @ViewBuilder private var lastPutt: some View {
-        if let p = putt.putts.first {
+        if let p = played.first {
             VStack(alignment: .leading, spacing: 4) {
                 if let v = p.speedMps {
                     Text(String(format: "%.1f ft", feet(v))).font(.system(size: 56, weight: .bold).monospacedDigit())
                     Text(String(format: "roll on a Stimp %.1f green · estimated", putt.stimpFt)).font(.caption)
                     Text(String(format: "%.2f mph ball speed at 1 ft · measured", v * RollEstimate.mphPerMps))
                         .font(.title3.monospacedDigit())
-                } else {
-                    Text("–").font(.system(size: 56, weight: .bold))
-                    Text("speed not measured on this putt").font(.caption)
                 }
                 if let t = p.timeS {
                     Text(String(format: "1'→3' %.3f s · measured", t)).font(.caption.monospacedDigit())

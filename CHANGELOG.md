@@ -392,6 +392,15 @@
   (starts the camera with Sound Check's lens/size/rate if needed), Flip direction, green speed stepper (Stimp 6-15,
   0.5 steps, saved), Tracklist (last 50). "Sound Check" button opens the old setup/test panel; its overlay is hidden
   on the Dance Floor. Timing code unchanged.
+- 2026-12-26: M10 roll check: PASS. First Dance Floor session on the phone (Jonathan: "looks pretty good"), putt log
+  data/live/2026-12-27T025626Z_gates.csv, same mount and calibration (015208Z). rollcheck.py check --decel 0.4418
+  --limit-pct 5: 12 stopped putts, predicted stop within -1.1..+3.1% of the measured travel (rule 5%, >= 8): PASS.
+  One more putt stopped at 400 mm (below the 405 mm rule minimum; not scored). Search 5.2-8.7 ms, thermal nominal.
+  Limits: speeds at 1 ft 0.39-0.72 m/s, stops 0.48-0.88 m (0.88-1.30 m and firm putts not covered); same mat,
+  minutes after the dev data; nothing about real greens (Stimp conversion unmeasured).
+  Again 8 short runs from one fixed spot (-37, 268 mm; 7 never reached 1 ft, one did, with no speed): between
+  putts, so probably the ball being brought back; cause not checked. They showed in the Tracklist as empty rows:
+  the Dance Floor now lists only putts with a measured speed at 1 ft (still all in the log). Built, not run.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
