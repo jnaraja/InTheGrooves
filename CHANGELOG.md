@@ -530,6 +530,10 @@
   green_seed, severity, aim_deg, end_x_ft, end_z_ft, holed, from_hole_ft; score_check reads them. Simulator only:
   fixed a crash (timeline date just before the putt's start gave a negative path index) and the flag being clipped.
   Not run on the phone; GrooveCore 23 tests pass.
+- 2026-12-27: Undulation rolling dots now ride the grid lines (Jonathan): white dots on the left-right lines slide
+  with the side slope (the break), light-blue dots on the forward-back lines with the up/down slope; speed 2 ft/s
+  at 4 % of that part of the slope (capped 3 ft/s); 110 dots; key added to the legend. Reading aid, not a ball
+  simulation. Simulator screenshot only; not run on the phone.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

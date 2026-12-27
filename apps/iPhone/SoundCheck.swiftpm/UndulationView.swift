@@ -182,9 +182,11 @@ private struct StillGreen: View, Equatable {
     }
 }
 
-/// Dots that roll downhill over the green, faster where it is steeper (a reading aid, not a ball simulation).
+/// Dots that ride the grid lines (Jonathan, 2026-12-27): on the left-right lines they slide left or right with the
+/// side slope (the break), on the forward-back lines toward or away from the golfer with the up/down slope; faster
+/// where that part of the slope is steeper (2 ft/s at 4 %). A reading aid, not a ball simulation.
 private final class FlowDots {
-    struct Dot { var x, z, age, life: Double }
+    struct Dot { var x, z, age, life: Double; let lateral: Bool }  // lateral: on a left-right line (fixed z)
     var dots: [Dot] = []
     var lastT: Date?
     var key = ""
@@ -195,22 +197,28 @@ private final class FlowDots {
         if k != key { key = k; dots = []; lastT = nil }
         let dt = min(lastT.map { now.timeIntervalSince($0) } ?? 0, 0.1)
         lastT = now
-        while dots.count < 90 { dots.append(spawn(L, age: Double.random(in: 0...3, using: &rng))) }
+        while dots.count < 110 { dots.append(spawn(L, lateral: dots.count % 2 == 0, age: Double.random(in: 0...3, using: &rng))) }
         for i in dots.indices {
-            let d = L.downhill(dots[i].x, dots[i].z)
-            let speed = min(d.2 / 4, 1.5) * 2.0  // ft/s: 2 ft/s at 4 %
-            dots[i].x += d.0 * speed * dt
-            dots[i].z += d.1 * speed * dt
+            let g = L.surface.gradient(dots[i].x / GreenLayout.ftPerM, dots[i].z / GreenLayout.ftPerM)
+            let comp = dots[i].lateral ? -g.0 : -g.1          // downhill part along this line
+            let v = max(min(comp * 100 / 4 * 2, 3), -3)       // ft/s
+            if dots[i].lateral { dots[i].x += v * dt } else { dots[i].z += v * dt }
             dots[i].age += dt
-            if dots[i].age > dots[i].life || !L.onGreen(dots[i].x, dots[i].z) { dots[i] = spawn(L, age: 0) }
+            if dots[i].age > dots[i].life || !L.onGreen(dots[i].x, dots[i].z) {
+                dots[i] = spawn(L, lateral: dots[i].lateral, age: 0)
+            }
         }
     }
 
-    private func spawn(_ L: GreenLayout, age: Double) -> Dot {
+    /// A dot on a random grid line (lines every foot), at a random place along it.
+    private func spawn(_ L: GreenLayout, lateral: Bool, age: Double) -> Dot {
         while true {
-            let x = Double.random(in: -L.halfW...L.halfW, using: &rng)
-            let z = Double.random(in: (L.midZ - L.halfL)...(L.midZ + L.halfL), using: &rng)
-            if L.onGreen(x, z) { return Dot(x: x, z: z, age: age, life: Double.random(in: 2...4, using: &rng)) }
+            var x = Double.random(in: -L.halfW...L.halfW, using: &rng)
+            var z = Double.random(in: (L.midZ - L.halfL)...(L.midZ + L.halfL), using: &rng)
+            if lateral { z = z.rounded() } else { x = x.rounded() }
+            if L.onGreen(x, z) {
+                return Dot(x: x, z: z, age: age, life: Double.random(in: 2...4, using: &rng), lateral: lateral)
+            }
         }
     }
 }
@@ -252,7 +260,7 @@ struct UndulationView: View {
             .gesture(SpatialTapGesture().onEnded { v in aim(at: v.location, size: geo.size) })
         }
         .overlay(alignment: .topLeading) { caption }
-        .overlay(alignment: .bottomTrailing) { if showMap { legend } }
+        .overlay(alignment: .bottomTrailing) { if showMap || showDots { legend } }
         .background(Color(red: 0.05, green: 0.07, blue: 0.12))
         .onAppear {
             putt.greenShowing = true
@@ -364,9 +372,10 @@ struct UndulationView: View {
             for d in dots.dots {
                 let fade = min(d.age / 0.4, 1) * min((d.life - d.age) / 0.6, 1)
                 let pt = cam.p(d.x, d.z, L.y(d.x, d.z) + 0.03)
-                let r = max(1.2, cam.scale(d.z) * 0.035)
+                let r = max(1.5, cam.scale(d.z) * 0.045)
+                let tint: Color = d.lateral ? .white : Color(red: 0.55, green: 0.85, blue: 1.0)
                 ctx.fill(Path(ellipseIn: CGRect(x: pt.x - r, y: pt.y - r, width: 2 * r, height: 2 * r)),
-                         with: .color(.white.opacity(0.6 * max(fade, 0))))
+                         with: .color(tint.opacity(0.75 * max(fade, 0))))
             }
         }
         // Path rolled so far (final mode), then the ball.
@@ -397,10 +406,21 @@ struct UndulationView: View {
     /// Key for the slope colours.
     private var legend: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text("Slope").font(.caption2.bold())
-            LinearGradient(colors: [0, 1.5, 3, 4.5, 6].map { slopeColor($0) }, startPoint: .leading, endPoint: .trailing)
-                .frame(width: 150, height: 10).clipShape(Capsule())
-            HStack { Text("0%"); Spacer(); Text("3%"); Spacer(); Text("6%") }.font(.caption2.monospacedDigit()).frame(width: 150)
+            if showMap {
+                Text("Slope").font(.caption2.bold())
+                LinearGradient(colors: [0, 1.5, 3, 4.5, 6].map { slopeColor($0) }, startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 150, height: 10).clipShape(Capsule())
+                HStack { Text("0%"); Spacer(); Text("3%"); Spacer(); Text("6%") }.font(.caption2.monospacedDigit()).frame(width: 150)
+            }
+            if showDots {
+                HStack(spacing: 4) { Circle().fill(.white).frame(width: 7, height: 7); Text("left / right (break)") }
+                    .font(.caption2)
+                HStack(spacing: 4) {
+                    Circle().fill(Color(red: 0.55, green: 0.85, blue: 1.0)).frame(width: 7, height: 7)
+                    Text("uphill / downhill")
+                }
+                .font(.caption2)
+            }
         }
         .foregroundStyle(.white)
         .padding(8)
