@@ -372,6 +372,7 @@
   Reported, no rule: speed at 1' live vs reference within 0.2% on 8 putts, but 1.703 vs 1.628 m/s (+4.6%) on one
   and missing on one (both above 1.6 m/s: the +/-0.15 s fit reaches back toward the putter strike on fast putts;
   suspected). Camera height 4.3% below tape (above). Limits: one session, one mount, firm putts only, room light.
+- 2026-12-26: Milestone 9 closed, Validated within those limits (Jonathan); tag v0.12-phone.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

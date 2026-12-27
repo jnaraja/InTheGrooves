@@ -163,9 +163,15 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   ball 53 px and sharp in the binned 240 format; finder finds it. Heat over longer sessions not measured.
   Free signing (Personal Team, 7-day installs). Next: Milestone 9, putt readout on the phone (approved 2026-12-24:
   calibrate on the phone from a card clip, record 240 fps, time on every 4th frame, 1'->3' readout).
-- Milestone 9 putt readout on the iPhone: In development (2026-12-24). GrooveCore ClipCalibration (calibrate from a
-  clip) + LivePuttTimer.frameStride; Sound Check "Putt readout (1'->3')" section. Mac check on existing clips: Swift
-  stride-4 chain vs Python 240 fps reference 10/10 putts within 0.13%. Not run on the phone yet. Rules in CHANGELOG.
+- Milestone 9 putt readout on the iPhone: closed, Validated (2026-12-26), one session; tag v0.12-phone. In the Grooves
+  app (apps/iPhone/SoundCheck.swiftpm): calibrate on the phone from a card clip (GrooveCore ClipCalibration; focal
+  length from the format's field of view), 240 fps, gate timing on every 4th frame (LivePuttTimer.frameStride),
+  1'->3' time and speed at 1', measured. Validation 023709Z (card 015208Z): 10 live putts within 0.148% of the 240 fps
+  reference (rule 1%); live = live-sim --stride 4 (any --skip phase) within 0.173% (rule 0.2%); phone calibration
+  identical to matcal-swift. 0 drops, search ~5 ms, heat "fair". Needs the Release build (Debug is ~80x slower and
+  drops frames). Direction: yellow arrow on the preview + "Flip direction" (the preview can be upside down vs the
+  recording when the phone points down). Limits: one session, one mount, firm putts only (1'->3' 0.39-0.61 s);
+  speed at 1' off on putts > 1.6 m/s (one +4.6%, one missing); camera height 4.3% below tape (cause unknown).
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
 packages/GrooveCore (Swift core), apps/GrooveLab (Mac lab app; iOS later), docs/.
