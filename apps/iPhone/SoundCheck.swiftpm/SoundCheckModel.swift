@@ -21,7 +21,9 @@ final class SoundCheckModel: ObservableObject {
     @Published var devices: [AVCaptureDevice] = []
     @Published var deviceID: String? { didSet { if oldValue != deviceID { pickSize(); restartIfRunning() } } }
     @Published var size: String = ""          // "1920x1080"
-    @Published var fps: Double = 60 { didSet { if oldValue != fps { restartIfRunning() } } }
+    /// Defaults to the highest rate the lens offers at the chosen size (2026-12-27: 240 at 1920x1080 on the main
+    /// lens, the rate the phone readout was validated at; it used to start at 60 every launch). Still pickable.
+    @Published var fps: Double = 240 { didSet { if oldValue != fps { restartIfRunning() } } }
     @Published var scene = "test"
     @Published var lockFocusExposure = false { didSet { applyLock() } }
 
@@ -128,11 +130,12 @@ final class SoundCheckModel: ObservableObject {
     private func pickSize() {
         let keys = sizes.map(\.key)
         if !keys.contains(size) { size = keys.contains("1920x1080") ? "1920x1080" : (keys.first ?? "") }
-        if !ratesForSize.contains(fps) { fps = ratesForSize.first ?? 30 }
+        fps = ratesForSize.first ?? 30     // highest first (rates are listed high to low)
     }
 
     func sizeChanged() {
-        if !ratesForSize.contains(fps) { fps = ratesForSize.first ?? 30 } else { restartIfRunning() }
+        let top = ratesForSize.first ?? 30
+        if fps != top { fps = top } else { restartIfRunning() }   // a new size: its highest rate
     }
 
     /// A lens, size or rate change takes effect at once (first test: the rate picker changed nothing until a

@@ -15,6 +15,9 @@ struct Green3DView: View {
     let boost: Double
     let ballAt: (Date) -> (x: Double, z: Double, drop: Double)   // ft
     let dotsAt: (Date) -> [FlowDots.Dot]                          // ft
+    /// Made-putt replay: how far the camera has moved to the cup (0...1), and when the Groove Drop starts (if any).
+    var zoomAt: (Date) -> Double = { _ in 0 }
+    var celebrationStart: Date? = nil
     let onAim: (Double) -> Void
     @State private var scene = Green3DScene()
 
@@ -29,6 +32,7 @@ struct Green3DView: View {
                 }
             } update: { _ in
                 scene.ballAt = ballAt
+                scene.zoomAt = zoomAt
                 scene.dotsAt = dotsAt
                 scene.showDots = showDots
                 scene.configure(.init(surface: surface, targetFt: targetFt, showMap: showMap, boost: boost))
@@ -37,6 +41,16 @@ struct Green3DView: View {
             .gesture(SpatialTapGesture().onEnded { v in
                 if let a = scene.aim(at: v.location, size: geo.size) { onAim(a) }
             })
+            .overlay {
+                if let start = celebrationStart {
+                    TimelineView(.animation) { tl in
+                        if let h = scene.holeOnScreen(size: geo.size) {
+                            GrooveDrop(start: start, at: h, scale: 1 + 0.4 * zoomAt(tl.date))
+                        }
+                    }
+                    .allowsHitTesting(false)
+                }
+            }
         }
     }
 }
@@ -53,6 +67,7 @@ final class Green3DScene {
     let root = Entity()
     var subscription: EventSubscription?
     var ballAt: ((Date) -> (x: Double, z: Double, drop: Double))?
+    var zoomAt: ((Date) -> Double)?
     var dotsAt: ((Date) -> [FlowDots.Dot])?
     var showDots = true
 
@@ -368,7 +383,18 @@ final class Green3DScene {
         let k = Float(1 - exp(-dt * 2.5))
         camEye = camEye.map { $0 + (eye - $0) * k } ?? eye
         camLook = camLook.map { $0 + (look - $0) * k } ?? look
-        camera.look(at: camLook!, from: camEye!, relativeTo: nil)
+        // Made-putt replay: fly down to just short of the cup (on the start-hole line, a little to the side), looking into it.
+        let zoom = Float(zoomAt?(now) ?? 0)
+        if zoom > 0.001 {
+            // The hole is straight ahead at (0, target); the ball comes from the start, so stand on that line.
+            let hx = 0.0, hz = target, hy = Float(s.height(hx, hz) * b)
+            let zx = hx + 0.18, zz = hz - 0.75
+            let zEye = SIMD3(Float(zx), max(Float(s.height(zx, zz) * b), hy) + 0.38, Float(-zz))
+            let zLook = SIMD3(Float(hx), hy + 0.01, Float(-hz))
+            camera.look(at: camLook! + (zLook - camLook!) * zoom, from: camEye! + (zEye - camEye!) * zoom, relativeTo: nil)
+        } else {
+            camera.look(at: camLook!, from: camEye!, relativeTo: nil)
+        }
 
         // Dots ride the grid lines (same FlowDots as the 2D view).
         let dots = showDots ? (dotsAt?(now) ?? []) : []
@@ -381,6 +407,18 @@ final class Green3DScene {
             e.scale = SIMD3(repeating: Float(fade))
         }
         flag?.orientation = simd_quatf(angle: Float(0.35 + 0.12 * sin(t * 1.3) + 0.05 * sin(t * 3.1)), axis: SIMD3(0, 1, 0))
+    }
+
+    /// The cup's centre on screen (points), nil if behind the camera.
+    func holeOnScreen(size: CGSize) -> CGPoint? {
+        guard let c = config, size.width > 0, size.height > 0 else { return nil }
+        let hz = c.targetFt * Self.ft
+        let p = SIMD4<Float>(0, Float(c.surface.height(0, hz) * c.boost), Float(-hz), 1)
+        let q = camera.transformMatrix(relativeTo: nil).inverse * p
+        guard q.z < -0.01 else { return nil }
+        let tanY = tan(Double(Self.fovY) * .pi / 360), aspect = size.width / size.height
+        let nx = Double(q.x / -q.z) / (tanY * aspect), ny = Double(q.y / -q.z) / tanY
+        return CGPoint(x: (nx + 1) / 2 * size.width, y: (1 - ny) / 2 * size.height)
     }
 
     /// Tap: the point on the green under the finger, as an aim angle (radians, right positive).

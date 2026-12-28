@@ -534,17 +534,25 @@ struct UndulationView: View {
                             showDots: showDots, boost: contourBoost ? 3 : 1,
                             ballAt: { ball($0) },
                             dotsAt: { now in dots.step(layout, now: now); return dots.dots },
+                            zoomAt: { now in replayZoom(now) },
+                            celebrationStart: celebrationStart,
                             onAim: { a in putt.aimRad = min(max(a, -.pi / 4), .pi / 4) })
             } else {
-                ZStack {
-                    StillGreen(surface: putt.surface, target: putt.targetFt, showMap: showMap)
-                        .equatable()
-                    AimMark(surface: putt.surface, target: putt.targetFt, aimRad: putt.aimRad)
-                        .equatable()
-                    TimelineView(.animation(minimumInterval: 1 / 30, paused: !(animating || showDots))) { tl in
-                        Canvas { ctx, size in drawMoving(&ctx, size, now: tl.date) }
+                // Made-putt replay: the picture scales up around the cup (the cup stays put on screen), then back.
+                TimelineView(.animation(minimumInterval: 1 / 60, paused: celebrationStart == nil)) { tl in
+                    let z = replayZoom(tl.date), h = holeOnScreen(geo.size)
+                    ZStack {
+                        StillGreen(surface: putt.surface, target: putt.targetFt, showMap: showMap)
+                            .equatable()
+                        AimMark(surface: putt.surface, target: putt.targetFt, aimRad: putt.aimRad)
+                            .equatable()
+                        TimelineView(.animation(minimumInterval: 1 / 30, paused: !(animating || showDots))) { tl in
+                            Canvas { ctx, size in drawMoving(&ctx, size, now: tl.date) }
+                        }
+                        .allowsHitTesting(false)
                     }
-                    .allowsHitTesting(false)
+                    .scaleEffect(1 + 1.4 * z, anchor: UnitPoint(x: h.x / max(geo.size.width, 1), y: h.y / max(geo.size.height, 1)))
+                    .overlay { if let start = celebrationStart { GrooveDrop(start: start, at: h, scale: 1 + 0.4 * z) } }
                 }
                 .contentShape(Rectangle())
                 .gesture(SpatialTapGesture().onEnded { v in aim(at: v.location, size: geo.size) })
@@ -602,6 +610,24 @@ struct UndulationView: View {
         let s = PuttSim.sample(vp.path, at: t)
         let drop = vp.holed ? min(max((t - vp.duration) / GreenRoll.dropS, 0), 1) : 0
         return (s.x / 0.3048, s.z / 0.3048, drop)
+    }
+
+    /// Made-putt replay: when the Groove Drop starts (the replay ball reaching the cup), nil otherwise.
+    private var celebrationStart: Date? {
+        guard let r = putt.replay, r.putt.holed else { return nil }
+        return r.startedAt.addingTimeInterval(r.putt.duration)
+    }
+
+    /// Made-putt replay zoom toward the cup (0...1) now.
+    private func replayZoom(_ now: Date) -> Double {
+        guard let r = putt.replay else { return 0 }
+        return PuttLabModel.replayZoom(r.putt, t: now.timeIntervalSince(r.startedAt))
+    }
+
+    /// The cup on screen in the 2D drawing.
+    private func holeOnScreen(_ size: CGSize) -> CGPoint {
+        let L = layout
+        return GreenCam(size: size).p(0, putt.targetFt, L.y(0, putt.targetFt))
     }
 
     /// Replay banner: distance the ball has travelled along its path so far (simulated roll, ft), then the total.

@@ -217,6 +217,9 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
   for old logs); CupPhysicsTests reproduce the paper's numbers. Log cup_events. Next: phone check, then 16.
   2026-12-27 also: ready ping (GrooveCore RestWatcher; ping when the ball rests and the app takes a putt) and putt
   replay with distance travelled (Undulation; display only), Implemented, Simulator + recorded clips only.
+  Then: camera defaults to its highest rate (240); made-putt replay zooms to the cup + "Groove Drop" animation;
+  ball spotlight on the camera view. Phone 033529Z: ping 13/13 putts; only 1 putt reached the cup (cup model still
+  unchecked on the phone); one ~3 s stall with 152 drops before the first putt (cause unknown).
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
 packages/GrooveCore (Swift core), apps/GrooveLab (Mac lab app; iOS later), docs/.

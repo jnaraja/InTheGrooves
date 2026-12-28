@@ -698,6 +698,20 @@
   banner counting the distance travelled along the path (simulated, ft); "Replay" button plays it again when no putt
   is in play; display only (not scored, not logged); a new putt stops it. Simulator: auto replay seen in 2D (holed,
   14.0 ft) and 3D (lip-out, 12.3 ft); the button tap and the ping on the phone are not yet tried.
+- 2026-12-27: Phone session 033529Z (new build; card 034757Z; severe greens, 3D): 13 scored putts, all 13 had a ready
+  ping before them within 1.5 mm of their start (0.55-14.1 s before the 1 ft crossing); one unscored run started
+  377 mm from the last ping. 1 holed (cup_events "captured"); no lip-out or roll-over seen (12 never reached the
+  cup): cup model still needs a phone check with putts that reach the cup. Camera was at 60 fps (the app started at
+  60 every launch). 152 drops (out of buffers) in one ~3 s stall before the first putt (one ball search 1.7 s; log
+  rows missing 03:35:42-44; cause unknown); 269 more after the readout was stopped. Render 60 fps median. Session
+  025358Z was the M14 build (no cup or ping columns): 14 timed putts, 3 holed, 0 drops, 60 fps camera.
+- 2026-12-27: Camera defaults to the highest rate the lens offers at the size (240 at 1920x1080 on the main lens),
+  also after a size change; still pickable. Made-putt replay: the view zooms to the cup over the last 1.3 s of the
+  roll (3D: camera flies to 0.75 m short of the cup; 2D: picture scaled 2.4x about the cup) and the "Groove Drop"
+  plays (GrooveDrop.swift: groove/sound-wave rings, music notes out of the cup, "IN THE GROOVE!", cup knock + Perfect
+  Pitch chord if Sounds on), 2.8 s, then back out. Camera view: ball spotlight (BallSpot; dims all but a circle
+  around the ball, ring green when set and ready, white otherwise; display link at 30 Hz, no SwiftUI refresh).
+  Simulator: zoom and Groove Drop seen in 2D and 3D; spotlight not seen (needs the camera).
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

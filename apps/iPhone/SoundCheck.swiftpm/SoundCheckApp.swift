@@ -44,7 +44,8 @@ struct ContentView: View {
                 CameraPreview(session: model.camera.session, device: model.device,
                               arrowTowardRight: putt.cal == nil ? nil : putt.towardRight,
                               arrowY: putt.matArea.map { CGFloat(Double($0.y) + Double($0.height) / 2) / 1080 } ?? 0.5,
-                              rotation: previewRotation, mirrored: previewMirrored)
+                              rotation: previewRotation, mirrored: previewMirrored,
+                              spot: putt.readoutOn ? putt.ballSpot : nil)
                     .background(Color.black)
                     .frame(maxWidth: smallPreview ? (previewTall ? 108 : 192) : .infinity,
                            maxHeight: smallPreview ? (previewTall ? 192 : 108) : .infinity)
