@@ -24,6 +24,13 @@ struct ContentView: View {
     private var smallPreview: Bool { danceFloor && !cameraBig }
     /// A quarter-turned view is taller than wide: the small window follows.
     private var previewTall: Bool { previewRotation % 180 == 90 }
+    /// Simulator only (no camera there; the small preview is an empty black box): `-hideCameraPreview YES` hides it
+    /// for screen recordings. Always false on a phone.
+    #if targetEnvironment(simulator)
+    private let hidePreview = UserDefaults.standard.bool(forKey: "hideCameraPreview")
+    #else
+    private let hidePreview = false
+    #endif
 
     var body: some View {
         HStack(spacing: 0) {
@@ -68,6 +75,8 @@ struct ContentView: View {
                     }
                     .padding(smallPreview ? 10 : 0)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    .opacity(hidePreview && smallPreview ? 0 : 1)
+                    .allowsHitTesting(!(hidePreview && smallPreview))
                 if model.isRunning && !danceFloor {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(String(format: "%.2f fps", model.liveFPS)).font(.title3.monospacedDigit().bold())

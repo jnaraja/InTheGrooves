@@ -215,6 +215,8 @@ a computer engineer (Python, SQL, JS, Flask, Git) who is new to Swift, computer 
 - Milestone 15 cup model: In development (2026-12-27). GrooveCore CupPhysics (Hogan & Antali 2025 rim model after
   Holmes 1991; literature values, not measured): drop / fly-over / lip-out; PuttSim cup .rim default (.speedLimit kept
   for old logs); CupPhysicsTests reproduce the paper's numbers. Log cup_events. Next: phone check, then 16.
+  2026-12-27 also: ready ping (GrooveCore RestWatcher; ping when the ball rests and the app takes a putt) and putt
+  replay with distance travelled (Undulation; display only), Implemented, Simulator + recorded clips only.
 ## Repo layout
 tools/soundcheck (Swift CLI probe), data/manifest.csv (clip manifest; clips in data/clips are git-ignored), lab/ (Python, later),
 packages/GrooveCore (Swift core), apps/GrooveLab (Mac lab app; iOS later), docs/.

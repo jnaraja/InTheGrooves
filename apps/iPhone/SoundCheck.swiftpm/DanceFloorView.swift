@@ -106,6 +106,8 @@ struct DanceFloorPanel: View {
             }
             .font(.callout.monospacedDigit())
             Toggle("Sounds", isOn: $putt.soundsOn).font(.callout)
+            Toggle("Ready ping (ball set, ready to putt)", isOn: $putt.readySoundOn).font(.callout)
+                .disabled(!putt.soundsOn)
 
             Text("Tracklist").font(.headline)
             if played.isEmpty {

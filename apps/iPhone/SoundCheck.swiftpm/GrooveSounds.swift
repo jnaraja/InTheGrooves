@@ -7,15 +7,19 @@ import GrooveCore
 final class GrooveSounds {
     private let engine = AVAudioEngine()
     private let player = AVAudioPlayerNode()
+    private let readyPlayer = AVAudioPlayerNode()     // its own node: the ping never cuts a result sound short
     private let format = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1)!
     private var buffers: [GrooveTier: AVAudioPCMBuffer] = [:]
     private var streakBuffer: AVAudioPCMBuffer?
     private var cupBuffer: AVAudioPCMBuffer?
+    private var readyBuffer: AVAudioPCMBuffer?
     private var started = false
 
     init() {
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: format)
+        engine.attach(readyPlayer)
+        engine.connect(readyPlayer, to: engine.mainMixerNode, format: format)
         // Notes as (MIDI note, start s, length s). C major for the good results, a low dull note for a miss.
         buffers[.perfectPitch] = make([(72, 0, 0.18), (76, 0.09, 0.18), (79, 0.18, 0.18), (84, 0.27, 0.45)])
         buffers[.inThePocket] = make([(72, 0, 0.2), (79, 0.12, 0.4)])
@@ -23,6 +27,15 @@ final class GrooveSounds {
         buffers[.offBeat] = make([(43, 0, 0.35)], bright: false)
         streakBuffer = make([(84, 0, 0.12), (88, 0.08, 0.12), (91, 0.16, 0.3)])
         cupBuffer = makeCup()
+        // Ready ping: two soft high notes, a fifth apart (G6 then D7), quieter than the results.
+        readyBuffer = make([(91, 0, 0.12), (98, 0.08, 0.22)], gain: 0.15)
+    }
+
+    /// The ball is set and the app will take a putt.
+    func playReady() {
+        startIfNeeded()
+        guard started, let b = readyBuffer else { return }
+        readyPlayer.scheduleBuffer(b, at: nil, options: .interrupts)
     }
 
     /// The ball dropping into the cup (CupSound: clack, hollow cup ring, shrinking bounces, settle).
@@ -46,7 +59,7 @@ final class GrooveSounds {
         let s = AVAudioSession.sharedInstance()
         try? s.setCategory(.playback, mode: .default, options: [.mixWithOthers])
         try? s.setActive(true)
-        do { try engine.start(); player.play(); started = true } catch { started = false }
+        do { try engine.start(); player.play(); readyPlayer.play(); started = true } catch { started = false }
     }
 
     /// The result sound; with `streak` >= 3 a short sparkle follows.
@@ -57,7 +70,7 @@ final class GrooveSounds {
         if streak >= 3, let s = streakBuffer { player.scheduleBuffer(s, at: nil) }
     }
 
-    private func make(_ notes: [(Int, Double, Double)], bright: Bool = true) -> AVAudioPCMBuffer {
+    private func make(_ notes: [(Int, Double, Double)], bright: Bool = true, gain: Double = 0.25) -> AVAudioPCMBuffer {
         let sr = format.sampleRate
         let total = notes.map { $0.1 + $0.2 }.max() ?? 0.1
         let n = AVAudioFrameCount(total * sr) + 1
@@ -73,7 +86,7 @@ final class GrooveSounds {
                 let env = min(1, t / 0.005) * exp(-t * 6 / len)           // quick attack, decay
                 var v = sin(2 * .pi * f * t)
                 if bright { v += 0.3 * sin(4 * .pi * f * t) + 0.12 * sin(6 * .pi * f * t) }
-                out[i0 + k] += Float(0.25 * env * v)
+                out[i0 + k] += Float(gain * env * v)
             }
         }
         return buf

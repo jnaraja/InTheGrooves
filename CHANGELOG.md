@@ -683,6 +683,21 @@
   -5.5 deg, 8 ft pace) curls round the cup and stops ~1 ft right. Capture is wider than before (1.626 vs 1.3 m/s dead
   centre). Not modelled: spin, slope at the cup, the far edge slowing a fly-over, the ball dipping while on the rim
   (drawn on the rim circle), flagstick. Phone build OK; not run on the phone.
+- 2026-12-27: Simulator screen recordings for a social video (data/clips/social_2026-12-27, git-ignored): 7 demo
+  putts (3D holed, slope map + dots, physics debug, lip-out, roll-over, 2D slopes, flat 2D). All are Simulator demo
+  putts (typed pace and aim, PuttSim output; not measured, no camera). App: Simulator-only `-hideCameraPreview YES`
+  hides the empty camera box (SoundCheckApp.swift; compiled out on the phone).
+- 2026-12-27: Ready ping and putt replay (Jonathan's request), Implemented. GrooveCore RestWatcher (GateTracker's rest
+  rule: 0.5 s, 4 mm, 5 points; plus points spanning 80% of the 0.5 s and 80% of them near the median; re-arms on a
+  20 mm move or 0.5 s unseen) + RestWatcherTests (7, pass; 55 GrooveCore tests pass). App: the ping plays once per
+  rest when the app will take a putt (Undulation: lifecycle ready; Flat: live ball not rolling); its own audio node;
+  panel toggle "Ready ping". Log columns ready_ping_before_1ft_s, ready_ping_offset_mm. live-sim --live-ball (recorded,
+  not the app's gating): 040158Z 11/11 and 023709Z 11/11 timed putts had a ping within 2.3 mm of their start point,
+  0.29-2.70 s before the 1 ft crossing; 26 and 30 pings in all (balls stopping after putts also rest). Replay
+  (Undulation 2D and 3D; not Flat): 1 s after the result, the putt's simulated roll is drawn again with a REPLAY
+  banner counting the distance travelled along the path (simulated, ft); "Replay" button plays it again when no putt
+  is in play; display only (not scored, not logged); a new putt stops it. Simulator: auto replay seen in 2D (holed,
+  14.0 ft) and 3D (lip-out, 12.3 ft); the button tap and the ping on the phone are not yet tried.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

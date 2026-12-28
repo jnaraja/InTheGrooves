@@ -520,7 +520,7 @@ struct UndulationView: View {
     @State private var dots = FlowDots()
     @State private var trail = DrawnTrail()
     @State private var trailFor = 0
-    private var animating: Bool { putt.virtualPutt != nil }
+    private var animating: Bool { putt.virtualPutt != nil || putt.replay != nil }
 
     private static let ballR = 0.07
 
@@ -569,6 +569,16 @@ struct UndulationView: View {
         }
         .onDisappear { putt.greenShowing = false }
         .overlay(alignment: .bottomLeading) { if physicsDebug { debugPanel } }
+        .overlay(alignment: .top) { if let r = putt.replay { replayBadge(r) } }
+        .overlay(alignment: .bottom) {
+            if putt.canReplay && putt.replay == nil {
+                Button { putt.replayLast() } label: {
+                    Label("Replay", systemImage: "arrow.counterclockwise.circle.fill").font(.callout.bold())
+                }
+                .buttonStyle(.borderedProminent).tint(.black.opacity(0.55))
+                .padding(.bottom, 12)
+            }
+        }
     }
 
     // MARK: aim
@@ -584,11 +594,35 @@ struct UndulationView: View {
     /// Ball position (ft) and how far into the cup drop (0...1): the virtual putt's fixed-step roll, sampled between
     /// steps at the frame's time (Groove Render draws; it never moves the ball itself). At the start before a launch.
     private func ball(_ now: Date) -> (x: Double, z: Double, drop: Double) {
-        guard let vp = putt.virtualPutt else { return (0, 0, 0) }
-        let t = now.timeIntervalSince(vp.launchedAt)
+        // The replay (display only) takes the ball while it plays; otherwise the putt in play.
+        let shown: (PuttLabModel.VirtualPutt, Date)? = putt.replay.map { ($0.putt, $0.startedAt) }
+            ?? putt.virtualPutt.map { ($0, $0.launchedAt) }
+        guard let (vp, start) = shown else { return (0, 0, 0) }
+        let t = now.timeIntervalSince(start)
         let s = PuttSim.sample(vp.path, at: t)
         let drop = vp.holed ? min(max((t - vp.duration) / GreenRoll.dropS, 0), 1) : 0
         return (s.x / 0.3048, s.z / 0.3048, drop)
+    }
+
+    /// Replay banner: distance the ball has travelled along its path so far (simulated roll, ft), then the total.
+    private func replayBadge(_ r: PuttLabModel.Replay) -> some View {
+        TimelineView(.animation(minimumInterval: 1 / 20)) { tl in
+            let t = tl.date.timeIntervalSince(r.startedAt)
+            let s = PuttSim.sample(r.putt.path, at: t)
+            let total = PuttSim.sample(r.putt.path, at: r.putt.duration).distance / 0.3048
+            VStack(spacing: 2) {
+                Label("REPLAY", systemImage: "play.fill").font(.caption.bold()).foregroundStyle(.yellow)
+                Text(String(format: "%.1f ft", s.distance / 0.3048)).font(.title2.bold().monospacedDigit())
+                Text(s.done ? String(format: "travelled on the green%@ · simulated roll", r.putt.holed ? ", into the cup" : "")
+                            : String(format: "of %.1f ft", total))
+                    .font(.caption).foregroundStyle(.white.opacity(0.85))
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14).padding(.vertical, 6)
+            .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 10))
+            .padding(.top, 10)
+        }
+        .allowsHitTesting(false)
     }
 
     /// Developer readout (milestone 14): the physics state under the ball now.
@@ -638,8 +672,8 @@ struct UndulationView: View {
         let b = ball(now)
         // Trail: exactly where the ball has been drawn this putt (live route, early path, scored path).
         var path = Path()
-        if let vp = putt.virtualPutt {
-            if trailFor != vp.id { trail.reset(); DispatchQueue.main.async { trailFor = vp.id } }
+        if let key = putt.replay.map({ 1_000_000 + $0.id }) ?? putt.virtualPutt?.id {   // a fresh trail per putt and replay
+            if trailFor != key { trail.reset(); DispatchQueue.main.async { trailFor = key } }
             trail.add(b.x, b.z)
             for (i, q) in trail.points.enumerated() {
                 let pt = cam.p(q.0, q.1, L.y(q.0, q.1) + 0.02)

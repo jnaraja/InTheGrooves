@@ -1,6 +1,7 @@
 import AVFoundation
 import Foundation
 import GrooveCore
+import simd
 import SwiftUI
 
 /// One timed putt on screen.
@@ -23,6 +24,10 @@ struct PhonePuttRow: Identifiable {
     var ignoredEvents: Int? = nil
     /// Milestone 15: the cup's events on this putt, e.g. "lip_out" or "roll_over+captured"; "" if it never reached it.
     var cupEvents: String? = nil
+    /// Ready ping (2026-12-27): seconds from the last ping to this putt's 1 ft crossing, and how far (mm) the ball
+    /// sat from where it pinged; nil if no ping came since the last putt.
+    var pingBefore1ftS: Double? = nil
+    var pingOffsetMm: Double? = nil
     /// Target game (Milestone 11): estimated roll (ft) at the green speed then set, the target, the result.
     var estimateFt: Double? = nil
     var targetFt: Double? = nil
@@ -97,7 +102,15 @@ final class PuttLabModel: ObservableObject {
         static func == (a: Self, b: Self) -> Bool { a.id == b.id }
     }
     @Published private(set) var virtualPutt: VirtualPutt?
-    @Published private(set) var lifecyclePhase: PuttPhase = .ready
+    @Published private(set) var lifecyclePhase: PuttPhase = .ready {
+        didSet {   // the replay, a moment after the result shows (however the phase got there)
+            guard lifecyclePhase == .result, oldValue != .result, let vp = virtualPutt else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.replayDelayS) { [weak self] in
+                guard let self, self.canReplay, self.lastPutt?.id == vp.id, self.replay == nil else { return }
+                self.replayLast()
+            }
+        }
+    }
     private var lifecycle = PuttLifecycle()
     private var virtualCount = 0
     private var cameraRollAt: Date?
@@ -109,9 +122,11 @@ final class PuttLabModel: ObservableObject {
     /// Back to ready (new hole, green, severity or mode): no putt in flight.
     func resetPutt() {
         lifecycle.reset(now: Self.clock()); virtualPutt = nil; pendingArrival = nil; lifecyclePhase = .ready
+        replay = nil; lastPutt = nil
     }
 
     private func tickLifecycle() {
+        endReplayIfDone()
         let before = lifecycle.phase
         lifecycle.tick(now: Self.clock())
         guard lifecycle.phase != before else { return }
@@ -120,8 +135,22 @@ final class PuttLabModel: ObservableObject {
             pendingArrival = nil
             if greenShowing { playArrival(row, cup: row.holed) }
         }
-        if lifecycle.phase == .ready { virtualPutt = nil }               // rearmed: ball back at the start
+        if lifecycle.phase == .ready { virtualPutt = nil; checkReadyPing() }   // rearmed: ball back at the start
     }
+
+    /// The ready ping: once per rest, when the ball sits still (RestWatcher: GateTracker's rest rule) and the app will
+    /// take a putt (Undulation: lifecycle ready; Flat: the live ball not rolling). A rest that began while a putt was
+    /// still in play pings when the app rearms.
+    private func checkReadyPing() {
+        guard readoutOn, let mm = restWatcher.restMm, restWatcher.restID != pingedRest else { return }
+        let ready = greenMode == .undulation ? lifecycle.phase == .ready : !live.rolling
+        guard ready else { return }
+        pingedRest = restWatcher.restID
+        lastPing = (lastBallPts, mm)
+        readyPingID += 1
+        if soundsOn && readySoundOn { sounds.playReady() }
+    }
+    private var lastBallPts = 0.0
 
     /// Launch the virtual putt from a speed at 3 ft (m/s). Returns it, or nil if a putt is already active.
     private func launch(speed3Mps v: Double?, estimateM m: Double, crossingS: Double?, source: String) -> VirtualPutt? {
@@ -133,6 +162,8 @@ final class PuttLabModel: ObservableObject {
         let vp = VirtualPutt(id: virtualCount, path: sim.path, holed: sim.holed, cupEvents: sim.cupEvents, launchedAt: now,
                              launchDelayS: cameraRollAt.map { now.timeIntervalSince($0) }, source: source, speed3Mps: v)
         virtualPutt = vp
+        lastPutt = vp
+        replay = nil                       // a new putt: any replay stops
         lifecyclePhase = lifecycle.phase
         return vp
     }
@@ -181,6 +212,40 @@ final class PuttLabModel: ObservableObject {
         didSet { UserDefaults.standard.set(soundsOn, forKey: "soundsOn") }
     }
     private lazy var sounds = GrooveSounds()
+    /// Ready ping (2026-12-27): a short sound when the ball has settled on the mat and the app will take a putt.
+    @Published var readySoundOn = UserDefaults.standard.object(forKey: "readySoundOn") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(readySoundOn, forKey: "readySoundOn") }
+    }
+    private var restWatcher = RestWatcher()
+    private var pingedRest = 0
+    private var lastPing: (pts: Double, mm: P2)?
+    /// Changes on each ping (the screen may flash "Ready").
+    @Published private(set) var readyPingID = 0
+
+    /// Replay (2026-12-27): the last putt's simulated roll drawn again from the start (display only: never scored or
+    /// logged). Starts by itself once the result shows; `replayLast()` plays it again.
+    struct Replay: Equatable {
+        let putt: VirtualPutt
+        let startedAt: Date
+        let id: Int
+    }
+    @Published private(set) var replay: Replay?
+    @Published private(set) var lastPutt: VirtualPutt?
+    private var replayCount = 0
+    static let replayDelayS = 1.0
+    /// Whether the replay button can be used: a putt to show and none in play.
+    var canReplay: Bool { lastPutt != nil && (lifecyclePhase == .ready || lifecyclePhase == .result || lifecyclePhase == .rearming) }
+
+    func replayLast() {
+        guard canReplay, let vp = lastPutt else { return }
+        replayCount += 1
+        replay = Replay(putt: vp, startedAt: Date(), id: replayCount)
+    }
+
+    private func endReplayIfDone() {
+        guard let r = replay else { return }
+        if Date().timeIntervalSince(r.startedAt) > r.putt.duration + GreenRoll.dropS + 2.5 { replay = nil }
+    }
     /// Live green (Milestone 11): the real ball's position on the mat, for display only.
     let live = LiveBall()
     /// True while the green is on screen: it then plays each result's sound when the drawn ball arrives.
@@ -214,6 +279,9 @@ final class PuttLabModel: ObservableObject {
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.live.add(pts: pts, pixel: px)
+                self.lastBallPts = pts
+                self.restWatcher.add(t: pts, p: px.flatMap { self.cal?.ballOnMatMm($0) })
+                self.checkReadyPing()
                 if self.live.rollID != self.lastLiveRoll { self.lastLiveRoll = self.live.rollID; self.cameraRollStarted() }
             }
         }
@@ -327,6 +395,7 @@ final class PuttLabModel: ObservableObject {
         timer.configure(cal: cal, roi: area, frameWidth: a.width, frameHeight: a.height)
         timer.startGates(towardRight: towardRight)
         live.configure(cal: cal, towardRight: towardRight)
+        restWatcher.reset(); lastPing = nil
         camera.puttTimer = timer
         try? FileManager.default.createDirectory(at: Self.liveFolder, withIntermediateDirectories: true)
         let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "")
@@ -388,6 +457,10 @@ final class PuttLabModel: ObservableObject {
         var row = PhonePuttRow(when: Date(), timeText: time,
                                   speedText: r.speedAtFirst.map { String(format: "%.2f m/s", $0) } ?? "not timed",
                                   speedMps: r.speedAtFirst, timeS: r.timeBetween, speed3Mps: r.speedAtSecond)
+        if let pg = lastPing, let t1 = r.crossings[g1], pg.pts < t1 {
+            row.pingBefore1ftS = t1 - pg.pts; row.pingOffsetMm = simd_length(pg.mm - r.startMm)
+        }
+        if r.crossings[g1] != nil { lastPing = nil }        // one ping per putt
         let free = RollEstimate.isFreeRoll(speedAtFirstMps: r.speedAtFirst, travelM: r.travelMm / 1000)
         if !free { row.speedMps = nil }  // a foot or a stopped ball: kept in the log, not shown or scored
         if free, let m = RollEstimate.distanceFromStartM(speedAtFirstMps: r.speedAtFirst, speedAtSecondMps: r.speedAtSecond,
@@ -456,7 +529,8 @@ final class PuttLabModel: ObservableObject {
                  RenderStats.memoryMB().map { String(format: "%.0f", $0) } ?? "",
                  row.undulation ? "realistic" : "", row.pathFrom ?? "", f(row.earlySpeed3Mps),
                  f(row.launchDelayS), row.ignoredEvents.map { "\($0)" } ?? "",
-                 row.undulation ? "rim2025" : "", row.cupEvents ?? ""]
+                 row.undulation ? "rim2025" : "", row.cupEvents ?? "",
+                 f(row.pingBefore1ftS), row.pingOffsetMm.map { String(format: "%.1f", $0) } ?? ""]
         let line = cols.joined(separator: ",")
         let header = Self.logHeader
         if !FileManager.default.fileExists(atPath: url.path) {
@@ -471,4 +545,5 @@ final class PuttLabModel: ObservableObject {
         + ",search_mean_ms,search_max_ms,camera_drops,drops_late,drops_out_of_buffers,drops_other,thermal_state,speed_at_3ft_mps,stimp_ft,target_ft,estimate_ft,points"
         + ",mode,green_seed,severity,aim_deg,end_x_ft,end_z_ft,holed,from_hole_ft"
         + ",green_view,render_fps_median,render_fps_low,memory_mb,green_model,path_from,early_speed_3ft_mps,launch_delay_s,ignored_events,cup_model,cup_events"
+        + ",ready_ping_before_1ft_s,ready_ping_offset_mm"
 }

@@ -8,6 +8,7 @@
 import AVFoundation
 import Foundation
 import GrooveCore
+import simd
 
 let args = CommandLine.arguments
 func option(_ name: String) -> String? {
@@ -124,4 +125,26 @@ if args.contains("--live-ball") { MainActor.assumeIsolated {  // top-level code 
         }
     }
     if live.rolling { print(String(format: "live roll %d: still rolling at the end, %.2f ft", lastRoll, live.ft)) }
+
+    // Ready ping (2026-12-27, GrooveCore RestWatcher): when it would ping, and whether each timed putt had a ping at
+    // the spot it started from (within 10 mm of GateResult.startMm) before it started.
+    var watcher = RestWatcher()
+    var pings: [(t: Double, p: P2)] = []
+    for (t, px) in samples {
+        let mm = px.flatMap { cal.ballOnMatMm($0) }
+        if watcher.add(t: t, p: mm), let r = watcher.restMm { pings.append((t, r)) }
+    }
+    print("ready pings: \(pings.count) at " + pings.map { String(format: "%.2f", $0.t) }.joined(separator: " ") + " s")
+    var withPing = 0, timed = 0
+    for (k, r) in gatePutts.enumerated() {
+        guard let t1 = r.crossings[r.gatesMm.first ?? 304.8] else { continue }
+        timed += 1
+        let before = pings.filter { $0.t < t1 }
+        if let pg = before.last {
+            let d = simd_length(pg.p - r.startMm)
+            if d <= 10 { withPing += 1 }
+            print(String(format: "gate putt %d: last ping %.2f s before the 1' crossing, %.1f mm from the putt's start point", k + 1, t1 - pg.t, d))
+        } else { print("gate putt \(k + 1): no ping before it") }
+    }
+    print("putts past 1 ft with a ping at their start point: \(withPing)/\(timed)")
 } }
