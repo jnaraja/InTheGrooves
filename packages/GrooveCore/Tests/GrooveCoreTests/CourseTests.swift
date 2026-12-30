@@ -1,0 +1,288 @@
+import XCTest
+@testable import GrooveCore
+
+/// Course mode milestone C1 (2026-12-28): hole data, green placement from any ball position, rules, turns, undo, saving.
+final class CourseTests: XCTestCase {
+    let ft = RollEstimate.metersPerFoot
+
+    // A flat green 10 x 16 m, start 5 m in front of the middle, cup 3 m behind it (8 m putt).
+    func flatHole(id: String = "flat", par: Int = 3) -> CourseHole {
+        CourseHole(id: id, name: id, par: par, stimpFt: 11, start: CoursePoint(u: 0, w: -5), cup: CoursePoint(u: 0, w: 3),
+                   green: CourseGreen(halfU: 5, halfW: 8, shapes: []))
+    }
+    func course(_ n: Int) -> Course { Course(id: "t", name: "Test", holes: (0..<n).map { flatHole(id: "h\($0)") }) }
+    func players(_ n: Int) -> [CoursePlayer] { (0..<n).map { CoursePlayer(name: "P\($0)", color: BallColor.allCases[$0]) } }
+    /// A miss that stops on the green, `d` m short of the cup.
+    func miss(_ h: CourseHole, short d: Double = 1) -> PuttOutcome {
+        let p = CoursePoint(u: h.cup.u, w: h.cup.w - d)
+        return PuttOutcome(end: p, holed: false, lastOnGreen: p)
+    }
+    let holed = PuttOutcome(end: CoursePoint(u: 0, w: 3), holed: true)
+
+    // MARK: green placement
+
+    func testPlacementPutsBallAtOriginAndCupStraightAhead() throws {
+        let h = try Course.bundled("practice").holes[0]
+        for ball in [h.start, CoursePoint(u: -2, w: 3), CoursePoint(u: 2.5, w: -1)] {
+            let s = h.surface(from: ball)
+            let d = ball.distance(to: h.cup)
+            XCTAssertEqual(s.holeM, d, accuracy: 1e-9)
+            let o = s.greenPoint(0, 0), c = s.puttPoint(h.cup.u, h.cup.w)
+            XCTAssertEqual(o.u, ball.u, accuracy: 1e-9); XCTAssertEqual(o.w, ball.w, accuracy: 1e-9)
+            XCTAssertEqual(c.x, 0, accuracy: 1e-9); XCTAssertEqual(c.z, d, accuracy: 1e-9)
+            XCTAssertEqual(s.height(0, 0), h.green.height(ball), accuracy: 1e-12)
+            XCTAssertEqual(h.elevationM(from: ball), s.height(0, d) - s.height(0, 0), accuracy: 1e-9)
+        }
+    }
+
+    func testEveryPlacementSeesTheSameGround() throws {
+        let h = try Course.bundled("practice").holes[0]
+        let a = h.surface(from: h.start), b = h.surface(from: CoursePoint(u: 2, w: 0.5))
+        for p in [CoursePoint(u: 0, w: 0), CoursePoint(u: 1.3, w: -2.2), CoursePoint(u: -3, w: 4)] {
+            let pa = a.puttPoint(p.u, p.w), pb = b.puttPoint(p.u, p.w)
+            XCTAssertEqual(a.height(pa.x, pa.z), b.height(pb.x, pb.z), accuracy: 1e-12)
+            XCTAssertEqual(a.slopePercent(pa.x, pa.z), b.slopePercent(pb.x, pb.z), accuracy: 1e-9)
+            XCTAssertEqual(a.onGreen(pa.x, pa.z), h.green.onGreen(p))
+        }
+        XCTAssertNotEqual(a, b, "a new ball position is a new placement (the 3D view must rebuild)")
+    }
+
+    func testGradientMatchesHeights() throws {
+        let h = try Course.bundled("practice").holes[0]
+        let s = h.surface(from: CoursePoint(u: 1.5, w: -2))
+        let e = 1e-5
+        for (x, z) in [(0.0, 0.0), (0.4, 2.1), (-1.0, 3.3)] {
+            let g = s.gradient(x, z)
+            XCTAssertEqual(g.0, (s.height(x + e, z) - s.height(x - e, z)) / (2 * e), accuracy: 1e-6)
+            XCTAssertEqual(g.1, (s.height(x, z + e) - s.height(x, z - e)) / (2 * e), accuracy: 1e-6)
+        }
+    }
+
+    func testGeneratedGreensKeepTheirSizeAndEquality() {
+        let a = GreenSurface(seed: 7, severity: .medium, holeM: 3), b = GreenSurface(seed: 7, severity: .medium, holeM: 3)
+        XCTAssertEqual(a, b)
+        XCTAssertEqual(a.halfU, GreenSurface.greenHalfU); XCTAssertEqual(a.halfW, GreenSurface.greenHalfW)
+        XCTAssertNotEqual(a, GreenSurface(seed: 8, severity: .medium, holeM: 3))
+    }
+
+    // MARK: physics from a course placement (PuttSim unchanged)
+
+    func testStraightPuttOnFlatCourseGreenDrops() {
+        let h = flatHole(), s = h.surface(from: h.start), a = h.rollDecel
+        let sim = PuttSim.roll(on: s, speed: (2 * a * (s.holeM + 0.3)).squareRoot(), aim: 0, rollDecel: a, holeM: s.holeM)
+        XCTAssertTrue(sim.holed)
+        let o = h.outcome(of: sim, from: h.start)
+        XCTAssertTrue(o.holed); XCTAssertEqual(o.end, h.cup)
+    }
+
+    func testMissEndsWhereTheRollStops() {
+        let h = flatHole(), ball = CoursePoint(u: 1, w: -4), s = h.surface(from: ball), a = h.rollDecel
+        let L = 3.0, aim = 0.2
+        let sim = PuttSim.roll(on: s, speed: (2 * a * L).squareRoot(), aim: aim, rollDecel: a, holeM: s.holeM)
+        XCTAssertFalse(sim.holed)
+        let o = h.outcome(of: sim, from: ball)
+        XCTAssertEqual(ball.distance(to: o.end), L, accuracy: 0.01)
+        // The end, back in the putt frame, is L along the aim.
+        let p = s.puttPoint(o.end.u, o.end.w)
+        XCTAssertEqual(p.x, L * sin(aim), accuracy: 0.01); XCTAssertEqual(p.z, L * cos(aim), accuracy: 0.01)
+        XCTAssertEqual(o.lastOnGreen, o.end)
+    }
+
+    // MARK: course files
+
+    func testShapesRoundTripThroughJSON() throws {
+        let shapes: [GreenSurface.Shape] = [.plane(0.012, -0.02), .tier(nu: sin(0.3), nw: cos(0.3), c: 1.5, h: 0.12, k: 0.9),
+                                            .ridge(u: 1, w: -2, h: -0.06, long: 4, wide: 1.2, a: 0.7)]
+        let back = try JSONDecoder().decode([GreenSurface.Shape].self, from: JSONEncoder().encode(shapes))
+        for (x, y) in zip(shapes, back) {
+            for (u, w) in [(0.0, 0.0), (1.2, -0.7), (-2.0, 3.1)] {
+                XCTAssertEqual(GreenSurface.localHeight([x], u, w), GreenSurface.localHeight([y], u, w), accuracy: 1e-12)
+            }
+        }
+        let json = #"{"type": "plane", "acrossPct": 2, "backPct": -1}"#
+        XCTAssertEqual(try JSONDecoder().decode(GreenSurface.Shape.self, from: Data(json.utf8)), .plane(0.02, -0.01))
+        XCTAssertThrowsError(try JSONDecoder().decode(GreenSurface.Shape.self, from: Data(#"{"type": "volcano"}"#.utf8)))
+    }
+
+    /// Every hole in every shipped course: start and cup on the green, a fair cup area, a putt length that suits par
+    /// 3, and at least one simulated putt from the start that drops.
+    func testShippedHolesArePlayable() throws {
+        for name in ["practice"] {
+            let c = try Course.bundled(name)
+            XCTAssertFalse(c.holes.isEmpty)
+            for h in c.holes {
+                XCTAssertEqual(h.par, 3, h.name)
+                XCTAssertTrue(h.green.onGreen(h.start), "\(h.name): start off the green")
+                XCTAssertTrue(h.green.onGreen(h.cup), "\(h.name): cup off the green")
+                XCTAssertLessThanOrEqual(h.green.steepestNear(h.cup), 0.03, "\(h.name): cup area too steep")
+                XCTAssertGreaterThanOrEqual(h.lengthM / ft, 12, h.name); XCTAssertLessThanOrEqual(h.lengthM / ft, 35, h.name)
+                XCTAssertTrue(holeable(h), "\(h.name): no simulated putt from the start drops")
+            }
+        }
+    }
+
+    func holeable(_ h: CourseHole) -> Bool {
+        let s = h.surface(from: h.start), a = h.rollDecel
+        for aimDeg in stride(from: -30.0, through: 30, by: 0.5) {
+            for v in stride(from: 0.8, through: 4.0, by: 0.05) {
+                if PuttSim.roll(on: s, speed: v, aim: aimDeg * .pi / 180, rollDecel: a, holeM: s.holeM).holed { return true }
+            }
+        }
+        return false
+    }
+
+    // MARK: rules
+
+    func testSetupNeedsOneToFourPlayers() {
+        XCTAssertThrowsError(try CourseRound(course: course(1), players: []))
+        XCTAssertThrowsError(try CourseRound(course: course(1), players: players(5)))
+        XCTAssertNoThrow(try CourseRound(course: course(1), players: players(4)))
+    }
+
+    func testNoPuttBeforeReady() throws {
+        var r = try CourseRound(course: course(1), players: players(1))
+        XCTAssertEqual(r.step, .nextUp(player: 0))
+        XCTAssertFalse(r.acceptsPutt)
+        XCTAssertNil(r.putt(holed))
+        XCTAssertEqual(r.current(0).strokes, 0)
+        XCTAssertTrue(r.ready())
+        XCTAssertTrue(r.acceptsPutt)
+        XCTAssertFalse(r.ready(), "already putting")
+    }
+
+    func testSinglePlayerTwoPuttThenFinish() throws {
+        var r = try CourseRound(course: course(1), players: players(1))
+        r.ready()
+        XCTAssertEqual(r.putt(miss(r.hole, short: 0.8)), .inPlay(collar: false))
+        XCTAssertEqual(r.current(0).ball, CoursePoint(u: 0, w: 2.2), "next putt from where it stopped")
+        XCTAssertEqual(r.putt(holed), .holed)
+        XCTAssertEqual(r.score(player: 0, hole: 0), 2)
+        XCTAssertEqual(r.step, .holeComplete)
+        XCTAssertNil(r.putt(holed), "no putts on the scorecard")
+        XCTAssertTrue(r.nextHole())
+        XCTAssertEqual(r.step, .finished)
+        XCTAssertEqual(r.total(player: 0), 2); XCTAssertEqual(r.toPar(player: 0), -1)
+    }
+
+    func testMaximumIsDoublePar() throws {
+        var r = try CourseRound(course: course(1), players: players(1))
+        r.ready()
+        for i in 1...5 { XCTAssertEqual(r.putt(miss(r.hole, short: 2)), .inPlay(collar: false), "putt \(i)") }
+        XCTAssertEqual(r.putt(miss(r.hole, short: 2)), .pickedUp)
+        XCTAssertTrue(r.current(0).pickedUp)
+        XCTAssertEqual(r.score(player: 0, hole: 0), 6)
+        XCTAssertEqual(r.step, .holeComplete)
+    }
+
+    func testGimmeOffAndOn() throws {
+        var off = try CourseRound(course: course(1), players: players(1))
+        off.ready()
+        XCTAssertEqual(off.putt(miss(off.hole, short: 0.2)), .inPlay(collar: false))
+        var on = try CourseRound(course: course(1), players: players(1), rules: CourseRules(gimmeFt: 1))
+        on.ready()
+        XCTAssertEqual(on.putt(miss(on.hole, short: 0.2)), .gimme, "0.2 m is within 1 ft")
+        XCTAssertEqual(on.score(player: 0, hole: 0), 2, "the gimme counts one stroke")
+        var far = try CourseRound(course: course(1), players: players(1), rules: CourseRules(gimmeFt: 1))
+        far.ready()
+        XCTAssertEqual(far.putt(miss(far.hole, short: 0.5)), .inPlay(collar: false), "0.5 m is beyond 1 ft")
+    }
+
+    func testCollarPlaysAsItLies() throws {
+        var r = try CourseRound(course: course(1), players: players(1))
+        r.ready()
+        let edge = CoursePoint(u: 0, w: 8), out = CoursePoint(u: 0, w: 8.2)     // 0.2 m past the back edge
+        XCTAssertEqual(r.putt(PuttOutcome(end: out, holed: false, lastOnGreen: edge)), .inPlay(collar: true))
+        XCTAssertEqual(r.current(0).ball, out); XCTAssertEqual(r.current(0).penalties, 0)
+    }
+
+    func testOffGreenPenaltyAndDrop() throws {
+        var r = try CourseRound(course: course(1), players: players(1))
+        r.ready()
+        let edge = CoursePoint(u: 0, w: 7.98), out = CoursePoint(u: 0, w: 10)
+        XCTAssertEqual(r.putt(PuttOutcome(end: out, holed: false, lastOnGreen: edge)), .offGreen(penalty: 1))
+        let p = r.current(0)
+        XCTAssertEqual(p.penalties, 1); XCTAssertEqual(p.strokes, 1)
+        XCTAssertTrue(r.hole.green.onGreen(p.ball))
+        XCTAssertEqual(p.ball.w, 7.98 - 0.3048, accuracy: 1e-6, "1 ft inside where it left the green")
+        r.putt(holed)
+        XCTAssertEqual(r.score(player: 0, hole: 0), 3, "two putts + one penalty")
+    }
+
+    func testEachPlayerFinishesTheHoleBeforeTheNext() throws {
+        var r = try CourseRound(course: course(2), players: players(3))
+        XCTAssertEqual(r.order, [0, 1, 2])
+        r.ready(); r.putt(miss(r.hole)); XCTAssertEqual(r.step, .putting(player: 0), "still player 0's turn")
+        r.putt(miss(r.hole)); r.putt(miss(r.hole)); r.putt(holed)            // P0: 4
+        XCTAssertEqual(r.step, .nextUp(player: 1))
+        XCTAssertNil(r.putt(holed), "P1 has not tapped Ready")
+        r.ready(); r.putt(miss(r.hole)); r.putt(holed)                       // P1: 2
+        r.ready(); r.putt(miss(r.hole)); r.putt(holed)                       // P2: 2
+        XCTAssertEqual(r.step, .holeComplete)
+        r.nextHole()
+        XCTAssertEqual(r.order, [1, 2, 0], "lowest first; P1 and P2 tied keep their order")
+        XCTAssertEqual(r.step, .nextUp(player: 1))
+        XCTAssertEqual(r.current(1).ball, r.hole.start, "each hole starts at its start")
+    }
+
+    func testNextOrderTies() {
+        XCTAssertEqual(CourseRound.nextOrder(previous: [2, 0, 1, 3], scores: [0: 3, 1: 3, 2: 3, 3: 2]), [3, 2, 0, 1])
+        XCTAssertEqual(CourseRound.nextOrder(previous: [1, 0], scores: [0: 2, 1: 2]), [1, 0])
+    }
+
+    func testUndo() throws {
+        var r = try CourseRound(course: course(2), players: players(2))
+        XCTAssertFalse(r.undo())
+        r.ready()
+        r.putt(PuttOutcome(end: CoursePoint(u: 0, w: 10), holed: false, lastOnGreen: CoursePoint(u: 0, w: 7.98)))
+        XCTAssertEqual(r.current(0).penalties, 1)
+        XCTAssertTrue(r.undo(), "false camera reading: take it back")
+        XCTAssertEqual(r.current(0), HolePlay(ball: r.hole.start)); XCTAssertEqual(r.step, .putting(player: 0))
+        r.putt(holed)
+        XCTAssertEqual(r.step, .nextUp(player: 1))
+        XCTAssertTrue(r.undo(), "undo before the next player is ready reopens the turn")
+        XCTAssertEqual(r.step, .putting(player: 0)); XCTAssertFalse(r.current(0).holed)
+        r.putt(holed); r.ready()
+        XCTAssertFalse(r.undo(), "the next player tapped Ready")
+        r.putt(holed)
+        XCTAssertEqual(r.step, .holeComplete)
+        XCTAssertTrue(r.undo(), "a finished hole reopens until Next hole")
+        XCTAssertEqual(r.step, .putting(player: 1))
+        r.putt(holed); r.nextHole()
+        XCTAssertFalse(r.undo())
+    }
+
+    func testStandingsShareTies() throws {
+        var r = try CourseRound(course: course(1), players: players(3))
+        r.ready(); r.putt(miss(r.hole)); r.putt(holed)                       // 2
+        r.ready(); r.putt(miss(r.hole)); r.putt(miss(r.hole)); r.putt(miss(r.hole)); r.putt(holed)   // 4
+        r.ready(); r.putt(miss(r.hole)); r.putt(holed)                       // 2
+        let s = r.standings
+        XCTAssertEqual(s.map(\.player), [0, 2, 1])
+        XCTAssertEqual(s.map(\.place), [1, 1, 3])
+        XCTAssertEqual(s.map(\.tied), [true, true, false])
+        XCTAssertEqual(s.map(\.toPar), [-1, -1, 1])
+    }
+
+    func testTotalsCountOnlyHolesEveryoneFinished() throws {
+        var r = try CourseRound(course: course(2), players: players(2))
+        r.ready(); r.putt(holed)
+        XCTAssertEqual(r.completedHoles, 0)
+        XCTAssertEqual(r.total(player: 0), 0, "hole 1 not finished by everyone yet")
+        r.ready(); r.putt(miss(r.hole)); r.putt(holed)
+        XCTAssertEqual(r.completedHoles, 1)
+        XCTAssertEqual(r.total(player: 0), 1); XCTAssertEqual(r.total(player: 1), 2)
+    }
+
+    func testSaveAndResumeMidRound() throws {
+        var r = try CourseRound(course: course(2), players: players(2), rules: CourseRules(gimmeFt: 2))
+        r.ready(); r.putt(miss(r.hole, short: 2))
+        let back = try CourseRound.decode(r.encoded())
+        XCTAssertEqual(back, r)
+        var b = back
+        XCTAssertTrue(b.undo(), "the undo history survives the app closing")
+        XCTAssertEqual(b.current(0).strokes, 0)
+        var c = back
+        XCTAssertEqual(c.putt(holed), .holed)
+        XCTAssertEqual(c.step, .nextUp(player: 1))
+    }
+}

@@ -20,7 +20,9 @@ let package = Package(
                 .headerSearchPath("include/common"),
             ]
         ),
-        .target(name: "GrooveCore", dependencies: ["CAprilTag"], path: "Sources/GrooveCore"),
+        // Courses/*.json: putting courses as data (course mode, 2026-12-28).
+        .target(name: "GrooveCore", dependencies: ["CAprilTag"], path: "Sources/GrooveCore",
+                resources: [.process("Courses")]),
         .testTarget(name: "GrooveCoreTests", dependencies: ["GrooveCore"], path: "Tests/GrooveCoreTests"),
     ]
 )

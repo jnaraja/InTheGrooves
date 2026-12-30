@@ -78,18 +78,26 @@ public struct GreenSurface: Equatable {
     public let shapes: [Shape]
     public let outline: [(k: Int, amp: Double, phase: Double)]
     public let holeU: Double, holeW: Double, turn: Double
+    /// Realistic: the green's half size across (u) and front to back (w), metres. Generated greens: 10 x 13.
+    /// Course holes (2026-12-28) can set their own.
+    public let halfU: Double, halfW: Double
     /// Realistic: 1 unless the green had to be softened (all heights times this) to give a flat enough hole area.
     public let relief: Double
 
     public static func == (a: GreenSurface, b: GreenSurface) -> Bool {
         a.model == b.model && a.seed == b.seed && a.severity == b.severity && a.holeM == b.holeM
             && a.tilt == b.tilt && a.bumps == b.bumps
+            // Placement, size and shapes: equal for every generated green with the same seed, severity and hole, but
+            // a course hole seen from a new ball position is the same seed with a new placement (2026-12-28).
+            && a.holeU == b.holeU && a.holeW == b.holeW && a.turn == b.turn && a.halfU == b.halfU && a.halfW == b.halfW
+            && a.relief == b.relief && a.shapes == b.shapes && a.outline.count == b.outline.count
+            && zip(a.outline, b.outline).allSatisfy { $0.k == $1.k && $0.amp == $1.amp && $0.phase == $1.phase }
     }
 
     /// Classic green (milestone 12).
     public init(seed: UInt64, severity: Severity) {
         model = .classic; self.seed = seed; self.severity = severity; holeM = 0
-        shapes = []; outline = []; holeU = 0; holeW = 0; turn = 0; relief = 1
+        shapes = []; outline = []; holeU = 0; holeW = 0; turn = 0; relief = 1; halfU = Self.greenHalfU; halfW = Self.greenHalfW
         var rng = SplitMix64(seed: seed)
         let p = severity.params
         let pct = rng.uniform(p.tilt) / 100, dir = rng.uniform(0...(2 * .pi))
@@ -104,7 +112,7 @@ public struct GreenSurface: Equatable {
     /// Realistic green with the hole `holeM` metres straight ahead of the ball.
     public init(seed: UInt64, severity: Severity, holeM: Double) {
         model = .realistic; self.seed = seed; self.severity = severity; self.holeM = holeM
-        tilt = (0, 0); bumps = []
+        tilt = (0, 0); bumps = []; halfU = Self.greenHalfU; halfW = Self.greenHalfW
         var rng = SplitMix64(seed: seed ^ 0x6E7EE2)
         let p = severity.shapes, U = Self.greenHalfU, W = Self.greenHalfW
         var s: [Shape] = []
@@ -176,20 +184,46 @@ public struct GreenSurface: Equatable {
     /// A flat green (tests; and the reference that Undulation must agree with Flat on).
     public init(flat: Void = ()) {
         model = .classic; seed = 0; severity = .gentle; holeM = 0; tilt = (0, 0); bumps = []
-        shapes = []; outline = []; holeU = 0; holeW = 0; turn = 0; relief = 1
+        shapes = []; outline = []; holeU = 0; holeW = 0; turn = 0; relief = 1; halfU = Self.greenHalfU; halfW = Self.greenHalfW
     }
 
     /// A green made of given shapes (test scenarios), in the putt's own frame: x across (+ right), z toward the hole,
     /// hole at (0, holeM). No outline wobble.
     public init(shapes: [Shape], holeM: Double) {
         model = .realistic; seed = 0; severity = .medium; self.holeM = holeM; tilt = (0, 0); bumps = []
-        self.shapes = shapes; outline = []; holeU = 0; holeW = 0; turn = 0; relief = 1
+        self.shapes = shapes; outline = []; holeU = 0; holeW = 0; turn = 0; relief = 1; halfU = Self.greenHalfU; halfW = Self.greenHalfW
     }
 
     /// A single even slope (tests): gradient (gx, gz).
     public init(plane gx: Double, _ gz: Double) {
         model = .classic; seed = 0; severity = .gentle; holeM = 0; tilt = (gx, gz); bumps = []
-        shapes = []; outline = []; holeU = 0; holeW = 0; turn = 0; relief = 1
+        shapes = []; outline = []; holeU = 0; holeW = 0; turn = 0; relief = 1; halfU = Self.greenHalfU; halfW = Self.greenHalfW
+    }
+
+    /// A course hole's green (stored data, 2026-12-28): shapes and outline in the green's own frame (u across, w from
+    /// front to back, metres; size `halfU` x `halfW`), seen from the ball at `ball` with the cup at `cup`. As every
+    /// putt: ball at the origin, cup straight ahead at (0, distance). The next putt is the same green seen from where
+    /// the ball stopped, so PuttSim, the cup model and the views need no change.
+    public init(shapes: [Shape], outline: [(k: Int, amp: Double, phase: Double)], halfU: Double, halfW: Double,
+                ball: (u: Double, w: Double), cup: (u: Double, w: Double)) {
+        model = .realistic; seed = 0; severity = .medium; tilt = (0, 0); bumps = []; relief = 1
+        self.shapes = shapes; self.outline = outline; self.halfU = halfU; self.halfW = halfW
+        let du = ball.u - cup.u, dw = cup.w - ball.w
+        let d = max((du * du + dw * dw).squareRoot(), 1e-6)
+        holeM = d; holeU = cup.u; holeW = cup.w
+        turn = atan2(du / d, dw / d)
+    }
+
+    /// Realistic model: a putt-frame point (x, z) in the green's own frame (u, w).
+    public func greenPoint(_ x: Double, _ z: Double) -> (u: Double, w: Double) {
+        let l = Self.toLocal(x, z, holeM: holeM, hu: holeU, hw: holeW, turn: turn)
+        return (l.0, l.1)
+    }
+
+    /// Realistic model: a green-frame point (u, w) in the putt frame (x, z).
+    public func puttPoint(_ u: Double, _ w: Double) -> (x: Double, z: Double) {
+        let c = cos(turn), s = sin(turn), du = u - holeU, dw = w - holeW
+        return (c * du + s * dw, -s * du + c * dw + holeM)
     }
 
     public func height(_ x: Double, _ z: Double) -> Double {
@@ -236,15 +270,15 @@ public struct GreenSurface: Equatable {
     public func edgeFraction(_ x: Double, _ z: Double) -> Double {
         guard model == .realistic else { return 0 }
         let l = Self.toLocal(x, z, holeM: holeM, hu: holeU, hw: holeW, turn: turn)
-        return Self.outlineRadius(outline, l.0, l.1)
+        return Self.outlineRadius(outline, l.0, l.1, halfU: halfU, halfW: halfW)
     }
 
     /// Realistic model: distance from (x, z) along world angle `a` (radians from +x toward +z) to the green's edge,
     /// or `beyond` metres past it (the collar). The point must be on the green.
     public func edgeDistance(fromX x: Double, z: Double, angle a: Double, beyond: Double = 0) -> Double {
         let dx = cos(a), dz = sin(a)
-        var lo = 0.0, hi = 2 * (Self.greenHalfW + 3)
-        let target = 1 + beyond / Self.greenHalfW
+        var lo = 0.0, hi = 2 * (max(halfU, halfW) + 3)
+        let target = 1 + beyond / halfW
         for _ in 0..<40 {
             let m = (lo + hi) / 2
             if edgeFraction(x + dx * m, z + dz * m) <= target { lo = m } else { hi = m }
@@ -259,8 +293,9 @@ public struct GreenSurface: Equatable {
         return (hu + c * x - s * zz, hw + s * x + c * zz)
     }
 
-    static func outlineRadius(_ outline: [(k: Int, amp: Double, phase: Double)], _ u: Double, _ w: Double) -> Double {
-        let nu = u / greenHalfU, nw = w / greenHalfW
+    static func outlineRadius(_ outline: [(k: Int, amp: Double, phase: Double)], _ u: Double, _ w: Double,
+                              halfU: Double = greenHalfU, halfW: Double = greenHalfW) -> Double {
+        let nu = u / halfU, nw = w / halfW
         let r = (nu * nu + nw * nw).squareRoot(), th = atan2(nw, nu)
         var wobble = 1.0
         for o in outline { wobble += o.amp * sin(Double(o.k) * th + o.phase) }

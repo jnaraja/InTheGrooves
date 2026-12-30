@@ -1,0 +1,26 @@
+{
+  "id": "practice",
+  "name": "Practice",
+  "holes": [
+    {
+      "id": "practice-1",
+      "name": "Tuning Up",
+      "par": 3,
+      "stimpFt": 11,
+      "start": { "u": 1.0, "w": -4.5 },
+      "cup": { "u": -0.8, "w": 1.2 },
+      "green": {
+        "halfU": 7.0,
+        "halfW": 9.0,
+        "outline": [
+          { "k": 2, "amp": 0.05, "phase": 0.6 },
+          { "k": 3, "amp": 0.04, "phase": 2.1 }
+        ],
+        "shapes": [
+          { "type": "plane", "acrossPct": -1.2, "backPct": 1.5 },
+          { "type": "ridge", "u": 0.6, "w": -1.6, "heightM": 0.05, "lengthM": 3.5, "widthM": 1.1, "angleDeg": 70 }
+        ]
+      }
+    }
+  ]
+}

@@ -746,6 +746,18 @@
   cards (size / fps / frames / MB, missed / drops / skips in green when all 0, Share, Calibrate, trash with a delete
   confirmation instead of swipe); folding Readout test, Status & logs, About. Same controls and behaviour. Live
   camera stats box restyled. Simulator: seen (no camera or clips there); not seen on the phone.
+- 2026-12-29: Course mode milestone C1 (branch feature/course-mode): hole data, scoring and turn logic, GrooveCore
+  only (no app changes). GreenSurface: course init (stored shapes + outline + size, seen from any ball position: ball
+  at the origin, cup straight ahead, so PuttSim, the cup model and the views are unchanged), greenPoint / puttPoint,
+  per-green size (generated greens keep 10 x 13 m), equality now also compares placement and shapes (equal for every
+  generated green, so no change there). CourseHole.swift (CoursePoint, CourseGreen, CourseHole, Course; readable JSON
+  shapes: plane in %, tier and ridge with angles in degrees; Course.bundled loads Courses/*.json, shipped inside the
+  app). CourseRound.swift (1-4 players; Ready gate; each player finishes the hole; order lowest previous score first,
+  ties keep order; max double par; gimme off / N ft; collar 1 ft plays as it lies, farther +1 and replaced 1 ft inside
+  where it left the green; undo until the next player taps Ready or Next hole; standings with shared places; save /
+  load as JSON incl. undo). Sample course practice.json (1 hole, "Tuning Up", 19.6 ft, par 3). CourseTests: 21 tests;
+  full GrooveCore suite 76/76 pass. Phone and GrooveLab builds OK; Simulator: Undulation 2D/3D and Flat unchanged
+  (same demo result). Status: Implemented (rules engine Tested by unit tests; nothing on the phone yet).
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
