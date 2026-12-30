@@ -99,7 +99,10 @@ struct ContentView: View {
                             }
                         }
                     }
-                    .padding(6).background(.black.opacity(0.6)).foregroundStyle(.white).padding(8)
+                    .padding(10)
+                    .background(Groove.bg.opacity(0.8), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Groove.line, lineWidth: 1))
+                    .foregroundStyle(.white).padding(10)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -123,117 +126,11 @@ struct ContentView: View {
                         .transition(.move(edge: .trailing))
                 }
             } else {
-            Form {
-                Button("← Dance Floor") { danceFloor = true }
-                Section("Camera") {
-                    Picker("Lens", selection: $model.deviceID) {
-                        ForEach(model.devices, id: \.uniqueID) { d in Text(d.localizedName).tag(Optional(d.uniqueID)) }
-                    }
-                    Picker("Size", selection: $model.size) {
-                        ForEach(model.sizes, id: \.key) { s in Text(s.label).tag(s.key) }
-                    }
-                    .onChange(of: model.size) { _, _ in model.sizeChanged() }
-                    Picker("Rate", selection: $model.fps) {
-                        ForEach(model.ratesForSize, id: \.self) { r in Text("\(Int(r)) fps").tag(r) }
-                    }
-                    HStack {
-                        Button(model.isRunning ? "Restart camera" : "Start camera") { model.startCamera() }
-                        Spacer()
-                        Button("Stop", role: .destructive) { model.stopCamera() }.disabled(!model.isRunning)
-                    }
-                    .buttonStyle(.borderless)
-                    Toggle("Lock focus & exposure", isOn: $model.lockFocusExposure).disabled(!model.isRunning)
-                    if let u = model.formatListURL {
-                        ShareLink(item: u) { Label("Share format list", systemImage: "list.bullet") }
-                    } else {
-                        Button("Make format list") { model.formatListURL = model.formatReport() }
-                            .disabled(model.devices.isEmpty)
-                    }
-                }
-                .disabled(model.isRecording)
-
-                Section("Test clip") {
-                    TextField("Scene name", text: $model.scene).textInputAutocapitalization(.never).disabled(model.isRecording)
-                    Button(model.isRecording ? "Stop recording" : "Record") {
-                        model.isRecording ? model.stopRecording() : model.startRecording()
-                    }
-                    .disabled(!model.isRunning || model.isFinishing)
-                    .foregroundStyle(model.isRecording ? .red : .accentColor)
-                    Text("Phone temperature: \(model.thermal)").font(.caption).foregroundStyle(.secondary)
-                }
-
-                Section("Putt readout (1'→3')") {
-                    Text(putt.calText).font(.caption)
-                    if let lens = putt.calibrationLens {
-                        Text("Calibrated on: \(lens.name)").font(.caption.bold())
-                            .foregroundStyle(lens.id == model.deviceID ? .green : .red)
-                    }
-                    if !putt.calProgress.isEmpty { Text(putt.calProgress).font(.caption.monospacedDigit()) }
-                    Button("Flip direction") { putt.towardRight.toggle() }
-                    Text("Putt the way the yellow arrow on the preview points. If it points against your putts, tap Flip direction.")
-                        .font(.caption)
-                    .disabled(putt.readoutOn)
-                    Button(putt.readoutOn ? "Stop readout" : "Start readout") {
-                        if putt.readoutOn { putt.stop(camera: model.camera) }
-                        else if let m = putt.start(camera: model.camera, stats: { [weak model] in model?.lastStats }) { model.status = m }
-                    }
-                    .disabled(!model.isRunning || putt.cal == nil || putt.calibrating)
-                    if putt.readoutOn && !putt.readoutText.isEmpty { Text(putt.readoutText).font(.caption2.monospacedDigit()) }
-                    ForEach(putt.putts) { p in
-                        HStack {
-                            Text(p.when, style: .time).font(.caption2)
-                            Spacer()
-                            Text("\(p.timeText)  \(p.speedText)").font(.caption.monospacedDigit())
-                        }
-                    }
-                    if let u = putt.logURL, FileManager.default.fileExists(atPath: u.path) {
-                        ShareLink(item: u) { Label("Share putt log", systemImage: "square.and.arrow.up") }.font(.caption)
-                    }
-                    if let u = putt.calibrationFile, FileManager.default.fileExists(atPath: u.path) {
-                        ShareLink(item: u) { Label("Share calibration", systemImage: "square.and.arrow.up") }.font(.caption)
-                    }
-                }
-
-                Section("Status") {
-                    Text(model.status).font(.caption)
-                    if let u = model.cameraLogURL {
-                        ShareLink(item: u) { Label("Share camera log", systemImage: "square.and.arrow.up") }.font(.caption)
-                    }
-                    ShareLink(items: model.allLogs) { Label("Share all logs (every session)", systemImage: "square.and.arrow.up") }
-                        .font(.caption)
-                }
-
-                Section("Clips (send to the Mac's data/clips)") {
-                    if model.clips.isEmpty { Text("None yet").foregroundStyle(.secondary) }
-                    ForEach(model.clips) { c in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(c.summary.clipID).font(.caption.bold())
-                            Text(String(format: "%dx%d, %.2f fps (set %.0f), %d frames, %d missed, %d camera drops, %d encoder skips, %.0f MB",
-                                        c.summary.width, c.summary.height, c.summary.meanFPS, c.summary.nominalFPS,
-                                        c.summary.framesWritten, c.summary.missedFramesByCount, c.summary.driverDrops,
-                                        c.summary.framesSkippedByWriter, Double(c.summary.fileBytes) / 1e6))
-                                .font(.caption2.monospacedDigit())
-                            HStack {
-                                ShareLink(items: c.files) { Label("Share (AirDrop)", systemImage: "square.and.arrow.up") }
-                                Spacer()
-                                Button("Calibrate from this card clip") { putt.calibrate(from: c) }
-                                    .disabled(putt.calibrating || model.isRecording)
-                            }
-                            .font(.caption).buttonStyle(.borderless)
-                        }
-                        .swipeActions { Button("Delete", role: .destructive) { model.delete(c) } }
-                    }
-                }
-
-                Section("About") {
-                    Text("Card reading uses the AprilTag library (v3.4.5, BSD 2-Clause), APRIL Robotics Laboratory, University of Michigan.")
-                        .font(.caption2).foregroundStyle(.secondary)
-                }
-            }
-            .frame(width: 360)
+            SetupPanel(model: model, putt: putt) { danceFloor = true }
             }
         }
         .ignoresSafeArea(edges: .vertical)
+        .background(Groove.bg.ignoresSafeArea())
         .task {
             model.readoutDiag = { [weak putt] in putt?.diag() ?? ("", "") }
             model.beforeCameraChange = { [weak putt, weak model] in

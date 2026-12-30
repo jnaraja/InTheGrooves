@@ -740,6 +740,12 @@
   putts tiles; hole distance; folding sections Green, View, Sound, Camera (open state remembered); Tracklist as a
   numbered playlist. Same controls and behaviour as before. "Sound Check" button is now "Setup". Simulator-only
   `-panelScroll green|tracklist` for screenshots. Simulator: seen (top, middle, lower); not seen on the phone.
+- 2026-12-28: Setup page (Sound Check) in the same look (SetupView.swift replaces the system form): Camera card
+  (running light, lens / size / rate menus, Start / Restart / Stop, lock chip, format list); Calibration card
+  (status, lens badge green if it matches, 3 numbered steps, clip name, big Record clip button, temperature); Clips as
+  cards (size / fps / frames / MB, missed / drops / skips in green when all 0, Share, Calibrate, trash with a delete
+  confirmation instead of swipe); folding Readout test, Status & logs, About. Same controls and behaviour. Live
+  camera stats box restyled. Simulator: seen (no camera or clips there); not seen on the phone.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
