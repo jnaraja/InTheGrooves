@@ -825,6 +825,9 @@
   white edge, two amber tee markers, facing the cup); Next up card says "From the tee · X ft to the cup". Simulator:
   2-player practice hole (tee pad, pink ball, no resets, hand-offs, round card); Undulation outside courses still
   auto-replays, no tee pad. GrooveCore 81/81; phone build OK. Status: Implemented (Simulator); phone not run.
+- 2026-12-30: iPhone app signing team changed to CG5PQ9NLKW; app ID io.inthegrooves.soundcheck is registered to the
+  old team, so the app ID is now io.inthegrooves.grooves. The phone installs it as a new app: no clips, calibration or
+  logs carried over (still in the old app until it is deleted).
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

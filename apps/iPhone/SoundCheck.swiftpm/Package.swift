@@ -16,7 +16,7 @@ let package = Package(
         .iOSApplication(
             name: "In the Grooves",
             targets: ["AppModule"],
-            bundleIdentifier: "io.inthegrooves.soundcheck",
+            bundleIdentifier: "io.inthegrooves.grooves",
             teamIdentifier: "CG5PQ9NLKW",
             displayVersion: "0.1",
             bundleVersion: "1",
