@@ -17,7 +17,7 @@ let package = Package(
             name: "In the Grooves",
             targets: ["AppModule"],
             bundleIdentifier: "io.inthegrooves.soundcheck",
-            teamIdentifier: "PT7TU557RK",
+            teamIdentifier: "CG5PQ9NLKW",
             displayVersion: "0.1",
             bundleVersion: "1",
             appIcon: .asset("AppIcon"),
