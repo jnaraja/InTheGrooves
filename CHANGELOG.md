@@ -718,6 +718,14 @@
   Fix: each sound restarts the engine if it is stopped, and route-change / interruption / reset notifications restart
   it early. New "Test sound" button (Dance Floor, beside Sounds): plays the ping and a chord and shows where the
   sound went (speaker or Bluetooth device name) or why it would not start. Status: Implemented (phone build only).
+- 2026-12-28: Disco ball in place of the flag (Jonathan), all greens (3D, 2D Undulation, Flat). 3D: mirror-tile ball
+  (metal, flat facets) turning on the flagstick; the stick is now ~4 ft (1.15 m) instead of 7 ft so the ball is in view
+  from the golfer's eye (a 7 ft top is above the picture). Made-putt replay is now a disco party (4.0 s, was 2.8): the
+  ball comes down the stick to hang over the cup, the green around the cup turns into 1 ft dance-floor tiles flashing
+  in four groups on a 0.3 s beat, coloured light spots turn around the cup with faint beams from the ball, the sun
+  dims; the Groove Drop notes, rings and title play on top. Display only (the putt, its scoring and the cup model are
+  unchanged). Simulator: seen in 3D and 2D (demo putt, severe seed 10, 14 ft); clips 10/11 in the social folder
+  (simulated demo putts). Not seen on the phone; render fps during the party not measured. Status: Implemented.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

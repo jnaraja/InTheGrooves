@@ -244,7 +244,17 @@ final class PuttLabModel: ObservableObject {
     private var replayCount = 0
     static let replayDelayS = 1.0
     /// Holed replays: the "Groove Drop" celebration at the cup (zoom in, rings, notes) lasts this long after the drop.
-    static let celebrationS = 2.8
+    static let celebrationS = 4.0
+    /// The disco party after a made putt, at `e` s after the ball reaches the cup: 0...1 (fades in, holds, fades out).
+    static func partyLevel(_ e: Double) -> Double {
+        func smooth(_ u: Double) -> Double { let c = min(max(u, 0), 1); return c * c * (3 - 2 * c) }
+        return smooth(e / 0.35) * (1 - smooth((e - (celebrationS - 0.7)) / 0.7))
+    }
+    /// How far the disco ball has come down the flagstick toward the cup (0 at the top, 1 hanging over the cup).
+    static func discoLower(_ e: Double) -> Double {
+        func smooth(_ u: Double) -> Double { let c = min(max(u, 0), 1); return c * c * (3 - 2 * c) }
+        return smooth(e / 0.8) * (1 - smooth((e - (celebrationS - 0.9)) / 0.8))
+    }
     /// Replay time (s from its start) when it ends.
     static func replayEndS(_ vp: VirtualPutt) -> Double {
         vp.holed ? vp.duration + GreenRoll.dropS + celebrationS : vp.duration + 2.5

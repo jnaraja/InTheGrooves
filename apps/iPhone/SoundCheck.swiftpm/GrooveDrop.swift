@@ -7,11 +7,14 @@ struct GrooveDrop: View {
     let start: Date
     let at: CGPoint          // the cup on screen
     let scale: Double        // grows the drawing with the zoom (1 = normal)
+    /// Where the title goes, in points from the cup (before `scale`); nil: above the cup, below it if the cup is high.
+    var titleDY: Double? = nil
 
     static let notes = ["♪", "♫", "♬", "♩", "♪", "♫"]
     static let colors: [Color] = [.yellow, .pink, .cyan, .mint, .orange, .purple]
 
     /// Fixed "random" numbers so every replay of the same putt looks the same.
+    static func rand(_ i: Int, _ k: Int) -> Double { r(i, k) }
     private static func r(_ i: Int, _ k: Int) -> Double {
         let x = sin(Double(i * 127 + k * 311) * 12.9898) * 43758.5453
         return x - floor(x)
@@ -62,7 +65,7 @@ struct GrooveDrop: View {
                     c.opacity = max(0, min(1, (PuttLabModel.celebrationS - e) / 0.5))
                     // Above the cup, or below it when the cup is high on screen (under the replay banner).
                     let above = at.y - 95 * s
-                    c.translateBy(x: at.x, y: above > 150 ? above : at.y + 80 * s)
+                    c.translateBy(x: at.x, y: titleDY.map { at.y + $0 * s } ?? (above > 150 ? above : at.y + 80 * s))
                     c.scaleBy(x: k, y: k)
                     let title = Text("IN THE GROOVE!").font(.system(size: 34, weight: .black, design: .rounded))
                     c.draw(title.foregroundStyle(.black.opacity(0.35)), at: CGPoint(x: 2, y: 3))
@@ -72,5 +75,57 @@ struct GrooveDrop: View {
             }
         }
         .allowsHitTesting(false)
+    }
+}
+
+/// The disco ball that stands in for the flag (2026-12-28, Jonathan: "turn the flag into a disco ball"), drawn in 2D:
+/// mirror tiles on a sphere, lit from the upper left, a few tiles catching the light, turning with `spin` (radians).
+enum DiscoBall {
+    static let partyColors: [Color] = [Color(red: 1, green: 0.2, blue: 0.75), Color(red: 0.2, green: 0.9, blue: 1),
+                                       Color(red: 1, green: 0.85, blue: 0.2), Color(red: 0.65, green: 0.35, blue: 1),
+                                       Color(red: 1, green: 0.5, blue: 0.15), Color(red: 0.4, green: 1, blue: 0.45)]
+
+    static func draw(_ ctx: inout GraphicsContext, at c: CGPoint, r: Double, spin: Double, party: Double = 0) {
+        guard r > 1 else { return }
+        ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)),
+                 with: .radialGradient(Gradient(colors: [Color(white: 0.42), Color(white: 0.16)]),
+                                       center: CGPoint(x: c.x - r * 0.3, y: c.y - r * 0.35), startRadius: 0, endRadius: r * 1.2))
+        let ln = (0.25 + 0.36 + 0.64).squareRoot(), lx = -0.5 / ln, ly = 0.6 / ln, lz = 0.8 / ln
+        let bands = r < 8 ? 5 : 9
+        for j in 0..<bands {
+            let la0 = -Double.pi / 2 + Double.pi * Double(j) / Double(bands), la1 = la0 + Double.pi / Double(bands)
+            let lm = (la0 + la1) / 2, n = max(6, Int((Double(bands) * 4 * cos(lm)).rounded()))
+            for i in 0..<n {
+                let w = 2 * Double.pi / Double(n)
+                let lo0 = spin + Double(i) * w, lo1 = lo0 + w, lom = (lo0 + lo1) / 2
+                let nz = cos(lm) * cos(lom)
+                guard nz > 0.05 else { continue }
+                func pt(_ la: Double, _ lo: Double) -> CGPoint {
+                    let x = r * cos(la) * sin(lo), y = -r * sin(la), cx = r * cos(lm) * sin(lom), cy = -r * sin(lm)
+                    return CGPoint(x: c.x + cx + (x - cx) * 0.84, y: c.y + cy + (y - cy) * 0.84)
+                }
+                var q = Path()
+                q.move(to: pt(la0, lo0)); q.addLine(to: pt(la0, lo1)); q.addLine(to: pt(la1, lo1)); q.addLine(to: pt(la1, lo0))
+                q.closeSubpath()
+                let nx = cos(lm) * sin(lom), ny = sin(lm)
+                let d = max(0, nx * lx + ny * ly + nz * lz)
+                let h = hash(j, i)
+                var col = Color(white: min(1, 0.35 + 0.5 * d + 0.25 * (h - 0.5)))
+                if pow(d, 8) > 0.6 || h > 0.93 { col = .white }                        // tiles catching the light
+                if party > 0, hash(j, i + 97) > 0.8 { col = partyColors[(i + j) % partyColors.count] }
+                ctx.fill(q, with: .color(col))
+            }
+        }
+        // Glint: a small four-point star on the lit side.
+        let g = CGPoint(x: c.x - r * 0.38, y: c.y - r * 0.42), gs = r * (0.55 + 0.25 * sin(spin * 5))
+        var star = Path()
+        star.move(to: CGPoint(x: g.x - gs, y: g.y)); star.addLine(to: CGPoint(x: g.x + gs, y: g.y))
+        star.move(to: CGPoint(x: g.x, y: g.y - gs)); star.addLine(to: CGPoint(x: g.x, y: g.y + gs))
+        ctx.stroke(star, with: .color(.white.opacity(0.9)), lineWidth: max(1, r * 0.08))
+    }
+
+    private static func hash(_ i: Int, _ j: Int) -> Double {
+        let x = sin(Double(i * 113 + j * 271) * 12.9898) * 43758.5453
+        return x - floor(x)
     }
 }

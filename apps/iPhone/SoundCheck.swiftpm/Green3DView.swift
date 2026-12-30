@@ -33,6 +33,7 @@ struct Green3DView: View {
             } update: { _ in
                 scene.ballAt = ballAt
                 scene.zoomAt = zoomAt
+                scene.partyStart = celebrationStart
                 scene.dotsAt = dotsAt
                 scene.showDots = showDots
                 scene.configure(.init(surface: surface, targetFt: targetFt, showMap: showMap, boost: boost))
@@ -45,7 +46,7 @@ struct Green3DView: View {
                 if let start = celebrationStart {
                     TimelineView(.animation) { tl in
                         if let h = scene.holeOnScreen(size: geo.size) {
-                            GrooveDrop(start: start, at: h, scale: 1 + 0.4 * zoomAt(tl.date))
+                            GrooveDrop(start: start, at: h, scale: 1 + 0.4 * zoomAt(tl.date), titleDY: -45)
                         }
                     }
                     .allowsHitTesting(false)
@@ -68,6 +69,8 @@ final class Green3DScene {
     var subscription: EventSubscription?
     var ballAt: ((Date) -> (x: Double, z: Double, drop: Double))?
     var zoomAt: ((Date) -> Double)?
+    /// Made-putt replay: when the ball reached the cup (the disco party runs from here), nil otherwise.
+    var partyStart: Date?
     var dotsAt: ((Date) -> [FlowDots.Dot])?
     var showDots = true
 
@@ -76,7 +79,13 @@ final class Green3DScene {
     private let sun = DirectionalLight()
     private var ball = ModelEntity()
     private var dotPool: [ModelEntity] = []
-    private var flag: Entity?
+    private var disco: Entity?                     // the disco ball on the flagstick (in place of the flag)
+    private var discoTopY: Float = 0, holeY: Float = 0, cupZ: Float = 0, discoSpin: Float = 0
+    private var floorTiles: [ModelEntity] = []      // dance floor: four groups of tiles that flash in turn
+    private let party = Entity()                    // spots and beams (built once; placed each frame)
+    private var spots: [ModelEntity] = [], beams: [ModelEntity] = []
+    private var partyMats: [UnlitMaterial] = []
+    private var lastBeat = -1
     private var config: Config?
     private var aimRad = 0.0, aimBuilt: (Double, Config)?
     private var camEye: SIMD3<Float>?, camLook: SIMD3<Float>?
@@ -133,6 +142,27 @@ final class Green3DScene {
             d.isEnabled = false
             root.addChild(d); dotPool.append(d)
         }
+        // Disco party (made-putt replay): coloured light spots on the green and faint beams from the disco ball.
+        partyMats = DiscoBall.partyColors.map { c in
+            var m = UnlitMaterial(color: UIColor(c)); m.blending = .transparent(opacity: 0.8); return m
+        }
+        var spotWhite = UnlitMaterial(color: .white); spotWhite.blending = .transparent(opacity: 0.85)
+        var beamMat = UnlitMaterial(color: .white); beamMat.blending = .transparent(opacity: 0.12)
+        let beamMesh = MeshResource.generateCylinder(height: 1, radius: 0.004)
+        for i in 0..<40 {
+            let d = Float(0.035 + 0.03 * GrooveDrop.rand(i, 4))
+            let e = ModelEntity(mesh: .generatePlane(width: d * 2, depth: d * 2, cornerRadius: d),
+                                materials: [i % 3 == 0 ? spotWhite : partyMats[i % partyMats.count]])
+            e.components.set(DynamicLightShadowComponent(castsShadow: false))
+            party.addChild(e); spots.append(e)
+            if i % 3 == 0 {
+                let b = ModelEntity(mesh: beamMesh, materials: [beamMat])
+                b.components.set(DynamicLightShadowComponent(castsShadow: false))
+                party.addChild(b); beams.append(b)
+            }
+        }
+        party.isEnabled = false
+        root.addChild(party)
     }
 
     // MARK: building
@@ -275,40 +305,64 @@ final class Green3DScene {
         var dm = PhysicallyBasedMaterial(); dm.baseColor = .init(tint: .init(white: 0.08, alpha: 1)); dm.roughness = 1.0
         add(bottom, material: dm)
 
-        // Flagstick: 7 ft, standing in the cup; flag near the top.
-        let stickH: Float = 2.134 + Float(depth)
+        // Flagstick standing in the cup, the disco ball on top. Shorter than a real 7 ft stick (about 4 ft, like the 2D
+        // drawing) so the ball is in view from the golfer's eye: a real stick's top is above the picture.
+        let stickH: Float = 1.15 + Float(depth)
         var sm = PhysicallyBasedMaterial(); sm.baseColor = .init(tint: .init(white: 0.97, alpha: 1)); sm.roughness = 0.35
         let stick = ModelEntity(mesh: .generateCylinder(height: stickH, radius: 0.0064), materials: [sm])
         stick.position = SIMD3(0, Float(hc - depth) + stickH / 2, Float(-cz))
         lit(stick); ground.addChild(stick)
-        let pivot = Entity()
-        pivot.position = SIMD3(0, Float(hc - depth) + stickH - 0.02, Float(-cz))
-        var cloth = GreenMesh()
-        let fw = 0.5, fh = 0.34, cols = 16, rows = 8
-        for j in 0...rows {
-            for i in 0...cols {
-                let u = Double(i) / Double(cols), v = Double(j) / Double(rows)
-                let wave = 0.03 * u * sin(u * 7 + v * 1.5)
-                cloth.positions.append(SIMD3(Float(u * fw), Float(-v * fh - u * 0.04), Float(wave)))
-                cloth.normals.append(SIMD3(0, 0, 1)); cloth.uvs.append(SIMD2(Float(u), Float(v)))
+        // Disco ball on top (Jonathan, 2026-12-28: in place of the flag): mirror tiles on a dark core, turning.
+        holeY = Float(hc); cupZ = Float(-cz); discoTopY = Float(hc - depth) + stickH + Float(Self.discoR) * 0.7
+        let ball = Entity()
+        var mirror = PhysicallyBasedMaterial()
+        mirror.baseColor = .init(tint: .init(white: 0.92, alpha: 1)); mirror.metallic = 1.0; mirror.roughness = 0.06
+        if let mesh = try? MeshResource.generate(from: [Self.descriptor(Self.discoMesh(radius: Self.discoR))]) {
+            let e = ModelEntity(mesh: mesh, materials: [mirror]); lit(e); ball.addChild(e)
+        }
+        var core = PhysicallyBasedMaterial(); core.baseColor = .init(tint: .init(white: 0.12, alpha: 1)); core.roughness = 0.8
+        let coreE = ModelEntity(mesh: .generateSphere(radius: Float(Self.discoR) * 0.95), materials: [core])
+        lit(coreE); ball.addChild(coreE)
+        ball.position = SIMD3(0, discoTopY, cupZ)
+        ground.addChild(ball)
+        disco = ball
+        // Dance floor: 1 ft tiles draped on the green out to ~1.9 m around the cup (the cup in the middle of the
+        // centre tile, which is left out), in four groups that light up in turn. Hidden until a made-putt replay.
+        floorTiles = []
+        let tile = Self.ft, gap = 0.012
+        var groups = [GreenMesh](repeating: GreenMesh(), count: 4)
+        for j in -6...6 {
+            for i in -6...6 where !(i == 0 && j == 0) {
+                let xc = Double(i) * tile, zc = cz + Double(j) * tile
+                guard (xc * xc + (zc - cz) * (zc - cz)).squareRoot() <= 1.9 else { continue }
+                let g = ((i % 4) + 4 + (j * 3 % 4) + 4) % 4
+                var m = groups[g]
+                let base = UInt32(m.positions.count), n = 3
+                for v in 0...n {
+                    for u in 0...n {
+                        let x = xc + (Double(u) / Double(n) - 0.5) * (tile - 2 * gap)
+                        let z = zc + (Double(v) / Double(n) - 0.5) * (tile - 2 * gap)
+                        m.positions.append(SIMD3(Float(x), Float(s.height(x, z) * b + 0.004), Float(-z)))
+                        m.normals.append(SIMD3(0, 1, 0)); m.uvs.append(.zero)
+                    }
+                }
+                let row = UInt32(n + 1)
+                for v in 0..<UInt32(n) {
+                    for u in 0..<UInt32(n) {
+                        let p = base + v * row + u, q = p + 1, r2 = p + row, s2 = r2 + 1
+                        m.indices += [p, q, r2, q, s2, r2, p, r2, q, q, r2, s2]
+                    }
+                }
+                groups[g] = m
             }
         }
-        let rw = UInt32(cols + 1)
-        for j in 0..<UInt32(rows) {
-            for i in 0..<UInt32(cols) {
-                let p = j * rw + i, q = p + 1, r2 = p + rw, s2 = r2 + 1
-                cloth.indices += [p, r2, q, q, r2, s2, p, q, r2, q, s2, r2]   // both sides
-            }
+        for m in groups {
+            guard let res = try? MeshResource.generate(from: [Self.descriptor(m)]) else { continue }
+            let e = ModelEntity(mesh: res, materials: [partyMats.first ?? UnlitMaterial(color: .magenta)])
+            e.components.set(DynamicLightShadowComponent(castsShadow: false))
+            e.isEnabled = false
+            ground.addChild(e); floorTiles.append(e)
         }
-        var fm = PhysicallyBasedMaterial()
-        fm.baseColor = .init(tint: UIColor(red: 1.0, green: 0.80, blue: 0.08, alpha: 1)); fm.roughness = 0.7
-        if let mesh = try? MeshResource.generate(from: [Self.descriptor(cloth)]) {
-            let e = ModelEntity(mesh: mesh, materials: [fm])
-            e.position = SIMD3(0.006, 0, 0)
-            lit(e); pivot.addChild(e)
-        }
-        ground.addChild(pivot)
-        flag = pivot
     }
 
     /// Trees well beyond the green, on the same ground: crowns made of many leaf clumps, a few shades of green.
@@ -372,7 +426,7 @@ final class Green3DScene {
         ball.isEnabled = bp.drop < 1
 
         // Crouched golfer's eye about 1 m up, 2 m behind the ball, along the aim. While the ball rolls the camera moves
-        // half as far as the ball and keeps looking at it, so the ball, the hole and the flag stay in view.
+        // half as far as the ball and keeps looking at it, so the ball, the hole and the flagstick stay in view.
         let dx = sin(aimRad), dz = cos(aimRad), target = c.targetFt * ft
         let moving = bx * bx + bz * bz > 1e-6
         let back = 2.0
@@ -388,9 +442,10 @@ final class Green3DScene {
         if zoom > 0.001 {
             // The hole is straight ahead at (0, target); the ball comes from the start, so stand on that line.
             let hx = 0.0, hz = target, hy = Float(s.height(hx, hz) * b)
-            let zx = hx + 0.18, zz = hz - 0.75
-            let zEye = SIMD3(Float(zx), max(Float(s.height(zx, zz) * b), hy) + 0.38, Float(-zz))
-            let zLook = SIMD3(Float(hx), hy + 0.01, Float(-hz))
+            let lower = Float(partyStart.map { PuttLabModel.discoLower(now.timeIntervalSince($0)) } ?? 0)
+            let zx = hx + 0.18, zz = hz - 0.75 - 0.45 * Double(lower)   // back a little to see the ball come down
+            let zEye = SIMD3(Float(zx), max(Float(s.height(zx, zz) * b), hy) + 0.38 + 0.06 * lower, Float(-zz))
+            let zLook = SIMD3(Float(hx), hy + 0.01 + 0.22 * lower, Float(-hz))
             camera.look(at: camLook! + (zLook - camLook!) * zoom, from: camEye! + (zEye - camEye!) * zoom, relativeTo: nil)
         } else {
             camera.look(at: camLook!, from: camEye!, relativeTo: nil)
@@ -406,7 +461,78 @@ final class Green3DScene {
             e.position = SIMD3(Float(x), Float(s.height(x, z) * b + 0.007), Float(-z))
             e.scale = SIMD3(repeating: Float(fade))
         }
-        flag?.orientation = simd_quatf(angle: Float(0.35 + 0.12 * sin(t * 1.3) + 0.05 * sin(t * 3.1)), axis: SIMD3(0, 1, 0))
+        framePart(c, now: now, dt: dt)
+    }
+
+    static let discoR = 0.14            // m: bigger than a real one, to read from the golfer's view
+
+    /// The disco ball (always turning) and, after a made putt, the party: ball down the stick over the cup, flashing
+    /// floor tiles, turning light spots and beams, the sun dimmed.
+    private func framePart(_ c: Config, now: Date, dt: Double) {
+        let e = partyStart.map { now.timeIntervalSince($0) } ?? -1
+        let level = e >= 0 ? Float(PuttLabModel.partyLevel(e)) : 0, lower = e >= 0 ? Float(PuttLabModel.discoLower(e)) : 0
+        discoSpin += Float(dt) * (0.6 + 2.4 * level)
+        let ballY = discoTopY + (holeY + 0.36 - discoTopY) * lower
+        disco?.position = SIMD3(0, ballY, cupZ)
+        disco?.orientation = simd_quatf(angle: discoSpin, axis: SIMD3(0, 1, 0))
+        sun.light.intensity = 4200 * (1 - 0.6 * level)
+        let on = level > 0.01
+        party.isEnabled = on
+        guard on else {
+            if lastBeat != -1 { floorTiles.forEach { $0.isEnabled = false }; lastBeat = -1 }
+            return
+        }
+        party.components.set(OpacityComponent(opacity: level))
+        let beat = Int(max(e, 0) / 0.3)
+        if beat != lastBeat {
+            lastBeat = beat
+            for (g, tileGroup) in floorTiles.enumerated() {
+                tileGroup.isEnabled = (g + beat) % 4 != 0
+                tileGroup.model?.materials = [partyMats[(g * 2 + beat) % partyMats.count]]
+            }
+        }
+        for tileGroup in floorTiles { tileGroup.components.set(OpacityComponent(opacity: 0.7 * level)) }
+        let s = c.surface, b = c.boost, hz = Double(-cupZ)
+        let from = SIMD3<Float>(0, ballY, cupZ)
+        var k = 0
+        for (i, spot) in spots.enumerated() {
+            let r = 0.2 + 1.6 * GrooveDrop.rand(i, 1)
+            let a = GrooveDrop.rand(i, 2) * 2 * .pi + Double(discoSpin) * (0.5 + 0.3 * GrooveDrop.rand(i, 3))
+            let x = r * cos(a), z = hz + r * sin(a)
+            let p = SIMD3(Float(x), Float(s.height(x, z) * b + 0.006), Float(-z))
+            spot.position = p
+            if i % 3 == 0, k < beams.count {
+                let d = p - from, len = simd_length(d)
+                beams[k].position = from + d / 2
+                beams[k].scale = SIMD3(1, len, 1)
+                beams[k].orientation = simd_quatf(from: SIMD3(0, 1, 0), to: d / max(len, 1e-4))
+                k += 1
+            }
+        }
+    }
+
+    /// A disco ball's mirror tiles: latitude bands of flat square-ish facets with small gaps (flat normals, so each
+    /// tile catches the light on its own).
+    static func discoMesh(radius R: Double) -> GreenMesh {
+        var m = GreenMesh()
+        let bands = 14
+        for j in 0..<bands {
+            let la0 = -Double.pi / 2 + Double.pi * Double(j) / Double(bands), la1 = la0 + Double.pi / Double(bands)
+            let lm = (la0 + la1) / 2, n = max(6, Int((Double(bands) * 2 * cos(lm)).rounded()))
+            for i in 0..<n {
+                let w = 2 * Double.pi / Double(n), lo0 = Double(i) * w, lo1 = lo0 + w, lom = lo0 + w / 2
+                func dir(_ la: Double, _ lo: Double) -> SIMD3<Double> { SIMD3(cos(la) * cos(lo), sin(la), cos(la) * sin(lo)) }
+                let c = dir(lm, lom) * R
+                let nrm = SIMD3<Float>(simd_normalize(dir(lm, lom)))
+                let base = UInt32(m.positions.count)
+                for (la, lo) in [(la0, lo0), (la0, lo1), (la1, lo1), (la1, lo0)] {
+                    let p = c + (dir(la, lo) * R - c) * 0.86
+                    m.positions.append(SIMD3<Float>(p)); m.normals.append(nrm); m.uvs.append(.zero)
+                }
+                m.indices += [base, base + 1, base + 2, base, base + 2, base + 3, base, base + 2, base + 1, base, base + 3, base + 2]
+            }
+        }
+        return m
     }
 
     /// The cup's centre on screen (points), nil if behind the camera.
