@@ -712,6 +712,12 @@
   Pitch chord if Sounds on), 2.8 s, then back out. Camera view: ball spotlight (BallSpot; dims all but a circle
   around the ball, ring green when set and ready, white otherwise; display link at 30 Hz, no SwiftUI refresh).
   Simulator: zoom and Groove Drop seen in 2D and 3D; spotlight not seen (needs the camera).
+- 2026-12-28: No sound reported on the phone (Jonathan). Found in the code: the sound engine started once and was
+  never restarted; iOS stops it on an audio route change (Bluetooth glasses or headphones connecting), a call, Siri
+  or another app taking the audio, and every later sound was then silent. Likely cause, not confirmed on the phone.
+  Fix: each sound restarts the engine if it is stopped, and route-change / interruption / reset notifications restart
+  it early. New "Test sound" button (Dance Floor, beside Sounds): plays the ping and a chord and shows where the
+  sound went (speaker or Bluetooth device name) or why it would not start. Status: Implemented (phone build only).
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
@@ -1256,9 +1262,3 @@
 - soundcheck: missed frames now counted from span vs frames received; the old per-interval count reported a false
   "1 missed" when a 25 ms interval was followed by an 8 ms one. Rechecked on the three runs above: 0 missed.
 - Added repository skeleton: README, changelog, .gitignore, clip manifest header.
-- 2026-12-28: No sound reported on the phone (Jonathan). Found in the code: the sound engine started once and was
-  never restarted; iOS stops it on an audio route change (Bluetooth glasses or headphones connecting), a call, Siri
-  or another app taking the audio, and every later sound was then silent. Likely cause, not confirmed on the phone.
-  Fix: each sound restarts the engine if it is stopped, and route-change / interruption / reset notifications restart
-  it early. New "Test sound" button (Dance Floor, beside Sounds): plays the ping and a chord and shows where the
-  sound went (speaker or Bluetooth device name) or why it would not start. Status: Implemented (phone build only).
