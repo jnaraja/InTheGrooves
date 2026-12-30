@@ -733,6 +733,13 @@
   on both faces of a dark cloth, catching the light as it swings; 2D and Flat: twinkling sequin grid). After a made
   putt the flag drops down the stick, twirls and shrinks while the disco ball grows in its place (GrooveDrop
   discoMorph), and turns back into the flag before rising at the end. Simulator: seen in 3D and 2D; clips 10/11 redone.
+- 2026-12-28: Dance Floor panel redesign (Jonathan: "modern looking that fits our theme and easy to use"). New
+  GrooveTheme.swift (dark club panel, the yellow-orange-pink groove gradient, tier colours; cards, chips, segments,
+  -/+ steppers, stat tiles, MEASURED / ESTIMATED / SIMULATED tags). Order: status light + big Start putting / Stop;
+  last putt (tier badge, big number, tags; demo putts tagged "demo, not measured" instead of measured); score / groove /
+  putts tiles; hole distance; folding sections Green, View, Sound, Camera (open state remembered); Tracklist as a
+  numbered playlist. Same controls and behaviour as before. "Sound Check" button is now "Setup". Simulator-only
+  `-panelScroll green|tracklist` for screenshots. Simulator: seen (top, middle, lower); not seen on the phone.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
