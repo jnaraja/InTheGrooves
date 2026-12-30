@@ -14,6 +14,9 @@ struct Green3DView: View {
     let showDots: Bool
     /// The ball's colour on screen (course: the player's colour; real balls are white).
     var ballTint: UIColor = UIColor(white: 0.96, alpha: 1)
+    /// Course: the other players' balls and the hole's tee pad.
+    var otherBalls: [Green3DScene.Marker] = []
+    var teePad: Green3DScene.TeePad? = nil
     let boost: Double
     let ballAt: (Date) -> (x: Double, z: Double, drop: Double)   // ft
     let dotsAt: (Date) -> [FlowDots.Dot]                          // ft
@@ -41,7 +44,8 @@ struct Green3DView: View {
                 scene.viewSize = geo.size
                 scene.dotsAt = dotsAt
                 scene.showDots = showDots
-                scene.configure(.init(surface: surface, targetFt: targetFt, showMap: showMap, boost: boost))
+                scene.configure(.init(surface: surface, targetFt: targetFt, showMap: showMap, boost: boost, tee: teePad))
+                scene.setMarkers(otherBalls)
                 scene.setAim(aimRad)
                 scene.setBallTint(ballTint)
             }
@@ -70,7 +74,11 @@ struct Green3DView: View {
 /// Everything in the 3D scene. Rebuilds the ground only when the green, hole, map or contour setting changes.
 @MainActor
 final class Green3DScene {
-    struct Config: Equatable { var surface: GreenSurface, targetFt: Double, showMap: Bool, boost: Double }
+    struct Config: Equatable { var surface: GreenSurface, targetFt: Double, showMap: Bool, boost: Double, tee: TeePad? = nil }
+    /// Another player's ball on the green (course), metres in the putt frame.
+    struct Marker: Equatable { var x: Double, z: Double, color: UIColor }
+    /// The hole's tee pad (course), metres in the putt frame; heading: the way it faces (radians from +z toward +x).
+    struct TeePad: Equatable { var x: Double, z: Double, heading: Double }
 
     static let ballR = 0.021335          // m (1.68 in ball)
     static let fovY: Float = 42          // degrees, vertical
@@ -231,6 +239,70 @@ final class Green3DScene {
         camEye = nil
     }
 
+    /// Course: the other players' balls (a small pool, tinted, sitting on the green).
+    private var markerPool: [ModelEntity] = []
+    private var markers: [Marker] = []
+    func setMarkers(_ m: [Marker]) {
+        guard m != markers, let c = config else { return }
+        markers = m
+        while markerPool.count < m.count {
+            var mat = ballMat; mat.baseColor = .init(tint: .white)
+            let e = ModelEntity(mesh: .generateSphere(radius: Float(Self.ballR)), materials: [mat])
+            lit(e); root.addChild(e); markerPool.append(e)
+        }
+        for (i, e) in markerPool.enumerated() {
+            guard i < m.count else { e.isEnabled = false; continue }
+            var mat = ballMat; mat.baseColor = .init(tint: m[i].color)
+            e.model?.materials = [mat]
+            e.position = SIMD3(Float(m[i].x), Float(c.surface.height(m[i].x, m[i].z) * c.boost + Self.ballR), Float(-m[i].z))
+            e.isEnabled = true
+        }
+    }
+
+    /// Course tee pad: a dark turf mat (1.2 x 0.8 m) lying on the green at the hole's start, facing the cup, with a
+    /// white edge and two tee markers. Display only; the first putt starts in its middle.
+    private func buildTeePad(_ t: TeePad, _ s: GreenSurface, _ b: Double) {
+        let halfW = 0.6, halfD = 0.4, ch = cos(t.heading), sh = sin(t.heading)
+        func world(_ a: Double, _ f: Double) -> (Double, Double) { (t.x + a * ch + f * sh, t.z - a * sh + f * ch) }
+        var mat = GreenMesh(), edge = GreenMesh()
+        let n = 8
+        for j in 0...n {
+            for i in 0...n {
+                let (x, z) = world(-halfW + 2 * halfW * Double(i) / Double(n), -halfD + 2 * halfD * Double(j) / Double(n))
+                mat.positions.append(SIMD3(Float(x), Float(s.height(x, z) * b + 0.003), Float(-z)))
+                mat.normals.append(SIMD3(0, 1, 0)); mat.uvs.append(SIMD2(Float(x), Float(z)))
+            }
+        }
+        let row = UInt32(n + 1)
+        for j in 0..<UInt32(n) {
+            for i in 0..<UInt32(n) {
+                let p = j * row + i, q = p + 1, r2 = p + row, s2 = r2 + 1
+                mat.indices += [p, q, r2, q, s2, r2, p, r2, q, q, r2, s2]
+            }
+        }
+        let corners = [(-halfW, -halfD), (halfW, -halfD), (halfW, halfD), (-halfW, halfD), (-halfW, -halfD)]
+        var pts: [(Double, Double)] = []
+        for k in 0..<4 {
+            for u in stride(from: 0.0, through: 1.0, by: 0.05) {
+                let a = corners[k].0 + (corners[k + 1].0 - corners[k].0) * u, f = corners[k].1 + (corners[k + 1].1 - corners[k].1) * u
+                pts.append(world(a, f))
+            }
+        }
+        edge.append(GreenMesh.ribbon(surface: s, boost: b, points: pts, width: 0.02, lift: 0.0045))
+        var turf = PhysicallyBasedMaterial(); turf.baseColor = .init(tint: UIColor(red: 0.09, green: 0.33, blue: 0.14, alpha: 1))
+        turf.roughness = 0.95; turf.metallic = 0.0
+        add(mat, material: turf)
+        if let e = overlay(edge, color: .white, opacity: 0.85) { ground.addChild(e) }
+        // Two tee markers at the front corners (toward the cup).
+        var marker = PhysicallyBasedMaterial(); marker.baseColor = .init(tint: SaturdayFloor.amber); marker.roughness = 0.4
+        for a in [-halfW + 0.08, halfW - 0.08] {
+            let (x, z) = world(a, halfD - 0.08)
+            let e = ModelEntity(mesh: .generateSphere(radius: 0.035), materials: [marker])
+            e.position = SIMD3(Float(x), Float(s.height(x, z) * b + 0.035), Float(-z))
+            lit(e); ground.addChild(e)
+        }
+    }
+
     func setBallTint(_ c: UIColor) {
         guard c != ballTint else { return }
         ballTint = c
@@ -330,6 +402,7 @@ final class Green3DScene {
         if let e = overlay(rings, color: .white, opacity: 0.5) { ground.addChild(e); holeRings = e }
 
         buildCupAndFlag(s, b, cz)
+        if let tee = c.tee { buildTeePad(tee, s, b) }
         buildTrees(s, b, cz)
     }
 

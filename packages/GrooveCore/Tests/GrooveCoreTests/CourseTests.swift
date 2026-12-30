@@ -286,20 +286,53 @@ final class CourseTests: XCTestCase {
         XCTAssertEqual(r.score(player: 0, hole: 0), 3, "two putts + one penalty")
     }
 
-    func testEachPlayerFinishesTheHoleBeforeTheNext() throws {
+    /// Turn rule (2026-12-29): everyone from the tee in order, then the farthest ball; the same player keeps putting
+    /// without Ready while still the farthest; each hole after the first starts with the lowest score.
+    func testTeeFirstThenFarthest() throws {
         var r = try CourseRound(course: course(2), players: players(3))
         XCTAssertEqual(r.order, [0, 1, 2])
-        r.ready(); r.putt(miss(r.hole)); XCTAssertEqual(r.step, .putting(player: 0), "still player 0's turn")
-        r.putt(miss(r.hole)); r.putt(miss(r.hole)); r.putt(holed)            // P0: 4
-        XCTAssertEqual(r.step, .nextUp(player: 1))
+        r.ready(); r.putt(miss(r.hole, short: 1))                            // P0 1 m away
+        XCTAssertEqual(r.step, .nextUp(player: 1), "P1 still on the tee")
         XCTAssertNil(r.putt(holed), "P1 has not tapped Ready")
-        r.ready(); r.putt(miss(r.hole)); r.putt(holed)                       // P1: 2
-        r.ready(); r.putt(miss(r.hole)); r.putt(holed)                       // P2: 2
+        r.ready(); r.putt(miss(r.hole, short: 3))                            // P1 3 m
+        XCTAssertEqual(r.step, .nextUp(player: 2))
+        r.ready(); r.putt(miss(r.hole, short: 2))                            // P2 2 m
+        XCTAssertEqual(r.step, .nextUp(player: 1), "P1 farthest")
+        r.ready(); r.putt(miss(r.hole, short: 2.5))                          // P1 2.5 m: still the farthest
+        XCTAssertEqual(r.step, .putting(player: 1), "still the farthest: keeps putting, no Ready")
+        r.putt(miss(r.hole, short: 0.5))                                     // P1 0.5 m
+        XCTAssertEqual(r.step, .nextUp(player: 2))
+        r.ready(); r.putt(holed)                                             // P2: 2
+        XCTAssertEqual(r.step, .nextUp(player: 0), "P0 (1 m) farther than P1 (0.5 m)")
+        r.ready(); r.putt(holed)                                             // P0: 2
+        XCTAssertEqual(r.step, .nextUp(player: 1))
+        r.ready(); r.putt(holed)                                             // P1: 4
         XCTAssertEqual(r.step, .holeComplete)
         r.nextHole()
-        XCTAssertEqual(r.order, [1, 2, 0], "lowest first; P1 and P2 tied keep their order")
-        XCTAssertEqual(r.step, .nextUp(player: 1))
-        XCTAssertEqual(r.current(1).ball, r.hole.start, "each hole starts at its start")
+        XCTAssertEqual(r.order, [0, 2, 1], "lowest first; P0 and P2 tied keep their order")
+        XCTAssertEqual(r.step, .nextUp(player: 0))
+        XCTAssertEqual(r.current(1).ball, r.hole.start, "each hole starts at the tee")
+    }
+
+    /// Equal distances: the earlier player in the order putts first.
+    func testFarthestTieKeepsOrder() throws {
+        var r = try CourseRound(course: course(1), players: players(2))
+        r.ready(); r.putt(miss(r.hole, short: 1))
+        r.ready(); r.putt(miss(r.hole, short: 1))
+        XCTAssertEqual(r.step, .nextUp(player: 0))
+    }
+
+    /// Plays the current hole to the end with these scores (ready whenever asked; misses short by more for higher
+    /// scores, so the order changes as it would on a green).
+    func playHole(_ r: inout CourseRound, scores: [Int]) {
+        var n = 0
+        while r.step != .holeComplete && n < 100 {
+            n += 1
+            if case .nextUp = r.step { r.ready() }
+            guard let p = r.currentPlayer else { break }
+            let c = r.current(p)
+            if c.strokes + 1 >= scores[p] { r.putt(holed) } else { r.putt(miss(r.hole, short: 0.3 * Double(scores[p] - c.strokes))) }
+        }
     }
 
     func testNextOrderTies() {
@@ -331,9 +364,7 @@ final class CourseTests: XCTestCase {
 
     func testStandingsShareTies() throws {
         var r = try CourseRound(course: course(1), players: players(3))
-        r.ready(); r.putt(miss(r.hole)); r.putt(holed)                       // 2
-        r.ready(); r.putt(miss(r.hole)); r.putt(miss(r.hole)); r.putt(miss(r.hole)); r.putt(holed)   // 4
-        r.ready(); r.putt(miss(r.hole)); r.putt(holed)                       // 2
+        playHole(&r, scores: [2, 4, 2])
         let s = r.standings
         XCTAssertEqual(s.map(\.player), [0, 2, 1])
         XCTAssertEqual(s.map(\.place), [1, 1, 3])
@@ -360,7 +391,9 @@ final class CourseTests: XCTestCase {
         XCTAssertTrue(b.undo(), "the undo history survives the app closing")
         XCTAssertEqual(b.current(0).strokes, 0)
         var c = back
+        XCTAssertEqual(c.step, .nextUp(player: 1), "P1 still on the tee")
+        c.ready()
         XCTAssertEqual(c.putt(holed), .holed)
-        XCTAssertEqual(c.step, .nextUp(player: 1))
+        XCTAssertEqual(c.step, .nextUp(player: 0))
     }
 }

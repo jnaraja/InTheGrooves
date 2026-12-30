@@ -815,6 +815,16 @@
   card. The ring sweep fell between recorded Simulator frames (not seen). Phone build OK; GrooveCore 80/80.
   Not measured: any frame rate on the phone. The 2D green keeps its old celebration (with the new timing).
   Status: Implemented (Simulator).
+- 2026-12-29: Course play (branch feature/course-play), Jonathan's report: the ball "keeps resetting to the start".
+  Cause: the automatic replay re-rolled each putt from where it started. Course mode no longer auto-replays (Replay
+  button still there), so the view stays behind the ball where it stopped. Turn rule changed (GrooveCore
+  CourseRound.nextPlayer): everyone tees off in player order, then the player farthest from the cup putts next (a tie
+  keeps player order); a player keeps putting while still farthest. Old rule (each player holes out before the next)
+  replaced; CourseTests testTeeFirstThenFarthest, testFarthestTieKeepsOrder; save/resume test updated. Other players'
+  balls show on the 3D green in their colours. Tee pad on the green at each hole's start (dark turf mat, 1.2 x 0.8 m,
+  white edge, two amber tee markers, facing the cup); Next up card says "From the tee · X ft to the cup". Simulator:
+  2-player practice hole (tee pad, pink ball, no resets, hand-offs, round card); Undulation outside courses still
+  auto-replays, no tee pad. GrooveCore 81/81; phone build OK. Status: Implemented (Simulator); phone not run.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

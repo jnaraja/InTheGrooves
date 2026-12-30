@@ -144,6 +144,28 @@ final class CourseModel: ObservableObject {
     }
     var multiplayer: Bool { (round?.players.count ?? 1) > 1 }
 
+    /// The other players' balls still in play on this hole, in the shown green's putt frame (m), with their colours.
+    var otherBalls: [Green3DScene.Marker] {
+        guard let r = round, let s = surface else { return [] }
+        return r.players.indices.compactMap { p in
+            guard p != viewPlayer, !r.holeComplete(for: p) else { return nil }
+            let b = r.current(p).ball, q = s.puttPoint(b.u, b.w)
+            return Green3DScene.Marker(x: q.x, z: q.z, color: r.players[p].color.uiColor)
+        }
+    }
+    /// The hole's tee pad in the shown green's putt frame (m), facing the cup.
+    var teePad: Green3DScene.TeePad? {
+        guard let h = hole, let s = surface else { return nil }
+        let q = s.puttPoint(h.start.u, h.start.w)
+        return Green3DScene.TeePad(x: q.x, z: q.z, heading: atan2(-q.x, s.holeM - q.z))
+    }
+    /// The current player has not putted yet on this hole (first putt is from the tee).
+    var onTee: Bool {
+        guard let r = round, let p = player else { return false }
+        let c = r.current(p)
+        return c.strokes == 0 && c.penalties == 0
+    }
+
     /// The ball the green should show: the current player's (or the last player's when the hole is over).
     static func ball(of r: CourseRound) -> CoursePoint {
         if let p = r.currentPlayer { return r.current(p).ball }

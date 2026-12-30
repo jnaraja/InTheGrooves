@@ -4,9 +4,11 @@ import Foundation
 /// rules only: no camera, no screens. The round changes only through its events (ready, putt, undo, pick up, next
 /// hole), so it can be saved, tested, and later synced between phones for online play.
 ///
-/// Turn rules (approved 2026-12-28): each player finishes the hole before the next starts; hole 1 in the order the
-/// players were entered, then the lowest score on the previous hole first, ties keeping the previous order. A putt is
-/// taken only after the player has tapped Ready.
+/// Turn rules (changed 2026-12-29, Jonathan): everyone putts from the tee first, in the hole's order (hole 1 as the
+/// players were entered, then the lowest score on the previous hole first, ties keeping the previous order); after
+/// that the ball farthest from the cup is played next (ties: the earlier player in the order). A player whose ball is
+/// still the farthest keeps putting without tapping Ready again; a new player must tap Ready before their putt counts.
+/// Balls do not hit each other (as if marked).
 
 /// The round's rules (proposed and approved 2026-12-28).
 public struct CourseRules: Codable, Equatable {
@@ -124,6 +126,8 @@ public struct CourseRound: Codable, Equatable {
     public var acceptsPutt: Bool { if case .putting = step { return true }; return false }
     public var canUndo: Bool { !undoStack.isEmpty }
     public func current(_ player: Int) -> HolePlay { play[holeIndex][player] }
+    /// That player has finished the current hole (holed or picked up).
+    public func holeComplete(for player: Int) -> Bool { play[holeIndex][player].done }
 
     /// A player's score on a hole once they have finished it (capped at the maximum), else nil.
     public func score(player: Int, hole h: Int) -> Int? {
@@ -215,7 +219,7 @@ public struct CourseRound: Codable, Equatable {
             hp.pickedUp = true; verdict = .pickedUp
         }
         play[holeIndex][p] = hp
-        if hp.done { advance() }
+        advance(from: p)
         return verdict
     }
 
@@ -243,9 +247,20 @@ public struct CourseRound: Codable, Equatable {
 
     private var snapshot: Snapshot { Snapshot(holeIndex: holeIndex, order: order, step: step, play: play) }
 
-    private mutating func advance() {
-        if let next = order.first(where: { !play[holeIndex][$0].done }) { step = .nextUp(player: next) }
-        else { step = .holeComplete }
+    /// Who plays next: anyone still on the tee (in order), else the ball farthest from the cup.
+    public var nextPlayer: Int? {
+        let left = order.filter { !play[holeIndex][$0].done }
+        if let tee = left.first(where: { play[holeIndex][$0].strokes == 0 && play[holeIndex][$0].penalties == 0 }) { return tee }
+        let cup = hole.cup
+        return left.enumerated().max { a, b in
+            let da = play[holeIndex][a.element].ball.distance(to: cup), db = play[holeIndex][b.element].ball.distance(to: cup)
+            return da != db ? da < db : a.offset > b.offset          // equal: the earlier one in the order wins
+        }?.element
+    }
+
+    private mutating func advance(from p: Int) {
+        guard let next = nextPlayer else { step = .holeComplete; return }
+        step = next == p ? .putting(player: p) : .nextUp(player: next)
     }
 
     /// Where an off-green ball is replaced: from where it left the green, `inside` metres toward the middle (and

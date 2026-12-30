@@ -516,6 +516,8 @@ struct UndulationView: View {
             if use3D {
                 Green3DView(surface: putt.surface, targetFt: putt.puttTargetFt, aimRad: putt.aimRad, showMap: showMap,
                             showDots: showDots, ballTint: putt.course.ballTint,
+                            otherBalls: putt.inCourse ? putt.course.otherBalls : [],
+                            teePad: putt.inCourse ? putt.course.teePad : nil,
                             boost: contourBoost ? 3 : 1,
                             ballAt: { ball($0) },
                             dotsAt: { now in dots.step(layout, now: now); return dots.dots },

@@ -123,7 +123,8 @@ final class PuttLabModel: ObservableObject {
     @Published private(set) var lifecyclePhase: PuttPhase = .ready {
         didSet {   // the replay, a moment after the result shows (however the phase got there)
             // Made putts celebrate live (Saturday Floor), so they get no automatic replay (the Replay button still works).
-            guard lifecyclePhase == .result, oldValue != .result, let vp = virtualPutt, !vp.holed else { return }
+            // Course: no automatic replay either: the ball stays where it stopped and the view moves behind it.
+            guard lifecyclePhase == .result, oldValue != .result, let vp = virtualPutt, !vp.holed, !inCourse else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + Self.replayDelayS) { [weak self] in
                 guard let self, self.canReplay, self.lastPutt?.id == vp.id, self.replay == nil else { return }
                 self.replayLast()

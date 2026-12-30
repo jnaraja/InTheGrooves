@@ -23,7 +23,8 @@ struct CourseGate: View {
                         Text("Pass the phone to \(r.players[p].name)").font(.caption.weight(.bold)).foregroundStyle(Groove.warn)
                     }
                     Text("\(h.name) · Par \(h.par) · Stroke \(course.strokeNumber)").font(.subheadline.weight(.semibold))
-                    Text(String(format: "%.1f ft to the cup", course.distanceFt)).font(.subheadline.monospacedDigit())
+                    Text(String(format: course.onTee ? "From the tee · %.1f ft to the cup" : "%.1f ft to the cup", course.distanceFt))
+                        .font(.subheadline.monospacedDigit())
                         .foregroundStyle(Groove.dim)
                     bigButton("Ready", "play.fill") { putt.courseReady() }
                     Text("Putts count only after Ready.").font(.caption2).foregroundStyle(Groove.dim)
