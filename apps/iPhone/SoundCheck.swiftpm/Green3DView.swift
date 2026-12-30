@@ -12,6 +12,8 @@ struct Green3DView: View {
     let aimRad: Double
     let showMap: Bool
     let showDots: Bool
+    /// The ball's colour on screen (course: the player's colour; real balls are white).
+    var ballTint: UIColor = UIColor(white: 0.96, alpha: 1)
     let boost: Double
     let ballAt: (Date) -> (x: Double, z: Double, drop: Double)   // ft
     let dotsAt: (Date) -> [FlowDots.Dot]                          // ft
@@ -38,6 +40,7 @@ struct Green3DView: View {
                 scene.showDots = showDots
                 scene.configure(.init(surface: surface, targetFt: targetFt, showMap: showMap, boost: boost))
                 scene.setAim(aimRad)
+                scene.setBallTint(ballTint)
             }
             .gesture(SpatialTapGesture().onEnded { v in
                 if let a = scene.aim(at: v.location, size: geo.size) { onAim(a) }
@@ -78,6 +81,8 @@ final class Green3DScene {
     private let camera = PerspectiveCamera()
     private let sun = DirectionalLight()
     private var ball = ModelEntity()
+    private var ballMat = PhysicallyBasedMaterial()
+    private var ballTint = UIColor(white: 0.96, alpha: 1)
     private var dotPool: [ModelEntity] = []
     private var disco: Entity?                     // the disco ball (made-putt party only)
     private var flag: Entity?                      // the disco flag: sequins that catch the light
@@ -139,6 +144,7 @@ final class Green3DScene {
         if let img = GrassTextures.dimples(), let tex = try? TextureResource.generate(from: img, options: .init(semantic: .normal)) {
             bm.normal = .init(texture: .init(tex))
         }
+        ballMat = bm
         ball = ModelEntity(mesh: .generateSphere(radius: Float(Self.ballR)), materials: [bm])
         lit(ball)
         root.addChild(ball)
@@ -201,6 +207,13 @@ final class Green3DScene {
         aimBuilt = nil
         setAim(aimRad)
         camEye = nil
+    }
+
+    func setBallTint(_ c: UIColor) {
+        guard c != ballTint else { return }
+        ballTint = c
+        ballMat.baseColor = .init(tint: c)
+        ball.model?.materials = [ballMat]
     }
 
     func setAim(_ a: Double) {

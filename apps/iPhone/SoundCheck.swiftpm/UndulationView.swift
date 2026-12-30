@@ -515,7 +515,8 @@ struct UndulationView: View {
         GeometryReader { geo in
             if use3D {
                 Green3DView(surface: putt.surface, targetFt: putt.puttTargetFt, aimRad: putt.aimRad, showMap: showMap,
-                            showDots: showDots, boost: contourBoost ? 3 : 1,
+                            showDots: showDots, ballTint: putt.course.ballTint,
+                            boost: contourBoost ? 3 : 1,
                             ballAt: { ball($0) },
                             dotsAt: { now in dots.step(layout, now: now); return dots.dots },
                             zoomAt: { now in replayZoom(now) },

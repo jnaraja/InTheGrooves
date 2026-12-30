@@ -787,6 +787,17 @@
   round (made-up putts) played through to the scorecard (18, +3). Flat and Undulation unchanged. Phone build OK.
   Note: an incremental build left set1.json out of the app once (Clean Build Folder fixes it). Status: Implemented
   (Simulator); nothing on the phone yet.
+- 2026-12-29: Course mode milestone C4, multiplayer pass-and-play (branch feature/course-multiplayer), app only
+  (the C1 engine already ran 1-4 players). Round picker: 1-4 players, name (up to 14 letters) and ball colour each
+  (tap the dot: next free colour), saved for next time; Start stays in view with 3-4 players. Next up card in the
+  player's colour, "Pass the phone to <name>" on their first stroke; the 3D ball takes the player's colour (real
+  balls stay white); the view moves to the next player's ball after the replay. Panel: "<name> to putt" and live
+  standings (place, shared places as T1, total, vs par). Hole card: each player's score and round so far. Round
+  card: winner or "Tie: A & B on N", scorecard with colour dots. Log: new column course_player. Simulator
+  (made-up demo putts): 2 players on the practice hole: Player 1 picked up at the 6-stroke maximum, view moved to
+  Player 2 (pink ball, stroke 1, 19.6 ft); full round to "Tie: Player 1 & Player 2 on 4"; 2-player Set 1 round
+  started fine (hole 1 played by both; the rest not recorded: Simulator slowed by a build). Phone build OK.
+  Not done: phone; the 2D green still draws a white ball. Status: Implemented (Simulator).
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

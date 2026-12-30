@@ -9,12 +9,19 @@ struct CourseGate: View {
 
     var body: some View {
         if course.round == nil {
-            card { CoursePicker(putt: putt) }
+            card(width: 340) { CoursePicker(putt: putt, maxFormHeight: 250) }
         } else if let r = course.round, let h = course.hole {
             if course.waitingForReady, let p = course.player {
                 card {
                     GrooveLabel(text: "Next up · Hole \(r.holeIndex + 1) of \(r.course.holes.count)")
-                    Text(r.players[p].name).font(.system(.largeTitle, design: .rounded).weight(.heavy))
+                    HStack(spacing: 10) {
+                        BallDot(color: r.players[p].color, size: 22)
+                        Text(r.players[p].name).font(.system(.largeTitle, design: .rounded).weight(.heavy))
+                            .lineLimit(1).minimumScaleFactor(0.6)
+                    }
+                    if course.multiplayer && course.strokeNumber == 1 {
+                        Text("Pass the phone to \(r.players[p].name)").font(.caption.weight(.bold)).foregroundStyle(Groove.warn)
+                    }
                     Text("\(h.name) · Par \(h.par) · Stroke \(course.strokeNumber)").font(.subheadline.weight(.semibold))
                     Text(String(format: "%.1f ft to the cup", course.distanceFt)).font(.subheadline.monospacedDigit())
                         .foregroundStyle(Groove.dim)
@@ -29,6 +36,12 @@ struct CourseGate: View {
                     card(width: 420) {
                         GrooveLabel(text: "Round complete")
                         Text(r.course.name).font(.system(.title2, design: .rounded).weight(.heavy))
+                        if r.players.count > 1, let best = r.standings.first {
+                            let winners = r.standings.filter { $0.place == 1 }.map { r.players[$0.player].name }
+                            Text(winners.count > 1 ? "Tie: \(winners.joined(separator: " & ")) on \(best.total)"
+                                                   : "\(winners[0]) wins with \(best.total) (\(Self.toParText(best.toPar)))")
+                                .font(.headline).foregroundStyle(Groove.ready)
+                        }
                         CourseScorecard(round: r, holes: 0..<r.course.holes.count)
                         HStack(spacing: 8) {
                             bigButton("Play again", "arrow.counterclockwise") { putt.coursePlayAgain() }
@@ -42,7 +55,8 @@ struct CourseGate: View {
                         ForEach(r.players.indices, id: \.self) { p in
                             if let s = r.score(player: p, hole: r.holeIndex) {
                                 HStack {
-                                    Text(r.players[p].name).font(.headline)
+                                    BallDot(color: r.players[p].color, size: 12)
+                                    Text(r.players[p].name).font(.headline).lineLimit(1)
                                     Spacer()
                                     Text("\(s)").font(.system(.title2, design: .rounded).weight(.heavy).monospacedDigit())
                                     Text(Self.parText(s - h.par)).font(.caption.weight(.bold)).foregroundStyle(Groove.dim)
@@ -102,12 +116,34 @@ struct CourseGate: View {
 struct CoursePicker: View {
     @ObservedObject var putt: PuttLabModel
     @State private var set = 1
+    @State private var players = CoursePlayers.load()
+
+    /// Over the green: the choices scroll inside this height and the Start button stays in view. nil: no limit.
+    var maxFormHeight: CGFloat? = nil
 
     var body: some View {
         VStack(spacing: 10) {
+            if let h = maxFormHeight {
+                ScrollView(showsIndicators: false) { form }.frame(maxHeight: h)
+            } else {
+                form
+            }
+            Button { CoursePlayers.save(&players); putt.courseStart(.quickSet(set), players: players) } label: {
+                Label("Start Set \(set)", systemImage: "flag.fill").font(.headline.weight(.heavy))
+                    .frame(maxWidth: .infinity, minHeight: 48).foregroundStyle(.black)
+                    .background(Groove.gradient, in: Capsule())
+            }
+            .buttonStyle(.plain).disabled(!CourseMode.quickSet(set).isAvailable)
+            Button("Practice hole") { CoursePlayers.save(&players); putt.courseStart(.practice, players: players) }
+                .font(.caption.weight(.bold)).foregroundStyle(Groove.dim)
+        }
+    }
+
+    private var form: some View {
+        VStack(spacing: 10) {
             GrooveLabel(text: "Choose a round")
-            Text("Quick Set").font(.system(.title, design: .rounded).weight(.heavy))
-            Text("5 holes · every hole par 3").font(.subheadline).foregroundStyle(Groove.dim)
+            Text("Quick Set").font(.system(.title2, design: .rounded).weight(.heavy))
+            Text(parLine).font(.caption).foregroundStyle(Groove.dim)
             HStack(spacing: 6) {
                 ForEach(1...3, id: \.self) { n in
                     let ok = CourseMode.quickSet(n).isAvailable
@@ -116,7 +152,7 @@ struct CoursePicker: View {
                             Text("Set \(n)").font(.subheadline.weight(.heavy))
                             Text(ok ? ["", "Warm-up", "More break", "Toughest"][n] : "Coming soon").font(.caption2)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .frame(maxWidth: .infinity, minHeight: 42)
                         .foregroundStyle(set == n ? .black : .white)
                         .background(set == n ? AnyShapeStyle(Groove.gradient) : AnyShapeStyle(Color.white.opacity(0.08)),
                                     in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -124,17 +160,99 @@ struct CoursePicker: View {
                     .buttonStyle(.plain).disabled(!ok).opacity(ok ? 1 : 0.4)
                 }
             }
-            if let c = try? CourseMode.quickSet(set).course() {
-                Text("Par \(c.par)").font(.caption.weight(.bold)).foregroundStyle(Groove.dim)
-            }
-            Button { putt.courseStart(.quickSet(set)) } label: {
-                Label("Start Set \(set)", systemImage: "flag.fill").font(.headline.weight(.heavy))
-                    .frame(maxWidth: .infinity, minHeight: 48).foregroundStyle(.black)
-                    .background(Groove.gradient, in: Capsule())
-            }
-            .buttonStyle(.plain).disabled(!CourseMode.quickSet(set).isAvailable)
-            Button("Practice hole") { putt.courseStart(.practice) }.font(.caption.weight(.bold)).foregroundStyle(Groove.dim)
+            playerSetup
         }
+    }
+
+    private var parLine: String {
+        let par = (try? CourseMode.quickSet(set).course())?.par
+        return "5 holes · every hole par 3" + (par.map { " · par \($0)" } ?? "")
+    }
+}
+
+extension CoursePicker {
+    /// 1-4 players, pass-and-play: a name and a ball colour each (tap the dot for the next free colour).
+    private var playerSetup: some View {
+        VStack(spacing: 6) {
+            HStack {
+                GrooveLabel(text: "Players")
+                Spacer()
+                ForEach(1...4, id: \.self) { n in
+                    Button("\(n)") { resize(n) }
+                        .font(.subheadline.weight(.heavy)).frame(width: 34, height: 30)
+                        .foregroundStyle(players.count == n ? .black : .white)
+                        .background(players.count == n ? AnyShapeStyle(Groove.gradient) : AnyShapeStyle(Color.white.opacity(0.08)),
+                                    in: Capsule())
+                        .buttonStyle(.plain)
+                }
+            }
+            ForEach(players.indices, id: \.self) { i in
+                HStack(spacing: 8) {
+                    Button { nextColor(i) } label: { BallDot(color: players[i].color, size: 20) }.buttonStyle(.plain)
+                    TextField("Player \(i + 1)", text: $players[i].name)
+                        .textInputAutocapitalization(.words).autocorrectionDisabled()
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .onChange(of: players[i].name) { _, v in if v.count > 14 { players[i].name = String(v.prefix(14)) } }
+                }
+            }
+        }
+    }
+    private func resize(_ n: Int) {
+        if n < players.count { players = Array(players.prefix(n)); return }
+        while players.count < n {
+            let used = Set(players.map(\.color))
+            let c = CoursePlayers.palette.first { !used.contains($0) } ?? .white
+            players.append(CoursePlayer(name: "Player \(players.count + 1)", color: c))
+        }
+    }
+    private func nextColor(_ i: Int) {
+        let all = BallColor.allCases, used = Set(players.enumerated().filter { $0.offset != i }.map(\.element.color))
+        var k = all.firstIndex(of: players[i].color) ?? 0
+        for _ in all.indices { k = (k + 1) % all.count; if !used.contains(all[k]) { break } }
+        players[i].color = all[k]
+    }
+}
+
+/// Saved player setup (names and colours), so a group does not type names every round.
+enum CoursePlayers {
+    static let palette: [BallColor] = [.white, .pink, .cyan, .yellow]
+    static var defaults: [CoursePlayer] { (0..<4).map { CoursePlayer(name: "Player \($0 + 1)", color: palette[$0]) } }
+    private static let key = "coursePlayerSetup"
+    static func load() -> [CoursePlayer] {
+        guard let d = UserDefaults.standard.data(forKey: key), let p = try? JSONDecoder().decode([CoursePlayer].self, from: d),
+              (1...4).contains(p.count) else { return Array(defaults.prefix(1)) }
+        return p
+    }
+    /// Blank names become "Player N".
+    static func save(_ p: inout [CoursePlayer]) {
+        for i in p.indices where p[i].name.trimmingCharacters(in: .whitespaces).isEmpty { p[i].name = "Player \(i + 1)" }
+        if let d = try? JSONEncoder().encode(p) { UserDefaults.standard.set(d, forKey: key) }
+    }
+}
+
+extension BallColor {
+    var uiColor: UIColor {
+        switch self {
+        case .white: return UIColor(white: 0.96, alpha: 1)
+        case .pink: return UIColor(red: 1, green: 0.35, blue: 0.7, alpha: 1)
+        case .cyan: return UIColor(red: 0.25, green: 0.85, blue: 1, alpha: 1)
+        case .yellow: return UIColor(red: 1, green: 0.88, blue: 0.2, alpha: 1)
+        case .lime: return UIColor(red: 0.6, green: 1, blue: 0.3, alpha: 1)
+        case .orange: return UIColor(red: 1, green: 0.55, blue: 0.15, alpha: 1)
+        case .purple: return UIColor(red: 0.65, green: 0.4, blue: 1, alpha: 1)
+        }
+    }
+    var color: Color { Color(uiColor: uiColor) }
+}
+
+struct BallDot: View {
+    let color: BallColor
+    var size: CGFloat = 14
+    var body: some View {
+        Circle().fill(color.color).frame(width: size, height: size)
+            .overlay(Circle().stroke(Color.black.opacity(0.35), lineWidth: 1))
     }
 }
 
@@ -160,7 +278,11 @@ struct CourseScorecard: View {
             .font(.caption.monospacedDigit()).foregroundStyle(Groove.dim)
             ForEach(r.players.indices, id: \.self) { p in
                 GridRow {
-                    Text(r.players[p].name).font(.caption.weight(.bold)).lineLimit(1)
+                    HStack(spacing: 4) {
+                        BallDot(color: r.players[p].color, size: 9)
+                        Text(r.players[p].name).font(.caption.weight(.bold)).lineLimit(1)
+                    }
+                    .frame(maxWidth: 110, alignment: .leading)
                     ForEach(holes, id: \.self) { h in
                         let s = r.score(player: p, hole: h)
                         Text(s.map { "\($0)" } ?? "–")

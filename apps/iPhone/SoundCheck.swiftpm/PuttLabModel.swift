@@ -45,6 +45,7 @@ struct PhonePuttRow: Identifiable {
     /// Course mode (C2): the hole, the stroke this putt was, and what it did ("In the cup!", "Off the green: +1", ...).
     var courseHole: String? = nil
     var courseStroke: Int? = nil
+    var coursePlayer: String? = nil
     var course: String? = nil
 }
 
@@ -183,10 +184,13 @@ final class PuttLabModel: ObservableObject {
     /// Score a course putt in the round (before the round moves on: the stroke it was).
     private func courseFinished(_ vp: VirtualPutt, _ row: inout PhonePuttRow) {
         row.courseHole = course.hole?.id; row.courseStroke = course.strokeNumber
+        row.coursePlayer = course.player.flatMap { p in course.round?.players[p].name }
         let v = course.puttFinished(path: vp.path, holed: vp.holed, cupEvents: vp.cupEvents)
         row.course = v.map(CourseModel.note) ?? "not taken"
     }
-    func courseStart(_ mode: CourseMode) { course.start(mode); resetPutt(); aimRad = 0 }
+    func courseStart(_ mode: CourseMode, players: [CoursePlayer] = CourseModel.soloPlayer) {
+        course.start(mode, players: players); resetPutt(); aimRad = 0
+    }
     func coursePlayAgain() { course.playAgain(); resetPutt(); aimRad = 0 }
     func courseNextHole() { course.nextHole(); resetPutt(); aimRad = 0 }
     func courseReady() { course.ready(); checkReadyPing() }
@@ -372,7 +376,9 @@ final class PuttLabModel: ObservableObject {
         if UserDefaults.standard.bool(forKey: "courseFresh") { course.quit() }   // Simulator checks: a new round each run
         // `-courseRound quick1|practice`: start that round at once (no picker), for flow checks.
         if let m = UserDefaults.standard.string(forKey: "courseRound"), course.round == nil {
-            course.start(m == "practice" ? .practice : .quickSet(Int(m.dropFirst(5)) ?? 1))
+            let n = max(1, min(4, UserDefaults.standard.integer(forKey: "coursePlayers")))   // `-coursePlayers 2`
+            course.start(m == "practice" ? .practice : .quickSet(Int(m.dropFirst(5)) ?? 1),
+                         players: Array(CoursePlayers.defaults.prefix(n)))
         }
         #endif
         timer.onState = { [weak self] s in DispatchQueue.main.async { self?.show(s) } }
@@ -647,7 +653,8 @@ final class PuttLabModel: ObservableObject {
                  row.undulation ? "rim2025" : "", row.cupEvents ?? "",
                  f(row.pingBefore1ftS), row.pingOffsetMm.map { String(format: "%.1f", $0) } ?? "",
                  row.courseHole ?? "", row.courseStroke.map { "\($0)" } ?? "",
-                 (row.course ?? "").replacingOccurrences(of: ",", with: ";")]
+                 (row.course ?? "").replacingOccurrences(of: ",", with: ";"),
+                 (row.coursePlayer ?? "").replacingOccurrences(of: ",", with: ";")]
         let line = cols.joined(separator: ",")
         let header = Self.logHeader
         if !FileManager.default.fileExists(atPath: url.path) {
@@ -663,5 +670,5 @@ final class PuttLabModel: ObservableObject {
         + ",mode,green_seed,severity,aim_deg,end_x_ft,end_z_ft,holed,from_hole_ft"
         + ",green_view,render_fps_median,render_fps_low,memory_mb,green_model,path_from,early_speed_3ft_mps,launch_delay_s,ignored_events,cup_model,cup_events"
         + ",ready_ping_before_1ft_s,ready_ping_offset_mm"
-        + ",course_hole,course_stroke,course_result"
+        + ",course_hole,course_stroke,course_result,course_player"
 }

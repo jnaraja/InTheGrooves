@@ -249,6 +249,30 @@ struct DanceFloorPanel: View {
                             .padding(.horizontal, 10).padding(.vertical, 4).background(Groove.gradient, in: Capsule())
                     }
                     Text(h.name).font(.system(.title2, design: .rounded).weight(.heavy))
+                    if c.multiplayer {
+                        if let p = c.player, !c.holeComplete {
+                            HStack(spacing: 6) {
+                                BallDot(color: r.players[p].color, size: 12)
+                                Text("\(r.players[p].name) to putt").font(.subheadline.weight(.bold))
+                            }
+                        }
+                        // Standings over finished holes: place, name, total, against par.
+                        VStack(spacing: 4) {
+                            ForEach(r.standings, id: \.player) { st in
+                                HStack(spacing: 6) {
+                                    Text(st.tied ? "T\(st.place)" : "\(st.place)").font(.caption.weight(.heavy).monospacedDigit())
+                                        .foregroundStyle(Groove.dim).frame(width: 24, alignment: .leading)
+                                    BallDot(color: r.players[st.player].color, size: 10)
+                                    Text(r.players[st.player].name).font(.caption.weight(.semibold)).lineLimit(1)
+                                    Spacer()
+                                    Text(r.completedHoles == 0 ? "–" : "\(st.total)  \(CourseGate.toParText(st.toPar))")
+                                        .font(.caption.weight(.bold).monospacedDigit())
+                                }
+                            }
+                        }
+                        .padding(8)
+                        .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
                     if !c.holeComplete {
                         HStack(spacing: 8) {
                             StatTile(title: "Stroke", value: "\(c.strokeNumber)")

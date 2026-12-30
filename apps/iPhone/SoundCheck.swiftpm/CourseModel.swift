@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import GrooveCore
 
 /// Course mode in the app (milestone C2, 2026-12-29): runs a GrooveCore CourseRound, saves it after every change, and
@@ -17,7 +18,7 @@ final class CourseModel: ObservableObject {
     init() {
         if let d = try? Data(contentsOf: Self.saveURL), let r = try? CourseRound.decode(d) {
             round = r
-            viewBall = Self.ball(of: r)
+            show(r)
         }
     }
 
@@ -52,7 +53,9 @@ final class CourseModel: ObservableObject {
     }
     private var shownStroke = 1
     /// The green shows where the ball really is.
-    var synced: Bool { holeComplete || (round.map { Self.ball(of: $0) == viewBall } ?? false) }
+    var synced: Bool {
+        holeComplete || (round.map { Self.ball(of: $0) == viewBall && ($0.currentPlayer == nil || $0.currentPlayer == viewPlayer) } ?? false)
+    }
     /// A putt would be taken now: the player tapped Ready and the view is behind their ball.
     var takesPutt: Bool { round?.acceptsPutt == true && synced }
     var waitingForReady: Bool { if case .nextUp = round?.step { return true }; return false }
@@ -75,7 +78,7 @@ final class CourseModel: ObservableObject {
     }
     @discardableResult private func begin(_ c: Course, _ players: [CoursePlayer]) -> Bool {
         guard let r = try? CourseRound(course: c, players: players) else { return false }
-        round = r; viewBall = Self.ball(of: r); lastNote = nil; shownStroke = 1
+        round = r; show(r); lastNote = nil; shownStroke = 1
         save()
         return true
     }
@@ -84,7 +87,7 @@ final class CourseModel: ObservableObject {
     func nextHole() {
         guard var r = round, r.nextHole() else { return }
         round = r; lastNote = nil
-        if r.step != .finished { viewBall = Self.ball(of: r); shownStroke = 1 }
+        if r.step != .finished { show(r); shownStroke = 1 }
         save()
     }
     var finished: Bool { round?.step == .finished }
@@ -110,24 +113,36 @@ final class CourseModel: ObservableObject {
     /// Move the view behind the ball (after the finished putt has been shown).
     func syncView() {
         guard let r = round, !holeComplete else { return }       // a finished hole: the view stays where it was
-        let b = Self.ball(of: r)
-        if b != viewBall { viewBall = b }
+        if Self.ball(of: r) != viewBall || viewPlayer != r.currentPlayer { show(r) }
         shownStroke = strokeNumber
     }
 
     var canUndo: Bool { round?.canUndo == true }
     func undo() {
         guard var r = round, r.undo() else { return }
-        round = r; viewBall = Self.ball(of: r); lastNote = "Last putt taken back"
+        round = r; show(r); lastNote = "Last putt taken back"
         save()
     }
 
     func quit() {
-        round = nil; viewBall = nil; lastNote = nil
+        round = nil; viewBall = nil; viewPlayer = nil; lastNote = nil
         try? FileManager.default.removeItem(at: Self.saveURL)
     }
 
     // MARK: helpers
+
+    /// Whose ball the green shows (its colour); follows `viewBall`.
+    @Published private(set) var viewPlayer: Int?
+    private func show(_ r: CourseRound) {
+        viewBall = Self.ball(of: r)
+        if let p = r.currentPlayer { viewPlayer = p }
+    }
+    /// The ball colour on the green: the shown player's (white outside a round).
+    var ballTint: UIColor {
+        guard let r = round, let p = viewPlayer, p < r.players.count else { return BallColor.white.uiColor }
+        return r.players[p].color.uiColor
+    }
+    var multiplayer: Bool { (round?.players.count ?? 1) > 1 }
 
     /// The ball the green should show: the current player's (or the last player's when the hole is over).
     static func ball(of r: CourseRound) -> CoursePoint {
