@@ -84,7 +84,12 @@ final class Green3DScene {
     private var floorTiles: [ModelEntity] = []      // dance floor: four groups of tiles that flash in turn
     private let party = Entity()                    // spots and beams (built once; placed each frame)
     private var spots: [ModelEntity] = [], beams: [ModelEntity] = []
-    private var partyMats: [UnlitMaterial] = []
+    private var partyMats: [UnlitMaterial] = []     // white lights: bright, warm, cool
+    private var dimMat: [UnlitMaterial] = []
+    private var ibl: ImageBasedLightComponent?
+    private let discoLight = Entity()               // the disco ball's own sky light: stays bright when the lights go down
+    private let night = Entity()                    // dark veil inside the sky dome (party)
+    private var lastLevel: Float = 0
     private var lastBeat = -1
     private var config: Config?
     private var aimRad = 0.0, aimBuilt: (Double, Config)?
@@ -102,7 +107,7 @@ final class Green3DScene {
             print(String(format: "3D scene set up in %.0f ms", (CACurrentMediaTime() - t0) * 1000))
             #endif
         }
-        root.addChild(ground); root.addChild(aimLayer); root.addChild(iblEntity)
+        root.addChild(ground); root.addChild(aimLayer); root.addChild(iblEntity); root.addChild(discoLight)
         camera.camera = PerspectiveCameraComponent(near: 0.02, far: 1200, fieldOfViewInDegrees: Self.fovY, fieldOfViewOrientation: .vertical)
         root.addChild(camera)
         // Sun high on the upper left, beyond the hole: shadows fall right and toward the golfer.
@@ -114,7 +119,9 @@ final class Green3DScene {
         let sunDir = simd_normalize(sunFrom)
         if let skyImg = GrassTextures.sky(sunAzimuth: Double(atan2(sunDir.z, sunDir.x)), sunElevation: Double(asin(sunDir.y))) {
             if let env = try? EnvironmentResource(equirectangular: skyImg) {
-                iblEntity.components.set(ImageBasedLightComponent(source: .single(env), intensityExponent: 0.4))
+                let c = ImageBasedLightComponent(source: .single(env), intensityExponent: 0.4)
+                iblEntity.components.set(c); ibl = c
+                discoLight.components.set(ImageBasedLightComponent(source: .single(env), intensityExponent: 0.9))
             }
             if let tex = try? TextureResource.generate(from: skyImg, options: .init(semantic: .color)),
                let mesh = try? MeshResource.generate(from: [Self.skyDome(radius: 900)]) {
@@ -143,16 +150,28 @@ final class Green3DScene {
             root.addChild(d); dotPool.append(d)
         }
         // Disco party (made-putt replay): coloured light spots on the green and faint beams from the disco ball.
-        partyMats = DiscoBall.partyColors.map { c in
+        partyMats = DiscoBall.partyWhites.map { c in
             var m = UnlitMaterial(color: UIColor(c)); m.blending = .transparent(opacity: 0.8); return m
         }
+        dimMat = DiscoBall.partyWhites.map { c in
+            var m = UnlitMaterial(color: UIColor(c)); m.blending = .transparent(opacity: 0.4); return m
+        }
+        // Night: a dark see-through sphere just inside the sky, faded in at the party.
+        if let mesh = try? MeshResource.generate(from: [Self.skyDome(radius: 800)]) {
+            var m = UnlitMaterial(color: UIColor(red: 0.01, green: 0.01, blue: 0.05, alpha: 1)); m.blending = .transparent(opacity: 0.85)
+            let e = ModelEntity(mesh: mesh, materials: [m])
+            e.components.set(DynamicLightShadowComponent(castsShadow: false))
+            night.addChild(e)
+        }
+        night.isEnabled = false
+        root.addChild(night)
         var spotWhite = UnlitMaterial(color: .white); spotWhite.blending = .transparent(opacity: 0.85)
         var beamMat = UnlitMaterial(color: .white); beamMat.blending = .transparent(opacity: 0.12)
         let beamMesh = MeshResource.generateCylinder(height: 1, radius: 0.004)
         for i in 0..<40 {
             let d = Float(0.035 + 0.03 * GrooveDrop.rand(i, 4))
             let e = ModelEntity(mesh: .generatePlane(width: d * 2, depth: d * 2, cornerRadius: d),
-                                materials: [i % 3 == 0 ? spotWhite : partyMats[i % partyMats.count]])
+                                materials: [i % 3 == 0 ? spotWhite : partyMats[i % partyMats.count]])   // all white
             e.components.set(DynamicLightShadowComponent(castsShadow: false))
             party.addChild(e); spots.append(e)
             if i % 3 == 0 {
@@ -318,7 +337,9 @@ final class Green3DScene {
         var mirror = PhysicallyBasedMaterial()
         mirror.baseColor = .init(tint: .init(white: 0.92, alpha: 1)); mirror.metallic = 1.0; mirror.roughness = 0.06
         if let mesh = try? MeshResource.generate(from: [Self.descriptor(Self.discoMesh(radius: Self.discoR))]) {
-            let e = ModelEntity(mesh: mesh, materials: [mirror]); lit(e); ball.addChild(e)
+            let e = ModelEntity(mesh: mesh, materials: [mirror])
+            e.components.set(ImageBasedLightReceiverComponent(imageBasedLight: discoLight))
+            ball.addChild(e)
         }
         var core = PhysicallyBasedMaterial(); core.baseColor = .init(tint: .init(white: 0.12, alpha: 1)); core.roughness = 0.8
         let coreE = ModelEntity(mesh: .generateSphere(radius: Float(Self.discoR) * 0.95), materials: [core])
@@ -475,7 +496,14 @@ final class Green3DScene {
         let ballY = discoTopY + (holeY + 0.36 - discoTopY) * lower
         disco?.position = SIMD3(0, ballY, cupZ)
         disco?.orientation = simd_quatf(angle: discoSpin, axis: SIMD3(0, 1, 0))
-        sun.light.intensity = 4200 * (1 - 0.6 * level)
+        // Lights down: sun and sky light to ~10%, a dark veil over the sky; the floor, spots and beams are unlit, so they glow.
+        sun.light.intensity = 4200 * (1 - 0.9 * level)
+        if abs(level - lastLevel) > 0.005 || (level == 0 && lastLevel != 0) {
+            lastLevel = level
+            if var c = ibl { c.intensityExponent = 0.4 - 3.3 * level; iblEntity.components.set(c) }
+            night.isEnabled = level > 0.01
+            night.components.set(OpacityComponent(opacity: level))
+        }
         let on = level > 0.01
         party.isEnabled = on
         guard on else {
@@ -488,10 +516,11 @@ final class Green3DScene {
             lastBeat = beat
             for (g, tileGroup) in floorTiles.enumerated() {
                 tileGroup.isEnabled = (g + beat) % 4 != 0
-                tileGroup.model?.materials = [partyMats[(g * 2 + beat) % partyMats.count]]
+                let k = (g + beat) % 4      // 0 dark; 2 bright; 1 and 3 soft
+                tileGroup.model?.materials = [k == 2 ? partyMats[(g + beat) % partyMats.count] : dimMat[(g + beat) % dimMat.count]]
             }
         }
-        for tileGroup in floorTiles { tileGroup.components.set(OpacityComponent(opacity: 0.7 * level)) }
+        for tileGroup in floorTiles { tileGroup.components.set(OpacityComponent(opacity: level)) }
         let s = c.surface, b = c.boost, hz = Double(-cupZ)
         let from = SIMD3<Float>(0, ballY, cupZ)
         var k = 0

@@ -608,7 +608,7 @@ struct UndulationView: View {
         let topY = yh + 3.8 + 0.4, lowY = yh + 1.05
         let center = cam.p(0, target, topY + (lowY - topY) * lower)
         if party > 0.01 {
-            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.black.opacity(0.4 * party)))
+            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(red: 0.01, green: 0.01, blue: 0.05).opacity(0.72 * party)))
             // Dance floor: 1 ft tiles out to ~6 ft around the cup, the cup in the middle of the centre tile.
             let beat = Int((max(e, 0) / 0.3).rounded(.down))
             for j in -6...6 {
@@ -617,7 +617,7 @@ struct UndulationView: View {
                     guard (xc * xc + Double(j * j)).squareRoot() <= 6.2, L.onGreen(xc, zc) || !L.realistic else { continue }
                     let g = ((i % 4) + 4 + (j * 3 % 4) + 4) % 4, k = (g + beat) % 4
                     guard k != 0 else { continue }      // a quarter of the tiles dark on each beat
-                    let col = DiscoBall.partyColors[(g * 2 + beat) % DiscoBall.partyColors.count]
+                    let col = DiscoBall.partyWhites[(g + beat) % DiscoBall.partyWhites.count]
                     let gap = 0.05
                     var q = Path()
                     for (n, (dx, dz)) in [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)].enumerated() {
@@ -626,7 +626,7 @@ struct UndulationView: View {
                         if n == 0 { q.move(to: pt) } else { q.addLine(to: pt) }
                     }
                     q.closeSubpath()
-                    ctx.fill(q, with: .color(col.opacity(0.55 * party)))
+                    ctx.fill(q, with: .color(col.opacity((k == 2 ? 0.75 : 0.45) * party)))   // white lights, two brightnesses
                 }
             }
             // The flagstick again, over the tiles behind the cup.
@@ -638,7 +638,7 @@ struct UndulationView: View {
                 let rr = 0.7 + 5.2 * GrooveDrop.rand(i, 1), a = GrooveDrop.rand(i, 2) * 2 * .pi + spin * (0.5 + 0.3 * GrooveDrop.rand(i, 3))
                 let x = rr * cos(a), z = target + rr * sin(a)
                 let p = cam.p(x, z, L.y(x, z)), s = cam.scale(z) * (0.12 + 0.08 * GrooveDrop.rand(i, 4))
-                let col = i % 3 == 0 ? Color.white : DiscoBall.partyColors[i % DiscoBall.partyColors.count]
+                let col = DiscoBall.partyWhites[i % DiscoBall.partyWhites.count]
                 if i % 3 == 0 {
                     var beam = Path(); beam.move(to: center); beam.addLine(to: p)
                     ctx.stroke(beam, with: .color(col.opacity(0.22 * party)), lineWidth: max(1, s * 0.25))

@@ -81,6 +81,8 @@ struct GrooveDrop: View {
 /// The disco ball that stands in for the flag (2026-12-28, Jonathan: "turn the flag into a disco ball"), drawn in 2D:
 /// mirror tiles on a sphere, lit from the upper left, a few tiles catching the light, turning with `spin` (radians).
 enum DiscoBall {
+    /// Party lights (2026-12-28, Jonathan: white lights, not colours): bright, warm and cool white.
+    static let partyWhites: [Color] = [.white, Color(red: 1, green: 0.95, blue: 0.82), Color(red: 0.86, green: 0.93, blue: 1)]
     static let partyColors: [Color] = [Color(red: 1, green: 0.2, blue: 0.75), Color(red: 0.2, green: 0.9, blue: 1),
                                        Color(red: 1, green: 0.85, blue: 0.2), Color(red: 0.65, green: 0.35, blue: 1),
                                        Color(red: 1, green: 0.5, blue: 0.15), Color(red: 0.4, green: 1, blue: 0.45)]
@@ -112,7 +114,7 @@ enum DiscoBall {
                 let h = hash(j, i)
                 var col = Color(white: min(1, 0.35 + 0.5 * d + 0.25 * (h - 0.5)))
                 if pow(d, 8) > 0.6 || h > 0.93 { col = .white }                        // tiles catching the light
-                if party > 0, hash(j, i + 97) > 0.8 { col = partyColors[(i + j) % partyColors.count] }
+                if party > 0, hash(j, i + 97) > 0.75 { col = .white }                    // more tiles flashing at the party
                 ctx.fill(q, with: .color(col))
             }
         }

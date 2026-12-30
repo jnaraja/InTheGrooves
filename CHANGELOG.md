@@ -726,6 +726,9 @@
   dims; the Groove Drop notes, rings and title play on top. Display only (the putt, its scoring and the cup model are
   unchanged). Simulator: seen in 3D and 2D (demo putt, severe seed 10, 14 ft); clips 10/11 in the social folder
   (simulated demo putts). Not seen on the phone; render fps during the party not measured. Status: Implemented.
+- 2026-12-28: Party lights down (Jonathan): white lights instead of colours (floor tiles in bright / soft white,
+  white spots and beams); the scene dims (sun and sky light to ~10%, a dark veil over the sky in 3D, a dark wash in
+  2D). The 3D disco ball has its own sky light so it stays bright. Simulator: seen in 3D and 2D; clips 10/11 redone.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
