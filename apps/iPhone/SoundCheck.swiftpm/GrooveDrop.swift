@@ -13,6 +13,11 @@ struct GrooveDrop: View {
     /// Note colours (nil: the original rainbow) and the title's gradient.
     var palette: [Color]? = nil
     var titleColors: [Color] = [.yellow, .orange, .pink]
+    /// Saturday Floor: no notes, the title earlier, bigger and outlined.
+    var notes = true
+    var titleAt = 0.25
+    var titleSize = 34.0
+    var titleOutline: Color? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let notes = ["♪", "♫", "♬", "♩", "♪", "♫"]
@@ -42,7 +47,7 @@ struct GrooveDrop: View {
                 }
                 // Notes: up out of the cup, outward, a little sway; pop in, fade near the end.
                 let noteColors = palette ?? Self.colors
-                for i in 0..<(reduceMotion ? 0 : 14) {
+                for i in 0..<(reduceMotion || !notes ? 0 : 14) {
                     let t0 = Self.r(i, 1) * 0.35
                     let u = e - t0
                     guard u > 0 else { continue }
@@ -63,7 +68,7 @@ struct GrooveDrop: View {
                             .foregroundStyle(noteColors[i % noteColors.count]), at: .zero)
                 }
                 // Title: springs in, then fades at the end.
-                let ti = e - 0.25
+                let ti = e - titleAt
                 if ti > 0 {
                     let spring = reduceMotion ? 1 : 1 + 0.25 * exp(-ti * 6) * sin(ti * 18)
                     let k = reduceMotion ? 1 : min(ti / 0.25, 1) * spring
@@ -73,8 +78,16 @@ struct GrooveDrop: View {
                     let above = at.y - 95 * s
                     c.translateBy(x: at.x, y: titleDY.map { at.y + $0 * s } ?? (above > 150 ? above : at.y + 80 * s))
                     c.scaleBy(x: k, y: k)
-                    let title = Text("In the groove!").font(.system(size: 34, weight: .black, design: .rounded))
-                    c.draw(title.foregroundStyle(.black.opacity(0.35)), at: CGPoint(x: 2, y: 3))
+                    let title = Text("In the groove!").font(.system(size: titleSize, weight: .black, design: .rounded))
+                    if let o = titleOutline {   // a dark outline all round
+                        let w = titleSize * 0.07
+                        for k in 0..<12 {
+                            let a = Double(k) / 12 * 2 * .pi
+                            c.draw(title.foregroundStyle(o), at: CGPoint(x: cos(a) * w, y: sin(a) * w))
+                        }
+                    } else {
+                        c.draw(title.foregroundStyle(.black.opacity(0.35)), at: CGPoint(x: 2, y: 3))
+                    }
                     c.draw(title.foregroundStyle(LinearGradient(colors: titleColors,
                                                                 startPoint: .leading, endPoint: .trailing)), at: .zero)
                 }

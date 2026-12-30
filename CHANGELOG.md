@@ -847,6 +847,14 @@
   frames; brighter frames recur through the hold (the pulses; exact timing not measurable from the recording);
   Reduce Motion still and lit, colours steady, text on the strip. GrooveCore 81/81; phone build OK. Status: In
   development.
+- 2026-12-30: Saturday Floor restyle, stage 3 of 4 (mirror ball, beams, text). Mirror ball 0.21 m (1.5x), hangs 0.78 m
+  above the cup (high in the view, as in the picture), lowers from 2.0 m over 0.7 s on a string that runs up out of
+  view. Facets glow (unlit): 30% in the tile colours and white, the rest three silvers; on each beat they move on one
+  (twinkle in time). 12 soft cones of light (tile colours, 6% opacity) from the ball to the floor around the cup.
+  "In the groove!" pops in at 0.15 s, 8.5% of the view's height, cream with a dark outline; no music notes. Simulator:
+  ball, string, coloured facets, faint beams, text in its strip (first try at 12% beam opacity looked solid; 6%
+  kept); Reduce Motion still (ball hung, no twinkle, beams still). GrooveCore 81/81; phone build OK. Status: In
+  development.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

@@ -70,9 +70,12 @@ struct Green3DView: View {
                             // Saturday Floor: no rings (the floor is the show), notes in the floor's colours, and
                             // "In the groove!" low in the view, under the floor and clear of the info panels.
                             let k = 1 + 0.4 * zoomAt(tl.date)
-                            GrooveDrop(start: start, at: h, scale: k, titleDY: (geo.size.height * (1 - SaturdayFloor.textStrip / 2) - 17 - h.y) / k,
+                            GrooveDrop(start: start, at: h, scale: k, titleDY: (geo.size.height * (1 - SaturdayFloor.textStrip / 2) - h.y) / k,
                                        rings: false, palette: SaturdayFloor.tileColors.map { Color(uiColor: $0) },
-                                       titleColors: [Color(uiColor: SaturdayFloor.cream), Color(uiColor: SaturdayFloor.amber)])
+                                       titleColors: [Color(uiColor: SaturdayFloor.cream), Color(uiColor: SaturdayFloor.cream)],
+                                       notes: false, titleAt: SaturdayFloor.titleAt,
+                                       titleSize: geo.size.height * SaturdayFloor.titleHeightShare / k,
+                                       titleOutline: Color(uiColor: SaturdayFloor.skyTop))
                         }
                     }
                     .allowsHitTesting(false)
@@ -115,6 +118,11 @@ final class Green3DScene {
     private var flag: Entity?                      // the flag (normal cloth); fades out during the celebration
     private var stick: Entity?
     private var flagTopY: Float = 0
+    /// Mirror ball facets: [silver 0-2, colour 0-3, white]; materials move on one per beat (the twinkle).
+    private var facetGroups: [ModelEntity] = []
+    private var facetMats: [UnlitMaterial] = []
+    private var facetState = -1
+    private var cord: ModelEntity?
     private var discoTopY: Float = 0, holeY: Float = 0, cupZ: Float = 0, discoSpin: Float = 0
     /// Saturday Floor: square tiles around the cup, grouped [ring][colour slot] (ring 1 next to the cup); `floor`
     /// fades them as one. Materials are made once and handed out when a ring lights or the beat moves on.
@@ -219,20 +227,22 @@ final class Green3DScene {
         glowLit = SaturdayFloor.tileColors.map { Self.glow($0.mixed(with: cream, by: mix)) }
         glowDim = SaturdayFloor.tileColors.map { Self.glow($0.mixed(with: cream, by: mix).scaled(SaturdayFloor.unlitBrightness)) }
         glowFlash = Self.glow(cream.mixed(with: .white, by: 0.5))
+        facetMats = (SaturdayFloor.silvers + SaturdayFloor.tileColors + [.white]).map { Self.glow($0) }
         let pm = SaturdayFloor.pulseMix
         tilePulse = SaturdayFloor.tileColors.map { Self.glow($0.mixed(with: cream, by: pm)) }
         glowPulse = SaturdayFloor.tileColors.map { Self.glow($0.mixed(with: cream, by: mix).mixed(with: .white, by: pm)) }
         let beamMats = SaturdayFloor.tileColors.map { c -> UnlitMaterial in
-            var m = UnlitMaterial(color: c); m.blending = .transparent(opacity: .init(floatLiteral: SaturdayFloor.beamOpacity)); return m
+            var m = UnlitMaterial(applyPostProcessToneMap: false); m.color = .init(tint: c)
+            m.blending = .transparent(opacity: .init(floatLiteral: SaturdayFloor.beamOpacity)); return m
         }
-        let beamMesh = MeshResource.generateCylinder(height: 1, radius: 0.004)
+        let beamMesh = (try? MeshResource.generate(from: [Self.descriptor(Self.beamCone())])) ?? .generateCylinder(height: 1, radius: 0.004)
         for i in 0..<40 {
             let d = Float(0.035 + 0.03 * GrooveDrop.rand(i, 4))
             let e = ModelEntity(mesh: .generatePlane(width: d * 2, depth: d * 2, cornerRadius: d),
                                 materials: [i % 3 == 0 ? spotWhite : partyMats[i % partyMats.count]])   // all white
             e.components.set(DynamicLightShadowComponent(castsShadow: false))
             party.addChild(e); spots.append(e)
-            if i % 3 == 0 {
+            if i % 3 == 0, beams.count < SaturdayFloor.beamCount {
                 let b = ModelEntity(mesh: beamMesh, materials: [beamMats[(i / 3) % beamMats.count]])
                 b.components.set(DynamicLightShadowComponent(castsShadow: false))
                 party.addChild(b); beams.append(b)
@@ -484,13 +494,23 @@ final class Green3DScene {
         ground.addChild(pivot)
         flag = pivot
         let ball = Entity()
-        if let mesh = try? MeshResource.generate(from: [Self.descriptor(Self.discoMesh(radius: Self.discoR))]) {
-            let e = ModelEntity(mesh: mesh, materials: [mirror])
-            e.components.set(ImageBasedLightReceiverComponent(imageBasedLight: discoLight))
+        // Saturday Floor mirror ball: glowing facets in groups (silvers, colours), a black core, and its string.
+        facetGroups = Self.discoFacets(radius: SaturdayFloor.ballRadiusM).enumerated().compactMap { g, m in
+            guard !m.indices.isEmpty, let res = try? MeshResource.generate(from: [Self.descriptor(m)]) else { return nil }
+            let e = ModelEntity(mesh: res, materials: [facetMats[g % facetMats.count]])
+            e.components.set(DynamicLightShadowComponent(castsShadow: false))
             ball.addChild(e)
+            return e
         }
-        let coreE = ModelEntity(mesh: .generateSphere(radius: Float(Self.discoR) * 0.95), materials: [core])
-        lit(coreE); ball.addChild(coreE)
+        facetState = -1
+        let coreE = ModelEntity(mesh: .generateSphere(radius: Float(SaturdayFloor.ballRadiusM) * 0.95), materials: [Self.glow(.black)])
+        coreE.components.set(DynamicLightShadowComponent(castsShadow: false))
+        ball.addChild(coreE)
+        let cordE = ModelEntity(mesh: .generateCylinder(height: 1, radius: 0.003), materials: [Self.glow(UIColor(white: 0.8, alpha: 1))])
+        cordE.components.set(DynamicLightShadowComponent(castsShadow: false))
+        cordE.isEnabled = false
+        ground.addChild(cordE)
+        cord = cordE
         ball.position = SIMD3(0, holeY + SaturdayFloor.ballStartM, cupZ)
         ball.isEnabled = false
         ground.addChild(ball)
@@ -750,7 +770,6 @@ final class Green3DScene {
         framePart(c, now: now, dt: dt)
     }
 
-    static let discoR = 0.14            // m: bigger than a real one, to read from the golfer's view
     static let flagW = 0.5, flagH = 0.34 // m
 
     /// The disco flag: mirror sequins in rows on both faces of a dark waving cloth. Each sequin is flat and tilted a
@@ -815,6 +834,21 @@ final class Green3DScene {
         let ballY = top + (hang - top) * lower
         disco?.isEnabled = level > 0.01
         disco?.position = SIMD3(0, ballY, cupZ)
+        // The string: from the top of the ball straight up, out of view.
+        let cordBottom = ballY + Float(SaturdayFloor.ballRadiusM), cordTop = holeY + SaturdayFloor.cordTopM
+        cord?.isEnabled = level > 0.01
+        cord?.position = SIMD3(0, (cordBottom + cordTop) / 2, cupZ)
+        cord?.scale = SIMD3(1, max(cordTop - cordBottom, 0.01), 1)
+        cord?.components.set(OpacityComponent(opacity: level))
+        // Twinkle: on each beat the silvers and the colours move on one (never faster than the beat).
+        let fBeat = reduceMotion || level <= 0.01 ? 0 : Int(max(e, 0) / SaturdayFloor.beatS)
+        if fBeat != facetState {
+            facetState = fBeat
+            for (g, f) in facetGroups.enumerated() {
+                let m = g < 3 ? (g + fBeat) % 3 : g < 7 ? 3 + (g - 3 + fBeat) % 4 : 7
+                f.model?.materials = [facetMats[m]]
+            }
+        }
         disco?.scale = SIMD3(repeating: 1)
         disco?.orientation = simd_quatf(angle: discoSpin, axis: SIMD3(0, 1, 0))
         disco?.components.set(OpacityComponent(opacity: level))
@@ -888,10 +922,11 @@ final class Green3DScene {
             spot.position = p
             spot.isEnabled = false                     // the tiles are the light now; beams still land here
             if i % 3 == 0, k < beams.count {
-                let d = p - from, len = simd_length(d)
-                beams[k].position = from + d / 2
-                beams[k].scale = SIMD3(1, len, 1)
-                beams[k].orientation = simd_quatf(from: SIMD3(0, 1, 0), to: d / max(len, 1e-4))
+                // Cone: apex at the ball, opening toward the floor (mesh: apex at 0, base at -y 1, radius 1).
+                let d = p - from, len = simd_length(d), w = Float(SaturdayFloor.beamFootM) * (0.7 + 0.6 * Float(GrooveDrop.rand(i, 5)))
+                beams[k].position = from
+                beams[k].scale = SIMD3(w, len, w)
+                beams[k].orientation = simd_quatf(from: SIMD3(0, -1, 0), to: d / max(len, 1e-4))
                 k += 1
             }
         }
@@ -912,27 +947,46 @@ final class Green3DScene {
         return (eye, look)
     }
 
-    /// A disco ball's mirror tiles: latitude bands of flat square-ish facets with small gaps (flat normals, so each
-    /// tile catches the light on its own).
-    static func discoMesh(radius R: Double) -> GreenMesh {
-        var m = GreenMesh()
-        let bands = 14
+    /// A mirror ball's tiles: latitude bands of flat square-ish facets with small gaps, sorted into 8 groups
+    /// (silver 0-2, colours 3-6, white 7) by a fixed random pick, so the ball looks the same every time.
+    static func discoFacets(radius R: Double) -> [GreenMesh] {
+        var groups = [GreenMesh](repeating: GreenMesh(), count: 8)
+        let bands = 16
+        var idx = 0
         for j in 0..<bands {
             let la0 = -Double.pi / 2 + Double.pi * Double(j) / Double(bands), la1 = la0 + Double.pi / Double(bands)
             let lm = (la0 + la1) / 2, n = max(6, Int((Double(bands) * 2 * cos(lm)).rounded()))
             for i in 0..<n {
+                idx += 1
                 let w = 2 * Double.pi / Double(n), lo0 = Double(i) * w, lo1 = lo0 + w, lom = lo0 + w / 2
                 func dir(_ la: Double, _ lo: Double) -> SIMD3<Double> { SIMD3(cos(la) * cos(lo), sin(la), cos(la) * sin(lo)) }
                 let c = dir(lm, lom) * R
                 let nrm = SIMD3<Float>(simd_normalize(dir(lm, lom)))
+                let g = GrooveDrop.rand(idx, 7) < SaturdayFloor.facetColorShare ? 3 + Int(GrooveDrop.rand(idx, 8) * 5) % 5
+                                                                               : Int(GrooveDrop.rand(idx, 9) * 3) % 3
+                var m = groups[g]
                 let base = UInt32(m.positions.count)
                 for (la, lo) in [(la0, lo0), (la0, lo1), (la1, lo1), (la1, lo0)] {
                     let p = c + (dir(la, lo) * R - c) * 0.86
                     m.positions.append(SIMD3<Float>(p)); m.normals.append(nrm); m.uvs.append(.zero)
                 }
                 m.indices += [base, base + 1, base + 2, base, base + 2, base + 3, base, base + 2, base + 1, base, base + 3, base + 2]
+                groups[g] = m
             }
         }
+        return groups
+    }
+
+    /// A beam: an open cone, apex at the origin, its base a circle of radius 1 at y = -1 (scaled per beam).
+    static func beamCone() -> GreenMesh {
+        var m = GreenMesh()
+        let n = 20
+        m.positions.append(.zero); m.normals.append(SIMD3(0, 1, 0)); m.uvs.append(.zero)
+        for k in 0...n {
+            let a = Float(k) / Float(n) * 2 * .pi
+            m.positions.append(SIMD3(cos(a), -1, sin(a))); m.normals.append(SIMD3(cos(a), 0, sin(a))); m.uvs.append(.zero)
+        }
+        for k in 1...UInt32(n) { m.indices += [0, k, k + 1, 0, k + 1, k] }   // both sides
         return m
     }
 

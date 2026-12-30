@@ -19,7 +19,7 @@ enum SaturdayFloor {
     static let unlitBrightness: CGFloat = 0.18
     /// The normal flag (classic yellow) and how much the beams show.
     static let flagColor = UIColor(red: 1.0, green: 0.86, blue: 0.1, alpha: 1)
-    static let beamOpacity: Float = 0.14
+    static let beamOpacity: Float = 0.06
 
     /// Tile centres: each tile colour mixed this far toward cream (the soft glow in the middle of a tile).
     static let glowMix: CGFloat = 0.45
@@ -42,9 +42,20 @@ enum SaturdayFloor {
     static let veilRadius: Float = 14
     /// How far from the cup the beams land.
     static let beamReach = 1.25
-    /// Mirror ball: where it hangs above the cup, and where it starts before lowering in.
-    static let ballHangM: Float = 0.36
-    static let ballStartM: Float = 1.6
+    /// Mirror ball: its size (1.5x the old 0.14 m), where it hangs above the cup (high in the view, as in the picture)
+    /// and where it starts, above the top of the view, before lowering in on its string.
+    static let ballRadiusM = 0.21
+    static let ballHangM: Float = 0.78
+    static let ballStartM: Float = 2.0
+    /// The string goes up to this height above the cup (out of view).
+    static let cordTopM: Float = 5.0
+    /// Facets: this share are coloured (the tile colours and white), the rest three shades of silver. All glow
+    /// (unlit); on each beat the shades and colours move on one, so the ball twinkles in time.
+    static let facetColorShare = 0.3
+    static let silvers = [UIColor(white: 0.97, alpha: 1), UIColor(white: 0.72, alpha: 1), UIColor(white: 0.42, alpha: 1)]
+    /// Beams: soft cones from the ball to the floor around the cup; how many, how wide where they land.
+    static let beamCount = 12
+    static let beamFootM = 0.24
     /// Celebration camera, as heights on the screen (-1 bottom, +1 top): the horizon, the floor's far edge and its
     /// near edge. Below the near edge is the strip for "In the groove!".
     static let horizonY = 0.59
@@ -63,6 +74,9 @@ enum SaturdayFloor {
     /// Rings light outward from the cup over this long; each ring flashes cream this long as it lights.
     static let sweepS = 0.85
     static let flashS = 0.12
+    /// "In the groove!" pops in at this time, its letters this share of the view's height.
+    static let titleAt = 0.15
+    static let titleHeightShare = 0.085
     /// Colour swap: once a beat (100 BPM), never faster. Each beat starts with a pulse: for `pulseS` every tile is
     /// `pulseMix` brighter (toward cream), then it settles on its next colour.
     static let beatS = 0.6
