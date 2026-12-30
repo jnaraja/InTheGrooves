@@ -61,10 +61,13 @@ enum SaturdayFloor {
     /// The mirror ball lowers over this long.
     static let ballLowerS = 0.7
     /// Rings light outward from the cup over this long; each ring flashes cream this long as it lights.
-    static let sweepS = 0.6
+    static let sweepS = 0.85
     static let flashS = 0.12
-    /// Colour swap: once a beat (100 BPM), never faster.
+    /// Colour swap: once a beat (100 BPM), never faster. Each beat starts with a pulse: for `pulseS` every tile is
+    /// `pulseMix` brighter (toward cream), then it settles on its next colour.
     static let beatS = 0.6
+    static let pulseS = 0.15
+    static let pulseMix: CGFloat = 0.3
 
     static func smooth(_ x: Double) -> Double { let t = min(max(x, 0), 1); return t * t * (3 - 2 * t) }
     /// 0 -> 1 -> 0: in over `fadeIn`, held, out over `fadeOut` from `holdUntil`.

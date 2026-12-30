@@ -839,6 +839,14 @@
   small camera window hidden. Simulator (severe green, held and fade-out frames): no green or smudge seen, text
   clear of the tiles. GrooveCore 81/81; phone build OK. Not checked: phone frame rate, flat and medium greens.
   Status: In development.
+- 2026-12-30: Saturday Floor restyle, stage 2 of 4 (motion). Rings light from the cup outward over 0.85 s (was 0.6),
+  cream on the leading ring; every 0.6 s beat a 0.15 s pulse (each colour 30% toward cream), then each tile moves
+  on one colour; scene darkens and flag fades over 0.35 s; crossfade back 4.1-5.0 s (unchanged). Materials still
+  change only per group, at most a pulse and a settle per beat. Dark strip behind "In the groove!" (with Reduce
+  Motion the camera stays put and the floor reached the text). Simulator: sweep seen outward over consecutive
+  frames; brighter frames recur through the hold (the pulses; exact timing not measurable from the recording);
+  Reduce Motion still and lit, colours steady, text on the strip. GrooveCore 81/81; phone build OK. Status: In
+  development.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

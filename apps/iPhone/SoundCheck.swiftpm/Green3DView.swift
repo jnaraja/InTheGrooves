@@ -55,6 +55,17 @@ struct Green3DView: View {
             .overlay {
                 if let start = celebrationStart {
                     TimelineView(.animation) { tl in
+                        // The text strip: dark under the title, so it never sits on the tiles (with Reduce Motion
+                        // the camera stays put and the floor reaches the bottom of the view).
+                        let e = tl.date.timeIntervalSince(start)
+                        VStack(spacing: 0) {
+                            Spacer(minLength: 0)
+                            LinearGradient(colors: [Color(uiColor: SaturdayFloor.groundColor).opacity(0),
+                                                    Color(uiColor: SaturdayFloor.groundColor)],
+                                           startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.3))
+                                .frame(height: geo.size.height * SaturdayFloor.textStrip * 1.15)
+                        }
+                        .opacity(SaturdayFloor.level(e))
                         if let h = scene.holeOnScreen(size: geo.size) {
                             // Saturday Floor: no rings (the floor is the show), notes in the floor's colours, and
                             // "In the groove!" low in the view, under the floor and clear of the info panels.
@@ -114,6 +125,8 @@ final class Green3DScene {
     /// The soft cream middle of each tile: the same groups, their own materials.
     private var glowGroups: [[ModelEntity]] = []
     private var glowLit: [UnlitMaterial] = [], glowDim: [UnlitMaterial] = [], glowFlash = UnlitMaterial(color: .white)
+    /// The beat's pulse: each colour a little brighter, border and middle.
+    private var tilePulse: [UnlitMaterial] = [], glowPulse: [UnlitMaterial] = []
     /// The dark room: ground cover draped on the green around the cup and a burgundy sky dome; hides the green,
     /// trees and sky while the floor is up.
     private let veil = Entity()
@@ -206,6 +219,9 @@ final class Green3DScene {
         glowLit = SaturdayFloor.tileColors.map { Self.glow($0.mixed(with: cream, by: mix)) }
         glowDim = SaturdayFloor.tileColors.map { Self.glow($0.mixed(with: cream, by: mix).scaled(SaturdayFloor.unlitBrightness)) }
         glowFlash = Self.glow(cream.mixed(with: .white, by: 0.5))
+        let pm = SaturdayFloor.pulseMix
+        tilePulse = SaturdayFloor.tileColors.map { Self.glow($0.mixed(with: cream, by: pm)) }
+        glowPulse = SaturdayFloor.tileColors.map { Self.glow($0.mixed(with: cream, by: mix).mixed(with: .white, by: pm)) }
         let beamMats = SaturdayFloor.tileColors.map { c -> UnlitMaterial in
             var m = UnlitMaterial(color: c); m.blending = .transparent(opacity: .init(floatLiteral: SaturdayFloor.beamOpacity)); return m
         }
@@ -835,9 +851,11 @@ final class Green3DScene {
             if level >= 0.999 { e.components.remove(OpacityComponent.self) }
             else { e.components.set(OpacityComponent(opacity: level)) }
         }
-        // Tiles: rings light outward from the cup (a cream flash as each lights), then every beat each tile moves on
-        // one colour. Materials change only when a group's state changes: never faster than the 0.6 s beat.
+        // Tiles: rings light outward from the cup (a cream flash as each lights), then every beat a short pulse and
+        // each tile moves on one colour. Materials change only when a group's state changes (a pulse and a settle
+        // per beat at most); the shapes never change.
         let beat = reduceMotion ? 0 : Int(max(e, 0) / SaturdayFloor.beatS)
+        let pulsing = !reduceMotion && beat > 0 && e - Double(beat) * SaturdayFloor.beatS < SaturdayFloor.pulseS
         let nRings = floorGroups.count
         for (k, row) in floorGroups.enumerated() {
             let litAt = reduceMotion ? 0 : SaturdayFloor.ringLightsAt(k + 1, of: nRings)
@@ -845,11 +863,18 @@ final class Green3DScene {
                 let state: Int
                 if e < litAt { state = -1 }                                              // not lit yet
                 else if !reduceMotion && e < litAt + SaturdayFloor.flashS { state = -2 }  // the leading ring's flash
-                else { state = (slot + beat) % 4 }
+                else { state = (slot + beat) % 4 + (pulsing ? 4 : 0) }                    // 4...7: pulse
                 guard state != floorState[k][slot] else { continue }
                 floorState[k][slot] = state
-                g.model?.materials = [state == -1 ? tileDim[slot] : state == -2 ? tileFlash : tileLit[state]]
-                glowGroups[k][slot].model?.materials = [state == -1 ? glowDim[slot] : state == -2 ? glowFlash : glowLit[state]]
+                let tileMat: UnlitMaterial, glowMat: UnlitMaterial
+                switch state {
+                case -1: (tileMat, glowMat) = (tileDim[slot], glowDim[slot])
+                case -2: (tileMat, glowMat) = (tileFlash, glowFlash)
+                case 4...: (tileMat, glowMat) = (tilePulse[state - 4], glowPulse[state - 4])
+                default: (tileMat, glowMat) = (tileLit[state], glowLit[state])
+                }
+                g.model?.materials = [tileMat]
+                glowGroups[k][slot].model?.materials = [glowMat]
             }
         }
         let s = c.surface, b = c.boost, hz = Double(-cupZ)
