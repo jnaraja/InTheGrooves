@@ -36,7 +36,7 @@ struct ContentView: View {
         HStack(spacing: 0) {
             ZStack(alignment: .topLeading) {
                 if danceFloor {
-                    if putt.greenMode == .undulation { UndulationView(putt: putt, live: putt.live) }
+                    if putt.sloped { UndulationView(putt: putt, live: putt.live) }
                     else { GreenView(putt: putt, live: putt.live) }
                 }
                 // One preview, always at this place in the view tree (only its size changes), so the camera's

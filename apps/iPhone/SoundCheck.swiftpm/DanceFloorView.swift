@@ -26,6 +26,7 @@ struct DanceFloorPanel: View {
     /// (they are still in the putt log).
     private var played: [PhonePuttRow] { putt.putts.filter { $0.speedMps != nil } }
     private var undulation: Bool { putt.greenMode == .undulation }
+    private var courseMode: Bool { putt.greenMode == .course }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -34,17 +35,17 @@ struct DanceFloorPanel: View {
                 header
                 session
                 nowPlaying
-                scoreboard
-                GrooveCard {
+                if courseMode { courseCard } else { scoreboard }
+                if !courseMode { GrooveCard {
                     VStack(spacing: 12) {
                         ValueStepper(title: undulation ? "Hole" : "Target", value: String(format: "%.1f ft", putt.targetFt),
                                      minus: { putt.targetFt = max(3, putt.targetFt - 0.5) },
                                      plus: { putt.targetFt = min(20, putt.targetFt + 0.5) })
                         PillButton(title: undulation ? "New hole distance" : "New target", icon: "shuffle") { putt.newTarget() }
                     }
-                }
+                } }
                 FoldSection(title: "Green", icon: "flag.fill", open: $openGreen) { greenControls }.id("green")
-                if undulation { FoldSection(title: "View", icon: "eye.fill", open: $openView) { viewControls } }
+                if putt.sloped { FoldSection(title: "View", icon: "eye.fill", open: $openView) { viewControls } }
                 FoldSection(title: "Sound", icon: "speaker.wave.2.fill", open: $openSound) { soundControls }
                 FoldSection(title: "Camera", icon: "camera.fill", open: $openCamera) { cameraControls }
                 tracklist.id("tracklist")
@@ -128,7 +129,9 @@ struct DanceFloorPanel: View {
     private var status: (text: String, color: Color) {
         if putt.cal == nil { return ("Not calibrated yet", Groove.warn) }
         if !putt.readoutOn { return ("Ready to start", Groove.dim) }
-        if undulation, putt.lifecyclePhase != .ready, putt.lifecyclePhase != .rearming {
+        if courseMode && putt.course.waitingForReady { return ("Tap Ready to putt", Groove.warn) }
+        if courseMode && putt.course.holeComplete { return ("Hole complete", Groove.ready) }
+        if putt.sloped, putt.lifecyclePhase != .ready, putt.lifecyclePhase != .rearming {
             return ("Putt in play", Color(red: 0.35, green: 0.9, blue: 0.95))
         }
         return putt.ballSeen ? ("Ball set · putt away", Groove.ready) : ("Looking for the ball", Groove.warn)
@@ -214,16 +217,100 @@ struct DanceFloorPanel: View {
 
     private var greenControls: some View {
         VStack(spacing: 10) {
-            GrooveSegments(options: [(GreenMode.flat, "Flat"), (GreenMode.undulation, "Undulation")], selection: $putt.greenMode)
+            GrooveSegments(options: [(GreenMode.flat, "Flat"), (GreenMode.undulation, "Undulation"), (GreenMode.course, "Course")],
+                           selection: $putt.greenMode)
+            if courseMode {
+                Text(String(format: "Green speed: Stimp %.1f (set by the hole)", putt.puttStimpFt))
+                    .font(.caption).foregroundStyle(Groove.dim).frame(maxWidth: .infinity, alignment: .leading)
+            }
             if undulation {
                 GrooveSegments(options: [(GreenSurface.Severity.gentle, "Gentle"), (.medium, "Medium"), (.severe, "Severe")],
                                selection: $putt.severity)
                 PillButton(title: "New green", icon: "wand.and.stars") { putt.newGreen() }
             }
-            ValueStepper(title: "Green speed", value: String(format: "Stimp %.1f", putt.stimpFt),
-                         minus: { putt.stimpFt = max(6, putt.stimpFt - 0.5) },
-                         plus: { putt.stimpFt = min(15, putt.stimpFt + 0.5) })
+            if !courseMode {
+                ValueStepper(title: "Green speed", value: String(format: "Stimp %.1f", putt.stimpFt),
+                             minus: { putt.stimpFt = max(6, putt.stimpFt - 0.5) },
+                             plus: { putt.stimpFt = min(15, putt.stimpFt + 0.5) })
+            }
         }
+    }
+
+    /// Course mode (C2): the hole, the stroke, distance and rise to the cup, aim fine-tuning, Ready and Undo.
+    @ViewBuilder private var courseCard: some View {
+        let c = putt.course
+        GrooveCard(padding: 14) {
+            if let r = c.round, let h = c.hole {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        GrooveLabel(text: "\(r.course.name) · Hole \(r.holeIndex + 1) of \(r.course.holes.count)")
+                        Spacer()
+                        Text("Par \(h.par)").font(.caption.weight(.heavy)).foregroundStyle(.black)
+                            .padding(.horizontal, 10).padding(.vertical, 4).background(Groove.gradient, in: Capsule())
+                    }
+                    Text(h.name).font(.system(.title2, design: .rounded).weight(.heavy))
+                    if !c.holeComplete {
+                        HStack(spacing: 8) {
+                            StatTile(title: "Stroke", value: "\(c.strokeNumber)")
+                            StatTile(title: "To the cup", value: String(format: "%.1f ft", c.distanceFt))
+                            StatTile(title: c.elevationIn >= 0 ? "Uphill" : "Downhill", value: String(format: "%.0f in", abs(c.elevationIn)))
+                        }
+                    }
+                    if let n = c.lastNote { Text(n).font(.subheadline.weight(.semibold)) }
+                    if c.waitingForReady {
+                        Button { putt.courseReady() } label: {
+                            Label("Ready", systemImage: "play.fill").font(.headline.weight(.heavy))
+                                .frame(maxWidth: .infinity, minHeight: 46).foregroundStyle(.black)
+                                .background(Groove.gradient, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    } else if !c.holeComplete {
+                        aimTuner
+                    }
+                    HStack(spacing: 8) {
+                        PillButton(title: "Undo last putt", icon: "arrow.uturn.backward") { putt.courseUndo() }
+                            .disabled(!putt.canCourseUndo).opacity(putt.canCourseUndo ? 1 : 0.4)
+                        PillButton(title: c.holeComplete ? "Play again" : "Restart hole", icon: "arrow.counterclockwise") { putt.courseStart() }
+                    }
+                    Text("Putt straight down your mat; the aim on screen sets the start line on the green.")
+                        .font(.caption2).foregroundStyle(Groove.dim)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Course").font(.system(.title3, design: .rounded).weight(.bold))
+                    PillButton(title: "Start the practice hole", icon: "flag.fill") { putt.courseStart() }
+                }
+            }
+        }
+    }
+
+    /// Aim: tap the green, or nudge here (0.5 degrees a tap), or back to straight at the cup.
+    private var aimTuner: some View {
+        HStack(spacing: 8) {
+            nudge("chevron.left") { putt.aimRad = max(putt.aimRad - 0.5 * .pi / 180, -.pi / 4) }
+            VStack(spacing: 0) {
+                GrooveLabel(text: "Aim")
+                Text(aimLabel).font(.system(.subheadline, design: .rounded).weight(.bold).monospacedDigit())
+            }
+            .frame(maxWidth: .infinity)
+            .onTapGesture { putt.aimRad = 0 }
+            nudge("chevron.right") { putt.aimRad = min(putt.aimRad + 0.5 * .pi / 180, .pi / 4) }
+        }
+    }
+
+    private var aimLabel: String {
+        let deg = putt.aimRad * 180 / .pi
+        if abs(deg) < 0.25 { return "at the cup" }
+        let inches = putt.puttTargetFt * tan(putt.aimRad) * 12
+        return String(format: "%.1f° · %.0f in %@", abs(deg), abs(inches), deg > 0 ? "right" : "left")
+    }
+
+    private func nudge(_ icon: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.subheadline.weight(.heavy)).frame(width: 40, height: 40)
+                .foregroundStyle(.white).background(Color.white.opacity(0.1), in: Circle())
+        }
+        .buttonStyle(.plain)
     }
 
     private var viewControls: some View {

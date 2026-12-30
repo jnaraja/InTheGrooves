@@ -82,11 +82,15 @@ public struct CourseHole: Codable, Equatable, Identifiable {
     /// What a simulated putt from `ball` did, in the green frame: where it stopped, whether it dropped, and the last
     /// point on its path that was on the green (for the off-green rule).
     public func outcome(of sim: PuttSim.Result, from ball: CoursePoint) -> PuttOutcome {
+        outcome(path: sim.path, holed: sim.holed, cupEvents: sim.cupEvents, from: ball)
+    }
+
+    /// The same from a rolled path (putt frame, metres) as the app keeps it.
+    public func outcome(path: [(Double, Double)], holed: Bool, cupEvents: [String], from ball: CoursePoint) -> PuttOutcome {
         let s = surface(from: ball)
-        let pts = sim.path.map { p -> CoursePoint in let g = s.greenPoint(p.0, p.1); return CoursePoint(u: g.u, w: g.w) }
+        let pts = path.map { p -> CoursePoint in let g = s.greenPoint(p.0, p.1); return CoursePoint(u: g.u, w: g.w) }
         let last = pts.last { green.onGreen($0) }
-        return PuttOutcome(end: sim.holed ? cup : (pts.last ?? ball), holed: sim.holed, lastOnGreen: last,
-                           cupEvents: sim.cupEvents)
+        return PuttOutcome(end: holed ? cup : (pts.last ?? ball), holed: holed, lastOnGreen: last, cupEvents: cupEvents)
     }
 }
 

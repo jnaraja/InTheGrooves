@@ -758,6 +758,22 @@
   load as JSON incl. undo). Sample course practice.json (1 hole, "Tuning Up", 19.6 ft, par 3). CourseTests: 21 tests;
   full GrooveCore suite 76/76 pass. Phone and GrooveLab builds OK; Simulator: Undulation 2D/3D and Flat unchanged
   (same demo result). Status: Implemented (rules engine Tested by unit tests; nothing on the phone yet).
+- 2026-12-29: Course mode plan changed (Jonathan): Quick Set (5 holes, par 15, Set 1/2/3), Groove 9 (own 9 holes,
+  par 27), The 45 (Sets 1-3 in order, 15 holes, par 45; scorecard after each set). Sets defined once, par from the
+  hole data, save after every putt, multiplayer the same in all modes. Order: C2 one hole, Set 1 as a Quick Set,
+  multiplayer, Groove 9, Sets 2 and 3. Replaces "The 45 = 5 holes" above.
+- 2026-12-29: Course mode milestone C2 (branch feature/course-mode): one playable hole, one player, in the app.
+  Dance Floor mode "Course" (practice hole "Tuning Up"): Next up card with Ready (putts count only after Ready),
+  next putt from where the ball stopped (the green turns so the view is behind the ball), caption and panel card
+  with hole, par, stroke, distance to the cup and uphill/downhill, aim fine-tune (+/-0.5 deg), Undo last putt,
+  Restart hole / Play again, Hole complete card (score vs par) after the replay. Stimp set by the hole. Round saved
+  after every putt (Application Support/course_round.json) and resumed on launch. Log: mode "course", columns
+  course_hole, course_stroke, course_result. GrooveCore: CourseHole.outcome(path:holed:cupEvents:from:) + test
+  (CourseTests 22, full suite 76/76 before it, 22/22 course after). Simulator (made-up demo putts, -courseDemo):
+  2D and 3D flows seen: miss -> view moves behind the ball, holed in 2 -> "2 birdie"; off the back -> "+1, placed
+  1 ft inside", next putt stroke 3; Undo -> back to stroke 1 at 19.6 ft. Flat and Undulation unchanged (same demo
+  result). Phone build OK. Not done: any phone or real-putt test. Holes over ~1.6 m/s putt speed are unvalidated
+  (fast-putt check pending). Undone putts stay in the Last putt card / Tracklist. Status: Implemented (Simulator).
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

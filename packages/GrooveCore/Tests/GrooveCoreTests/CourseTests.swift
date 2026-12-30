@@ -88,6 +88,20 @@ final class CourseTests: XCTestCase {
         XCTAssertEqual(o.lastOnGreen, o.end)
     }
 
+    /// The app keeps only the rolled path (putt frame); its outcome must match the green: the last on-green point
+    /// for the drop, the cup when holed (milestone C2).
+    func testOutcomeFromAKeptPath() {
+        let h = flatHole(), ball = h.start
+        let path = stride(from: 0.0, through: 15.0, by: 0.5).map { (0.0, $0) }     // straight at the cup, 15 m: off the back
+        let o = h.outcome(path: path, holed: false, cupEvents: [], from: ball)
+        XCTAssertFalse(h.green.onGreen(o.end))
+        XCTAssertEqual(o.end.w, 10, accuracy: 1e-9)                                 // start w -5 plus 15 m
+        let last = try! XCTUnwrap(o.lastOnGreen)
+        XCTAssertTrue(h.green.onGreen(last)); XCTAssertEqual(last.w, 8, accuracy: 0.5)
+        let made = h.outcome(path: [(0, 0), (0, 8)], holed: true, cupEvents: ["drop"], from: ball)
+        XCTAssertEqual(made.end, h.cup); XCTAssertEqual(made.cupEvents, ["drop"])
+    }
+
     // MARK: course files
 
     func testShapesRoundTripThroughJSON() throws {

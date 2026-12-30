@@ -45,7 +45,7 @@ struct GreenLayout {
     var halfL: Double { realistic ? box.halfL : far / 2 + 2.5 }
     var halfW: Double { realistic ? box.halfW : max(5, far * 0.45) }
     /// Feet per unit of `edge` near the edge (for anti-aliasing the outline).
-    var edgeScaleFt: Double { realistic ? GreenSurface.greenHalfU * Self.ftPerM : halfW }
+    var edgeScaleFt: Double { realistic ? surface.halfU * Self.ftPerM : halfW }
     /// 1 on the green's edge, less inside.
     func edge(_ x: Double, _ z: Double) -> Double {
         if realistic { return surface.edgeFraction(x / Self.ftPerM, z / Self.ftPerM) }
@@ -80,7 +80,8 @@ struct GreenLayout {
     private static let lock = NSLock()
     /// Realistic: the box around the green's outline (+ collar), found once per green and hole.
     private var box: Box {
-        let key = "\(surface.seed)-\(surface.severity.rawValue)-\(surface.holeM)-\(target)"
+        // Course holes (2026-12-29) share seed 0: the placement and size make the key unique.
+        let key = "\(surface.seed)-\(surface.severity.rawValue)-\(surface.holeM)-\(target)-\(surface.holeU)-\(surface.holeW)-\(surface.turn)-\(surface.halfU)-\(surface.halfW)"
         Self.lock.lock(); defer { Self.lock.unlock() }
         if let b = Self.boxes[key] { return b }
         var x1 = 0.0, z0 = Double.infinity, z1 = -Double.infinity
@@ -508,12 +509,12 @@ struct UndulationView: View {
     private static let ballR = 0.07
 
     private var latest: PhonePuttRow? { putt.putts.first { $0.speedMps != nil && $0.estimateFt != nil && $0.undulation } }
-    private var layout: GreenLayout { GreenLayout(surface: putt.surface, target: putt.targetFt) }
+    private var layout: GreenLayout { GreenLayout(surface: putt.surface, target: putt.puttTargetFt) }
 
     var body: some View {
         GeometryReader { geo in
             if use3D {
-                Green3DView(surface: putt.surface, targetFt: putt.targetFt, aimRad: putt.aimRad, showMap: showMap,
+                Green3DView(surface: putt.surface, targetFt: putt.puttTargetFt, aimRad: putt.aimRad, showMap: showMap,
                             showDots: showDots, boost: contourBoost ? 3 : 1,
                             ballAt: { ball($0) },
                             dotsAt: { now in dots.step(layout, now: now); return dots.dots },
@@ -525,9 +526,9 @@ struct UndulationView: View {
                 TimelineView(.animation(minimumInterval: 1 / 60, paused: celebrationStart == nil)) { tl in
                     let z = replayZoom(tl.date), h = holeOnScreen(geo.size)
                     ZStack {
-                        StillGreen(surface: putt.surface, target: putt.targetFt, showMap: showMap)
+                        StillGreen(surface: putt.surface, target: putt.puttTargetFt, showMap: showMap)
                             .equatable()
-                        AimMark(surface: putt.surface, target: putt.targetFt, aimRad: putt.aimRad)
+                        AimMark(surface: putt.surface, target: putt.puttTargetFt, aimRad: putt.aimRad)
                             .equatable()
                         TimelineView(.animation(minimumInterval: 1 / 30, paused: false)) { tl in   // the disco ball turns
                             Canvas { ctx, size in drawMoving(&ctx, size, now: tl.date) }
@@ -556,10 +557,21 @@ struct UndulationView: View {
                 if let k = args.firstIndex(of: "-liveSeconds"), k + 1 < args.count, let ls = Double(args[k + 1]) { rs = ls }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1) { putt.demoPutt(estimateFt: e, resultS: rs) }
             }
+            // Course flow check in the Simulator: `-courseDemo "ft:aimDeg,ft:aimDeg"` taps Ready and plays these made-up
+            // putts one after another (flat-green estimate ft, aim in degrees; "u" taps Undo). Never on a phone.
+            if let i = args.firstIndex(of: "-courseDemo"), i + 1 < args.count {
+                let shots = args[i + 1].split(separator: ",").compactMap { p -> (Double, Double)? in
+                    if p == "u" { return (.nan, 0) }
+                    let q = p.split(separator: ":").compactMap { Double($0) }
+                    return q.isEmpty ? nil : (q[0], q.count > 1 ? q[1] : 0)
+                }
+                CourseDemo.run(putt, shots)
+            }
             #endif
         }
         .onDisappear { putt.greenShowing = false }
         .overlay(alignment: .bottomLeading) { if physicsDebug { debugPanel } }
+        .overlay { if putt.inCourse { CourseGate(putt: putt, course: putt.course) } }
         .overlay(alignment: .top) { if let r = putt.replay { replayBadge(r) } }
         .overlay(alignment: .bottom) {
             if putt.canReplay && putt.replay == nil {
@@ -599,7 +611,7 @@ struct UndulationView: View {
     /// into flashing 1 ft tiles, the light dims, the flag drops down the stick and turns into a disco ball that throws turning light spots around.
     /// Display only.
     private func drawDisco(_ ctx: inout GraphicsContext, _ L: GreenLayout, _ cam: GreenCam, _ size: CGSize, now: Date) {
-        let target = putt.targetFt, yh = L.y(0, target), sc = cam.scale(target)
+        let target = putt.puttTargetFt, yh = L.y(0, target), sc = cam.scale(target)
         let e = celebrationStart.map { now.timeIntervalSince($0) } ?? -1
         let party = e >= 0 ? PuttLabModel.partyLevel(e) : 0, lower = e >= 0 ? PuttLabModel.discoLower(e) : 0
         let morph = e >= 0 ? PuttLabModel.discoMorph(e) : 0
@@ -674,7 +686,7 @@ struct UndulationView: View {
     /// The cup on screen in the 2D drawing.
     private func holeOnScreen(_ size: CGSize) -> CGPoint {
         let L = layout
-        return GreenCam(size: size).p(0, putt.targetFt, L.y(0, putt.targetFt))
+        return GreenCam(size: size).p(0, putt.puttTargetFt, L.y(0, putt.puttTargetFt))
     }
 
     /// Replay banner: distance the ball has travelled along its path so far (simulated roll, ft), then the total.
@@ -701,7 +713,7 @@ struct UndulationView: View {
     /// Developer readout (milestone 14): the physics state under the ball now.
     private var debugPanel: some View {
         TimelineView(.animation(minimumInterval: 1 / 15)) { tl in
-            let vp = putt.virtualPutt, a = RollEstimate.deceleration(stimpFt: putt.stimpFt)
+            let vp = putt.virtualPutt, a = RollEstimate.deceleration(stimpFt: putt.puttStimpFt)
             let t = vp.map { max(tl.date.timeIntervalSince($0.launchedAt), 0) } ?? 0
             let s = vp.map { PuttSim.sample($0.path, at: t) }
             let x = s?.x ?? 0, z = s?.z ?? 0, srf = putt.surface
@@ -713,7 +725,7 @@ struct UndulationView: View {
                 Text(String(format: "t %.2f s   dist %.2f m (%.1f ft)", min(t, vp?.duration ?? 0), s?.distance ?? 0, (s?.distance ?? 0) / 0.3048))
                 Text(String(format: "speed %.2f m/s   accel %+.2f m/s²", s?.speed ?? 0, s?.accel ?? 0))
                 Text(String(format: "slope %.1f%%   elevation %+.0f mm", slope, elev))
-                Text(String(format: "resistance %.3f m/s² (Stimp %.1f)", a, putt.stimpFt))
+                Text(String(format: "resistance %.3f m/s² (Stimp %.1f)", a, putt.puttStimpFt))
                 if let vp, !vp.cupEvents.isEmpty, t >= vp.duration {   // after the roll: no spoilers
                     Text("cup: " + vp.cupEvents.map { $0.replacingOccurrences(of: "_", with: " ") }.joined(separator: ", then "))
                 }
@@ -802,7 +814,7 @@ struct UndulationView: View {
     }
 
     private var aimText: String {
-        let inches = putt.targetFt * tan(putt.aimRad) * 12
+        let inches = putt.puttTargetFt * tan(putt.aimRad) * 12
         if abs(inches) < 0.5 { return "Aim: straight at the hole" }
         return abs(inches) < 24 ? String(format: "Aim: %.0f in %@ of the hole", abs(inches), inches > 0 ? "right" : "left")
             : String(format: "Aim: %.1f ft %@ of the hole", abs(inches) / 12, inches > 0 ? "right" : "left")
@@ -810,12 +822,27 @@ struct UndulationView: View {
 
     @ViewBuilder private var caption: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(String(format: "Hole %.1f ft · %@ green", putt.targetFt, putt.severity.rawValue))
-                .font(.headline.monospacedDigit())
+            if putt.inCourse, let h = putt.course.hole {
+                // Course: hole, par, stroke, distance to the cup and the rise or fall to it.
+                Text("\(h.name) · Par \(h.par)").font(.headline)
+                if !putt.course.holeComplete {
+                    let e = putt.course.elevationIn
+                    Text(String(format: "Stroke %d · %.1f ft · %@", putt.course.strokeNumber, putt.course.distanceFt,
+                                abs(e) < 0.5 ? "level" : String(format: "%.0f in %@", abs(e), e > 0 ? "uphill" : "downhill")))
+                        .font(.callout.monospacedDigit())
+                }
+            } else {
+                Text(String(format: "Hole %.1f ft · %@ green", putt.puttTargetFt, putt.severity.rawValue))
+                    .font(.headline.monospacedDigit())
+            }
             Text(aimText).font(.callout.monospacedDigit())
             if putt.lifecyclePhase == .result || putt.lifecyclePhase == .rearming, let row = latest {
-                if row.holed { Text("In the cup!").font(.headline) }
-                Text(row.tier?.name ?? "").font(.title.bold()).foregroundStyle(tierColor(row.tier))
+                if let note = row.course {
+                    Text(note).font(.title3.bold()).foregroundStyle(row.holed ? .green : .white)
+                } else {
+                    if row.holed { Text("In the cup!").font(.headline) }
+                    Text(row.tier?.name ?? "").font(.title.bold()).foregroundStyle(tierColor(row.tier))
+                }
                 if !row.holed, let d = row.fromHoleFt {
                     Text(String(format: "%.1f ft from the hole · simulated roll", d)).font(.callout.monospacedDigit())
                 }

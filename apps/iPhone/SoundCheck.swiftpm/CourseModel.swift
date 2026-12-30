@@ -1,0 +1,135 @@
+import Foundation
+import GrooveCore
+
+/// Course mode in the app (milestone C2, 2026-12-29): runs a GrooveCore CourseRound, saves it after every change, and
+/// gives the putt readout the green to roll on. The rules live in GrooveCore; this only connects them.
+///
+/// Two ball positions: the round's (where the ball really is now) and `viewBall` (the one the green is drawn and
+/// simulated from). They differ only between a putt's end and the moment the app is ready again: the finished putt
+/// and its replay are drawn in the old view; then the view moves behind the ball (`syncView`). No putt is taken until
+/// they agree.
+final class CourseModel: ObservableObject {
+    @Published private(set) var round: CourseRound?
+    @Published private(set) var viewBall: CoursePoint?
+    /// What the last putt did, for the screen ("In the cup", "Off the green: +1", ...).
+    @Published private(set) var lastNote: String?
+
+    init() {
+        if let d = try? Data(contentsOf: Self.saveURL), let r = try? CourseRound.decode(d) {
+            round = r
+            viewBall = Self.ball(of: r)
+        }
+    }
+
+    // MARK: reading
+
+    var hole: CourseHole? { round?.hole }
+    var player: Int? { round?.currentPlayer }
+    /// The green as drawn and simulated now.
+    var surface: GreenSurface? {
+        guard let h = hole, let b = viewBall else { return nil }
+        if let c = cached, c.hole == h.id, c.ball == b { return c.surface }
+        let s = h.surface(from: b)
+        cached = (h.id, b, s)
+        return s
+    }
+    private var cached: (hole: String, ball: CoursePoint, surface: GreenSurface)?
+    var distanceFt: Double {
+        guard let h = hole, let b = viewBall else { return 0 }
+        return b.distance(to: h.cup) / RollEstimate.metersPerFoot
+    }
+    /// Cup minus ball height, inches (+ uphill).
+    var elevationIn: Double {
+        guard let h = hole, let b = viewBall else { return 0 }
+        return h.elevationM(from: b) / 0.0254
+    }
+    /// The stroke about to be played (strokes + penalties so far + 1). While the finished putt is still shown (view
+    /// not moved yet) it stays the stroke that putt was, so the screen never runs ahead of the green.
+    var strokeNumber: Int {
+        guard let r = round, let p = player else { return shownStroke }
+        let c = r.current(p)
+        return synced ? c.strokes + c.penalties + 1 : shownStroke
+    }
+    private var shownStroke = 1
+    /// The green shows where the ball really is.
+    var synced: Bool { holeComplete || (round.map { Self.ball(of: $0) == viewBall } ?? false) }
+    /// A putt would be taken now: the player tapped Ready and the view is behind their ball.
+    var takesPutt: Bool { round?.acceptsPutt == true && synced }
+    var waitingForReady: Bool { if case .nextUp = round?.step { return true }; return false }
+    var holeComplete: Bool { round?.step == .holeComplete || round?.step == .finished }
+
+    // MARK: events
+
+    func start(courseID: String = "practice", players: [CoursePlayer] = [CoursePlayer(name: "Player 1", color: .white)]) {
+        guard let c = try? Course.bundled(courseID), let r = try? CourseRound(course: c, players: players) else { return }
+        round = r; viewBall = Self.ball(of: r); lastNote = nil
+        save()
+    }
+
+    func ready() {
+        guard var r = round, r.ready() else { return }
+        round = r; save()
+    }
+
+    /// A putt finished rolling (path in the putt frame of `viewBall`). Returns what it did, or nil if not taken.
+    @discardableResult
+    func puttFinished(path: [(Double, Double)], holed: Bool, cupEvents: [String]) -> PuttVerdict? {
+        guard var r = round, let h = hole, let b = viewBall, r.acceptsPutt else { return nil }
+        let o = h.outcome(path: path, holed: holed, cupEvents: cupEvents, from: b)
+        shownStroke = strokeNumber
+        let v = r.putt(o)
+        round = r
+        lastNote = v.map(Self.note)
+        save()
+        return v
+    }
+
+    /// Move the view behind the ball (after the finished putt has been shown).
+    func syncView() {
+        guard let r = round, !holeComplete else { return }       // a finished hole: the view stays where it was
+        let b = Self.ball(of: r)
+        if b != viewBall { viewBall = b }
+        shownStroke = strokeNumber
+    }
+
+    var canUndo: Bool { round?.canUndo == true }
+    func undo() {
+        guard var r = round, r.undo() else { return }
+        round = r; viewBall = Self.ball(of: r); lastNote = "Last putt taken back"
+        save()
+    }
+
+    func quit() {
+        round = nil; viewBall = nil; lastNote = nil
+        try? FileManager.default.removeItem(at: Self.saveURL)
+    }
+
+    // MARK: helpers
+
+    /// The ball the green should show: the current player's (or the last player's when the hole is over).
+    static func ball(of r: CourseRound) -> CoursePoint {
+        if let p = r.currentPlayer { return r.current(p).ball }
+        return r.hole.cup
+    }
+
+    static func note(_ v: PuttVerdict) -> String {
+        switch v {
+        case .holed: return "In the cup!"
+        case .gimme: return "Gimme: in for one more"
+        case .inPlay(let collar): return collar ? "In the collar: play it as it lies" : "On the green"
+        case .offGreen(let p): return "Off the green: +\(p), placed 1 ft inside"
+        case .pickedUp: return "Maximum reached: picked up"
+        }
+    }
+
+    private static var saveURL: URL {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("course_round.json")
+    }
+
+    private func save() {
+        guard let r = round, let d = try? r.encoded() else { return }
+        try? d.write(to: Self.saveURL, options: .atomic)
+    }
+}
