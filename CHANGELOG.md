@@ -1256,3 +1256,9 @@
 - soundcheck: missed frames now counted from span vs frames received; the old per-interval count reported a false
   "1 missed" when a 25 ms interval was followed by an 8 ms one. Rechecked on the three runs above: 0 missed.
 - Added repository skeleton: README, changelog, .gitignore, clip manifest header.
+- 2026-12-28: No sound reported on the phone (Jonathan). Found in the code: the sound engine started once and was
+  never restarted; iOS stops it on an audio route change (Bluetooth glasses or headphones connecting), a call, Siri
+  or another app taking the audio, and every later sound was then silent. Likely cause, not confirmed on the phone.
+  Fix: each sound restarts the engine if it is stopped, and route-change / interruption / reset notifications restart
+  it early. New "Test sound" button (Dance Floor, beside Sounds): plays the ping and a chord and shows where the
+  sound went (speaker or Bluetooth device name) or why it would not start. Status: Implemented (phone build only).

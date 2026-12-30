@@ -213,6 +213,13 @@ final class PuttLabModel: ObservableObject {
         didSet { UserDefaults.standard.set(soundsOn, forKey: "soundsOn") }
     }
     private lazy var sounds = GrooveSounds()
+    /// What the "Test sound" button found: where the sound went, or why it did not play.
+    @Published var soundTestText = ""
+    func testSound() {
+        let ok = sounds.playTest()
+        soundTestText = ok ? "Playing through: \(GrooveSounds.outputName). Not hearing it? Check the volume (side buttons)."
+                           : "Sound would not start: \(sounds.lastError ?? "unknown reason")."
+    }
     /// Ready ping (2026-12-27): a short sound when the ball has settled on the mat and the app will take a putt.
     @Published var readySoundOn = UserDefaults.standard.object(forKey: "readySoundOn") as? Bool ?? true {
         didSet { UserDefaults.standard.set(readySoundOn, forKey: "readySoundOn") }

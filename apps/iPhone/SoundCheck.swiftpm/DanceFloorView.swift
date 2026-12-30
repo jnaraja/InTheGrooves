@@ -105,7 +105,13 @@ struct DanceFloorPanel: View {
                 Button("Reset") { putt.resetGame() }.font(.caption)
             }
             .font(.callout.monospacedDigit())
-            Toggle("Sounds", isOn: $putt.soundsOn).font(.callout)
+            HStack {
+                Toggle("Sounds", isOn: $putt.soundsOn).font(.callout)
+                Button("Test sound") { putt.testSound() }.font(.caption).buttonStyle(.bordered)
+            }
+            if !putt.soundTestText.isEmpty {
+                Text(putt.soundTestText).font(.caption2).foregroundStyle(.secondary)
+            }
             Toggle("Ready ping (ball set, ready to putt)", isOn: $putt.readySoundOn).font(.callout)
                 .disabled(!putt.soundsOn)
 

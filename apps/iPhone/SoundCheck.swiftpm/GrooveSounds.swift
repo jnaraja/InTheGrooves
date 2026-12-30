@@ -13,7 +13,7 @@ final class GrooveSounds {
     private var streakBuffer: AVAudioPCMBuffer?
     private var cupBuffer: AVAudioPCMBuffer?
     private var readyBuffer: AVAudioPCMBuffer?
-    private var started = false
+    private var started: Bool { engine.isRunning }
 
     init() {
         engine.attach(player)
@@ -29,7 +29,43 @@ final class GrooveSounds {
         cupBuffer = makeCup()
         // Ready ping: two soft high notes, a fifth apart (G6 then D7), quieter than the results.
         readyBuffer = make([(91, 0, 0.12), (98, 0.08, 0.22)], gain: 0.15)
+        // iOS stops the engine on its own (audio route change such as Bluetooth glasses or headphones connecting,
+        // a call, Siri, another app taking the audio). It used to stay stopped: every later sound was silent
+        // (no sound on the phone, 2026-12-28). Each sound now restarts it if needed; these restart it early.
+        let nc = NotificationCenter.default
+        nc.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
+            self?.restart()
+        }
+        nc.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] n in
+            let raw = n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            if raw == AVAudioSession.InterruptionType.ended.rawValue { self?.restart() }
+        }
+        nc.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.restart()
+        }
     }
+
+    /// Where sound goes right now (e.g. "Speaker", or the name of Bluetooth glasses or headphones).
+    static var outputName: String {
+        AVAudioSession.sharedInstance().currentRoute.outputs.map(\.portName).joined(separator: ", ")
+    }
+
+    /// The test button: the ready ping then the Perfect Pitch chord. False if the sound engine would not start.
+    @discardableResult func playTest() -> Bool {
+        startIfNeeded()
+        guard started else { return false }
+        if let b = readyBuffer { readyPlayer.scheduleBuffer(b, at: nil, options: .interrupts) }
+        if let b = buffers[.perfectPitch] { player.scheduleBuffer(b, at: nil, options: .interrupts) }
+        return true
+    }
+
+    private func restart() {
+        guard hasStarted else { return }      // only once something has played; the first sound starts it
+        if !engine.isRunning { startIfNeeded() }
+    }
+    private var hasStarted = false
+    /// The last reason the sound engine would not start (shown by the test button).
+    private(set) var lastError: String?
 
     /// The ball is set and the app will take a putt.
     func playReady() {
@@ -55,11 +91,13 @@ final class GrooveSounds {
     }
 
     private func startIfNeeded() {
-        guard !started else { return }
+        guard !engine.isRunning else { return }
+        hasStarted = true
         let s = AVAudioSession.sharedInstance()
         try? s.setCategory(.playback, mode: .default, options: [.mixWithOthers])
         try? s.setActive(true)
-        do { try engine.start(); player.play(); readyPlayer.play(); started = true } catch { started = false }
+        engine.prepare()
+        do { try engine.start(); player.play(); readyPlayer.play() } catch { lastError = error.localizedDescription }
     }
 
     /// The result sound; with `streak` >= 3 a short sparkle follows.
