@@ -1,7 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// "Saturday Floor" made-putt celebration (approved 2026-12-29): a 70s dance floor of saturated tiles around the cup,
+/// "Saturday Floor" made-putt celebration (approved 2026-12-29; restyled 2026-12-30 to Jonathan's picture: a big
+/// glowing floor in a dark burgundy room): a 70s dance floor of saturated tiles around the cup,
 /// the mirror ball lowering in as a normal flag fades out. Every colour, time and size in one place, to tune.
 /// Display only: tracking, ball and cup physics are untouched.
 enum SaturdayFloor {
@@ -20,21 +21,37 @@ enum SaturdayFloor {
     static let flagColor = UIColor(red: 1.0, green: 0.86, blue: 0.1, alpha: 1)
     static let beamOpacity: Float = 0.14
 
+    /// Tile centres: each tile colour mixed this far toward cream (the soft glow in the middle of a tile).
+    static let glowMix: CGFloat = 0.45
+    /// The dark scene: sky from the top down to the horizon, then the ground and the gaps between tiles.
+    static let skyTop = UIColor(hex: 0x2a0d18)
+    static let skyHorizon = UIColor(hex: 0x6b1c2c)
+    static let groundColor = UIColor(hex: 0x140609)
+
     // MARK: sizes (metres)
-    /// Square tiles (1 ft) out to this distance from the cup; the cup's own tile is left open.
+    /// Square 1 ft tiles in a square floor, `floorHalfTiles` tiles from the cup each way; the cup sits where four
+    /// tiles meet. The bright middle of a tile is `glowFrac` of its width.
     static let tileSize = 0.3048
-    static let floorRadius = 1.25
-    static let tileGap = 0.012
-    /// Tiles lie this far above the green (they follow its slope).
-    static let tileLift = 0.004
+    static let floorHalfTiles = 9
+    static let tileGap = 0.03
+    static let glowFrac = 0.6
+    /// Heights above the green (everything follows its slope): the dark ground cover, then the tiles on top.
+    static let coverLift = 0.015
+    static let tileLift = 0.03
+    /// The dark ground and burgundy sky reach this far from the cup (everything beyond is hidden).
+    static let veilRadius: Float = 14
+    /// How far from the cup the beams land.
+    static let beamReach = 1.25
     /// Mirror ball: where it hangs above the cup, and where it starts before lowering in.
     static let ballHangM: Float = 0.36
     static let ballStartM: Float = 1.6
-    /// Celebration camera: how high it looks down (degrees), how much of the view's width the floor fills, and the
-    /// share of the view's height kept free below the floor for "In the groove!".
-    static let cameraElevationDeg = 48.0
-    static let widthFill = 0.9
-    static let textRoom = 0.2
+    /// Celebration camera, as heights on the screen (-1 bottom, +1 top): the horizon, the floor's far edge and its
+    /// near edge. Below the near edge is the strip for "In the groove!".
+    static let horizonY = 0.59
+    static let farEdgeY = 0.27
+    static let nearEdgeY = -0.70
+    /// The text strip, as a share of the view's height from the bottom.
+    static var textStrip: Double { (1 + nearEdgeY) / 2 }
 
     // MARK: timing (seconds after the ball drops)
     static let fadeIn = 0.35
@@ -68,6 +85,12 @@ extension UIColor {
     convenience init(hex: UInt32) {
         self.init(red: CGFloat((hex >> 16) & 0xff) / 255, green: CGFloat((hex >> 8) & 0xff) / 255,
                   blue: CGFloat(hex & 0xff) / 255, alpha: 1)
+    }
+    /// This colour moved `k` of the way toward `other`.
+    func mixed(with other: UIColor, by k: CGFloat) -> UIColor {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0, r2: CGFloat = 0, g2: CGFloat = 0, b2: CGFloat = 0
+        getRed(&r, green: &g, blue: &b, alpha: &a); other.getRed(&r2, green: &g2, blue: &b2, alpha: nil)
+        return UIColor(red: r + (r2 - r) * k, green: g + (g2 - g) * k, blue: b + (b2 - b) * k, alpha: a)
     }
     func scaled(_ k: CGFloat) -> UIColor {
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0

@@ -76,8 +76,11 @@ struct ContentView: View {
                     }
                     .padding(smallPreview ? 10 : 0)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                    .opacity(hidePreview && smallPreview ? 0 : 1)
-                    .allowsHitTesting(!(hidePreview && smallPreview))
+                    // The small window also steps aside during the made-putt celebration (it covered the text);
+                    // only its opacity changes, so the camera's preview layer stays as it is.
+                    .opacity(smallPreview && (hidePreview || putt.celebrating) ? 0 : 1)
+                    .animation(.easeInOut(duration: 0.3), value: putt.celebrating)
+                    .allowsHitTesting(!(smallPreview && (hidePreview || putt.celebrating)))
                 if model.isRunning && !danceFloor {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(String(format: "%.2f fps", model.liveFPS)).font(.title3.monospacedDigit().bold())

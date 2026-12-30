@@ -59,7 +59,7 @@ struct Green3DView: View {
                             // Saturday Floor: no rings (the floor is the show), notes in the floor's colours, and
                             // "In the groove!" low in the view, under the floor and clear of the info panels.
                             let k = 1 + 0.4 * zoomAt(tl.date)
-                            GrooveDrop(start: start, at: h, scale: k, titleDY: (geo.size.height - 64 - h.y) / k,
+                            GrooveDrop(start: start, at: h, scale: k, titleDY: (geo.size.height * (1 - SaturdayFloor.textStrip / 2) - 17 - h.y) / k,
                                        rings: false, palette: SaturdayFloor.tileColors.map { Color(uiColor: $0) },
                                        titleColors: [Color(uiColor: SaturdayFloor.cream), Color(uiColor: SaturdayFloor.amber)])
                         }
@@ -111,6 +111,14 @@ final class Green3DScene {
     private var floorGroups: [[ModelEntity]] = []
     private var floorState: [[Int]] = []
     private var tileLit: [UnlitMaterial] = [], tileDim: [UnlitMaterial] = [], tileFlash = UnlitMaterial(color: .white)
+    /// The soft cream middle of each tile: the same groups, their own materials.
+    private var glowGroups: [[ModelEntity]] = []
+    private var glowLit: [UnlitMaterial] = [], glowDim: [UnlitMaterial] = [], glowFlash = UnlitMaterial(color: .white)
+    /// The dark room: ground cover draped on the green around the cup and a burgundy sky dome; hides the green,
+    /// trees and sky while the floor is up.
+    private let veil = Entity()
+    private var lastOn = false
+    private var sunShadow: DirectionalLightComponent.Shadow?
     private var gridEntity: Entity?, holeRings: Entity?
     var reduceMotion = false
     var viewSize = CGSize(width: 1, height: 1)
@@ -120,7 +128,6 @@ final class Green3DScene {
     private var dimMat: [UnlitMaterial] = []
     private var ibl: ImageBasedLightComponent?
     private let discoLight = Entity()               // the disco ball's own sky light: stays bright when the lights go down
-    private let night = Entity()                    // dark veil inside the sky dome (party)
     private var lastLevel: Float = 0
     private var lastBeat = -1
     private var config: Config?
@@ -146,6 +153,7 @@ final class Green3DScene {
         let sunFrom = SIMD3<Float>(-6, 8, -4)
         sun.light.intensity = 4200
         sun.shadow = DirectionalLightComponent.Shadow(maximumDistance: 14, depthBias: 2)
+        sunShadow = sun.shadow
         sun.look(at: .zero, from: sunFrom, relativeTo: nil)
         root.addChild(sun)
         let sunDir = simd_normalize(sunFrom)
@@ -189,19 +197,15 @@ final class Green3DScene {
         dimMat = DiscoBall.partyWhites.map { c in
             var m = UnlitMaterial(color: UIColor(c)); m.blending = .transparent(opacity: 0.4); return m
         }
-        // Night: a dark see-through sphere just inside the sky, faded in at the party.
-        if let mesh = try? MeshResource.generate(from: [Self.skyDome(radius: 800)]) {
-            var m = UnlitMaterial(color: UIColor(red: 0.01, green: 0.01, blue: 0.05, alpha: 1)); m.blending = .transparent(opacity: 0.85)
-            let e = ModelEntity(mesh: mesh, materials: [m])
-            e.components.set(DynamicLightShadowComponent(castsShadow: false))
-            night.addChild(e)
-        }
-        night.isEnabled = false
-        root.addChild(night)
         var spotWhite = UnlitMaterial(color: .white); spotWhite.blending = .transparent(opacity: 0.85)
-        tileLit = SaturdayFloor.tileColors.map { UnlitMaterial(color: $0) }
-        tileDim = SaturdayFloor.tileColors.map { UnlitMaterial(color: $0.scaled(SaturdayFloor.unlitBrightness)) }
-        tileFlash = UnlitMaterial(color: SaturdayFloor.cream)
+        // Solid, glowing: unlit and without the scene's tone mapping, so the colours stay as chosen.
+        let cream = SaturdayFloor.cream, mix = SaturdayFloor.glowMix
+        tileLit = SaturdayFloor.tileColors.map { Self.glow($0) }
+        tileDim = SaturdayFloor.tileColors.map { Self.glow($0.scaled(SaturdayFloor.unlitBrightness)) }
+        tileFlash = Self.glow(cream)
+        glowLit = SaturdayFloor.tileColors.map { Self.glow($0.mixed(with: cream, by: mix)) }
+        glowDim = SaturdayFloor.tileColors.map { Self.glow($0.mixed(with: cream, by: mix).scaled(SaturdayFloor.unlitBrightness)) }
+        glowFlash = Self.glow(cream.mixed(with: .white, by: 0.5))
         let beamMats = SaturdayFloor.tileColors.map { c -> UnlitMaterial in
             var m = UnlitMaterial(color: c); m.blending = .transparent(opacity: .init(floatLiteral: SaturdayFloor.beamOpacity)); return m
         }
@@ -478,56 +482,147 @@ final class Green3DScene {
         buildFloor(s, b, cz)
     }
 
-    /// Saturday Floor tiles: 1 ft squares draped on the green (they follow its slope, `tileLift` above it) out to
-    /// `floorRadius` around the cup, the cup's own tile left open. Grouped by ring (distance from the cup, in tiles)
-    /// and colour slot; neighbours never share a slot. Built once per green.
+    /// Saturday Floor: a square floor of 1 ft tiles draped on the green (it follows the slope, `tileLift` above it),
+    /// the cup where four tiles meet. Each tile is a coloured border around a softer cream-tinted middle. Grouped by
+    /// ring (distance from the cup, in tiles) and colour slot, so a ring lights as one and the beat changes a few
+    /// materials, never the shapes. Under it, the dark room (`veil`): ground cover and a burgundy sky dome.
     private func buildFloor(_ s: GreenSurface, _ b: Double, _ cz: Double) {
-        floor.children.removeAll(); floorGroups = []; floorState = []
-        let tile = SaturdayFloor.tileSize, gap = SaturdayFloor.tileGap, n = Int(SaturdayFloor.floorRadius / tile) + 1
-        var meshes: [Int: [GreenMesh]] = [:]
-        for j in -n...n {
-            for i in -n...n where !(i == 0 && j == 0) {
-                let xc = Double(i) * tile, zc = cz + Double(j) * tile, d = hypot(xc, zc - cz)
-                guard d <= SaturdayFloor.floorRadius else { continue }
-                let ring = max(1, Int((d / tile).rounded()))
+        floor.children.removeAll(); floorGroups = []; glowGroups = []; floorState = []
+        let tile = SaturdayFloor.tileSize, gap = SaturdayFloor.tileGap, n = SaturdayFloor.floorHalfTiles
+        let lift = SaturdayFloor.tileLift
+        func h(_ x: Double, _ z: Double) -> Float { Float(s.height(x, z) * b + lift) }
+        var borders: [Int: [GreenMesh]] = [:], glows: [Int: [GreenMesh]] = [:]
+        for j in -n..<n {
+            for i in -n..<n {
+                let xc = (Double(i) + 0.5) * tile, zc = cz + (Double(j) + 0.5) * tile
+                let ring = Int(hypot(xc, zc - cz) / tile) + 1
                 let slot = ((i + 2 * j) % 4 + 4) % 4
-                var m = GreenMesh()
-                let k = 3
-                for v in 0...k {
-                    for u in 0...k {
-                        let x = xc + (Double(u) / Double(k) - 0.5) * (tile - 2 * gap)
-                        let z = zc + (Double(v) / Double(k) - 0.5) * (tile - 2 * gap)
-                        m.positions.append(SIMD3(Float(x), Float(s.height(x, z) * b + SaturdayFloor.tileLift), Float(-z)))
-                        m.normals.append(SIMD3(0, 1, 0)); m.uvs.append(.zero)
+                // 4 x 4 corners: outer edge, middle's edge, middle's edge, outer edge (both ways). Middle cell = glow.
+                let half = tile / 2 - gap / 2, inner = half * SaturdayFloor.glowFrac
+                let cuts = [-half, -inner, inner, half]
+                var border = GreenMesh(), glow = GreenMesh()
+                for (cv, dz) in cuts.enumerated() {
+                    for (cu, dx) in cuts.enumerated() where !(cu == 3 || cv == 3) {
+                        let x0 = xc + dx, x1 = xc + cuts[cu + 1], z0 = zc + dz, z1 = zc + cuts[cv + 1]
+                        var m = cu == 1 && cv == 1 ? glow : border
+                        let base = UInt32(m.positions.count)
+                        for (x, z) in [(x0, z0), (x1, z0), (x0, z1), (x1, z1)] {
+                            m.positions.append(SIMD3(Float(x), h(x, z), Float(-z)))
+                            m.normals.append(SIMD3(0, 1, 0)); m.uvs.append(.zero)
+                        }
+                        m.indices += [base, base + 1, base + 2, base + 1, base + 3, base + 2,
+                                      base, base + 2, base + 1, base + 1, base + 2, base + 3]
+                        if cu == 1 && cv == 1 { glow = m } else { border = m }
                     }
                 }
-                let row = UInt32(k + 1)
-                for v in 0..<UInt32(k) {
-                    for u in 0..<UInt32(k) {
-                        let p = v * row + u, q = p + 1, r2 = p + row, s2 = r2 + 1
-                        m.indices += [p, q, r2, q, s2, r2, p, r2, q, q, r2, s2]
-                    }
-                }
-                var groups = meshes[ring] ?? [GreenMesh](repeating: GreenMesh(), count: 4)
-                groups[slot].append(m)
-                meshes[ring] = groups
+                var bg = borders[ring] ?? [GreenMesh](repeating: GreenMesh(), count: 4)
+                var gg = glows[ring] ?? [GreenMesh](repeating: GreenMesh(), count: 4)
+                bg[slot].append(border); gg[slot].append(glow)
+                borders[ring] = bg; glows[ring] = gg
             }
         }
-        for ring in meshes.keys.sorted() {
-            var row: [ModelEntity] = []
-            for (slot, m) in meshes[ring]!.enumerated() {
-                guard !m.indices.isEmpty, let res = try? MeshResource.generate(from: [Self.descriptor(m)]) else {
-                    row.append(ModelEntity()); continue
-                }
-                let e = ModelEntity(mesh: res, materials: [tileDim[slot]])
+        func entities(_ meshes: [GreenMesh], _ mats: [UnlitMaterial]) -> [ModelEntity] {
+            meshes.enumerated().map { slot, m in
+                guard !m.indices.isEmpty, let res = try? MeshResource.generate(from: [Self.descriptor(m)]) else { return ModelEntity() }
+                let e = ModelEntity(mesh: res, materials: [mats[slot]])
                 e.components.set(DynamicLightShadowComponent(castsShadow: false))
-                floor.addChild(e); row.append(e)
+                floor.addChild(e)
+                return e
             }
-            floorGroups.append(row)
+        }
+        for ring in borders.keys.sorted() {
+            floorGroups.append(entities(borders[ring]!, tileDim))
+            glowGroups.append(entities(glows[ring]!, glowDim))
             floorState.append([Int](repeating: -99, count: 4))
+        }
+        // The cup on the floor: a black hole with a white rim.
+        let cupR = PuttSim.cupRadiusM
+        var hole = GreenMesh(), rim = GreenMesh()
+        let seg = 48
+        hole.positions.append(SIMD3(0, h(0, cz) + 0.002, Float(-cz))); hole.normals.append(SIMD3(0, 1, 0)); hole.uvs.append(.zero)
+        for k in 0...seg {
+            let a = Double(k) / Double(seg) * 2 * .pi, x = cupR * cos(a), z = cz + cupR * sin(a)
+            hole.positions.append(SIMD3(Float(x), h(x, z) + 0.002, Float(-z))); hole.normals.append(SIMD3(0, 1, 0)); hole.uvs.append(.zero)
+            if k > 0 { hole.indices += [0, UInt32(k), UInt32(k + 1), 0, UInt32(k + 1), UInt32(k)] }
+        }
+        rim.append(GreenMesh.ribbon(surface: s, boost: b, points: (0...seg).map { k in
+            let a = Double(k) / Double(seg) * 2 * .pi
+            return (cupR * cos(a), cz + cupR * sin(a))
+        }, width: 0.008, lift: lift + 0.003))
+        for (m, c) in [(hole, UIColor.black), (rim, UIColor.white)] {
+            if let res = try? MeshResource.generate(from: [Self.descriptor(m)]) {
+                let e = ModelEntity(mesh: res, materials: [Self.glow(c)])
+                e.components.set(DynamicLightShadowComponent(castsShadow: false))
+                floor.addChild(e)
+            }
         }
         floor.isEnabled = false
         ground.addChild(floor)
+        buildVeil(s, b, cz)
+    }
+
+    /// The dark room: ground cover draped on the green (a disc around the cup, `coverLift` up) and a dome over it,
+    /// burgundy from the top down to the horizon and dark below. Both unlit; faded in with the floor.
+    private func buildVeil(_ s: GreenSurface, _ b: Double, _ cz: Double) {
+        veil.children.removeAll()
+        let R = Double(SaturdayFloor.veilRadius), lift = SaturdayFloor.coverLift
+        var m = GreenMesh()
+        let seg = 96
+        var radii: [Double] = [0]
+        var r = 0.0
+        while r < R { r = min(R, r + 0.12 + r * 0.06); radii.append(r) }   // fine near the cup, coarser far away
+        for rr in radii {
+            for k in 0...seg {
+                let a = Double(k) / Double(seg) * 2 * .pi, x = rr * cos(a), z = cz + rr * sin(a)
+                m.positions.append(SIMD3(Float(x), Float(s.height(x, z) * b + lift), Float(-z)))
+                m.normals.append(SIMD3(0, 1, 0)); m.uvs.append(.zero)
+            }
+        }
+        let row = UInt32(seg + 1)
+        for j in 0..<UInt32(radii.count - 1) {
+            for i in 0..<UInt32(seg) {
+                let p = j * row + i, q = p + 1, r2 = p + row, s2 = r2 + 1
+                m.indices += [p, q, r2, q, s2, r2, p, r2, q, q, r2, s2]
+            }
+        }
+        if let res = try? MeshResource.generate(from: [Self.descriptor(m)]) {
+            let e = ModelEntity(mesh: res, materials: [Self.glow(SaturdayFloor.groundColor)])
+            e.components.set(DynamicLightShadowComponent(castsShadow: false))
+            veil.addChild(e)
+        }
+        if let img = Self.roomSky(), let tex = try? TextureResource.generate(from: img, options: .init(semantic: .color)),
+           let mesh = try? MeshResource.generate(from: [Self.skyDome(radius: SaturdayFloor.veilRadius)]) {
+            var mat = UnlitMaterial(applyPostProcessToneMap: false); mat.color = .init(tint: .white, texture: .init(tex))
+            let e = ModelEntity(mesh: mesh, materials: [mat])
+            e.position = SIMD3(0, Float(s.height(0, cz) * b), Float(-cz))
+            e.components.set(DynamicLightShadowComponent(castsShadow: false))
+            veil.addChild(e)
+        }
+        veil.isEnabled = false
+        ground.addChild(veil)
+    }
+
+    /// The dome's picture, top to bottom: `skyTop` to `skyHorizon` at the middle (the horizon), then ground colour.
+    static func roomSky() -> CGImage? {
+        let w = 4, hgt = 256
+        guard let ctx = CGContext(data: nil, width: w, height: hgt, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        for y in 0..<hgt {
+            let f = Double(y) / Double(hgt - 1)          // 0 top ... 1 bottom (drawing from the top)
+            let c: UIColor = f < 0.5 ? SaturdayFloor.skyTop.mixed(with: SaturdayFloor.skyHorizon, by: CGFloat(pow(f / 0.5, 2)))
+                                     : SaturdayFloor.groundColor
+            ctx.setFillColor(c.cgColor)
+            ctx.fill(CGRect(x: 0, y: hgt - 1 - y, width: w, height: 1))   // CG rows run bottom-up
+        }
+        return ctx.makeImage()
+    }
+
+    /// A colour that glows: unlit, and kept out of the scene's tone mapping so it shows as chosen.
+    static func glow(_ c: UIColor) -> UnlitMaterial {
+        var m = UnlitMaterial(applyPostProcessToneMap: false)
+        m.color = .init(tint: c)
+        return m
     }
 
     private func buildTrees(_ s: GreenSurface, _ b: Double, _ cz: Double) {
@@ -720,17 +815,26 @@ final class Green3DScene {
         if abs(level - lastLevel) > 0.005 || (level == 0 && lastLevel != 0) {
             lastLevel = level
             if var c = ibl { c.intensityExponent = 0.4 - 3.3 * level; iblEntity.components.set(c) }
-            night.isEnabled = level > 0.01
-            night.components.set(OpacityComponent(opacity: level))
         }
         let on = level > 0.01
         party.isEnabled = on
         floor.isEnabled = on
-        gridEntity?.isEnabled = !on                 // the slope grid steps aside, and comes back as it was
-        holeRings?.isEnabled = !on
+        veil.isEnabled = on
+        if on != lastOn {
+            lastOn = on
+            gridEntity?.isEnabled = !on                 // the slope grid, aim line and other balls step aside,
+            holeRings?.isEnabled = !on                  // and come back as they were
+            aimLayer.isEnabled = !on
+            for (i, e) in markerPool.enumerated() { e.isEnabled = !on && i < markers.count }
+            sun.shadow = on ? nil : sunShadow           // no shadows on the floor (the mirror ball's was a smudge)
+        }
         guard on else { return }
         party.components.set(OpacityComponent(opacity: level))
-        floor.components.set(OpacityComponent(opacity: level))
+        // Fully solid while held: opacity only during the fades in and out.
+        for e in [floor, veil] {
+            if level >= 0.999 { e.components.remove(OpacityComponent.self) }
+            else { e.components.set(OpacityComponent(opacity: level)) }
+        }
         // Tiles: rings light outward from the cup (a cream flash as each lights), then every beat each tile moves on
         // one colour. Materials change only when a group's state changes: never faster than the 0.6 s beat.
         let beat = reduceMotion ? 0 : Int(max(e, 0) / SaturdayFloor.beatS)
@@ -745,16 +849,17 @@ final class Green3DScene {
                 guard state != floorState[k][slot] else { continue }
                 floorState[k][slot] = state
                 g.model?.materials = [state == -1 ? tileDim[slot] : state == -2 ? tileFlash : tileLit[state]]
+                glowGroups[k][slot].model?.materials = [state == -1 ? glowDim[slot] : state == -2 ? glowFlash : glowLit[state]]
             }
         }
         let s = c.surface, b = c.boost, hz = Double(-cupZ)
         let from = SIMD3<Float>(0, ballY, cupZ)
         var k = 0
         for (i, spot) in spots.enumerated() {
-            let r = 0.2 + (SaturdayFloor.floorRadius - 0.2) * GrooveDrop.rand(i, 1)
+            let r = 0.2 + (SaturdayFloor.beamReach - 0.2) * GrooveDrop.rand(i, 1)
             let a = GrooveDrop.rand(i, 2) * 2 * .pi + Double(discoSpin) * (0.5 + 0.3 * GrooveDrop.rand(i, 3))
             let x = r * cos(a), z = hz + r * sin(a)
-            let p = SIMD3(Float(x), Float(s.height(x, z) * b + 0.006), Float(-z))
+            let p = SIMD3(Float(x), Float(s.height(x, z) * b + SaturdayFloor.tileLift), Float(-z))
             spot.position = p
             spot.isEnabled = false                     // the tiles are the light now; beams still land here
             if i % 3 == 0, k < beams.count {
@@ -767,19 +872,18 @@ final class Green3DScene {
         }
     }
 
-    /// Celebration camera: on the start-to-hole line, looking down at the floor from `cameraElevationDeg`, far enough
-    /// that the floor fills `widthFill` of the view's width, the floor a little high to leave room for the text.
+    /// Celebration camera: low, on the start-to-hole line, looking across the floor. Set by where three things land
+    /// on the screen: the horizon (gives the tilt), the floor's far edge and its near edge (give the height and the
+    /// distance). The near edge runs past the sides, as in the picture; below it is the text strip.
     private func floorFrame(_ c: Config) -> (eye: SIMD3<Float>, look: SIMD3<Float>) {
-        let R = SaturdayFloor.floorRadius, cz = c.targetFt * Self.ft
-        let aspect = max(Double(viewSize.width / max(viewSize.height, 1)), 0.3)
-        let tv = tan(Double(Self.fovY) / 2 * .pi / 180), th = tv * aspect
-        let el = SaturdayFloor.cameraElevationDeg * .pi / 180
-        let dW = R / (SaturdayFloor.widthFill * th)
-        let dH = R * sin(el) / ((1 - SaturdayFloor.textRoom) * tv)
-        let d = max(dW, dH) * 1.08 + R * cos(el) * 0.3          // perspective: the near edge looks bigger
-        let centre = SIMD3<Float>(0, holeY, Float(-cz))
-        let look = centre + SIMD3<Float>(0, Float(R * 0.25), Float(R * SaturdayFloor.textRoom * 1.6))
-        let eye = centre + SIMD3<Float>(0, Float(d * sin(el)), Float(d * cos(el)))
+        let H = Double(SaturdayFloor.floorHalfTiles) * SaturdayFloor.tileSize, cz = c.targetFt * Self.ft
+        let tv = tan(Double(Self.fovY) / 2 * .pi / 180)
+        let tilt = atan(SaturdayFloor.horizonY * tv)
+        let dNear = tilt - atan(SaturdayFloor.nearEdgeY * tv), dFar = tilt - atan(SaturdayFloor.farEdgeY * tv)  // below level
+        let h = 2 * H / (1 / tan(dFar) - 1 / tan(dNear))
+        let back = H + h / tan(dNear)
+        let eye = SIMD3<Float>(0, holeY + Float(h), cupZ + Float(back))
+        let look = eye + SIMD3<Float>(0, -Float(sin(tilt)), -Float(cos(tilt))) * 5
         return (eye, look)
     }
 

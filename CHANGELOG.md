@@ -828,6 +828,17 @@
 - 2026-12-30: iPhone app signing team changed to CG5PQ9NLKW; app ID io.inthegrooves.soundcheck is registered to the
   old team, so the app ID is now io.inthegrooves.grooves. The phone installs it as a new app: no clips, calibration or
   logs carried over (still in the old app until it is deleted).
+- 2026-12-30: Saturday Floor restyle, stage 1 of 4 (branch feature/floor-glow; Jonathan's target picture: a big glowing
+  floor in a dark burgundy room). Plan approved: square floor kept (the pasted record spec was not used). Stage 1:
+  18 x 18 one-foot tiles draped on the green, the cup where four tiles meet (black hole, white rim); each tile a
+  coloured border around a cream-tinted middle, black gaps; unlit and outside tone mapping (solid colours as chosen);
+  opaque while held (opacity only in the fades). Dark room: ground cover draped on the green to 14 m and a dome
+  (#2a0d18 top to #6b1c2c horizon, dark below) hide the green, trees and sky. Low camera set from where the horizon,
+  far and near edges land; "In the groove!" in its own strip below the floor. Shadows off during the celebration
+  (the mirror ball's shadow was the likely smudge right of the cup); aim line and other players' balls hidden; the
+  small camera window hidden. Simulator (severe green, held and fade-out frames): no green or smudge seen, text
+  clear of the tiles. GrooveCore 81/81; phone build OK. Not checked: phone frame rate, flat and medium greens.
+  Status: In development.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
