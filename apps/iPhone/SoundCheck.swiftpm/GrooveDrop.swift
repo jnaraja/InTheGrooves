@@ -9,6 +9,11 @@ struct GrooveDrop: View {
     let scale: Double        // grows the drawing with the zoom (1 = normal)
     /// Where the title goes, in points from the cup (before `scale`); nil: above the cup, below it if the cup is high.
     var titleDY: Double? = nil
+    var rings = true
+    /// Note colours (nil: the original rainbow) and the title's gradient.
+    var palette: [Color]? = nil
+    var titleColors: [Color] = [.yellow, .orange, .pink]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let notes = ["♪", "♫", "♬", "♩", "♪", "♫"]
     static let colors: [Color] = [.yellow, .pink, .cyan, .mint, .orange, .purple]
@@ -27,7 +32,7 @@ struct GrooveDrop: View {
                 guard e >= 0, e <= PuttLabModel.celebrationS else { return }
                 let s = scale
                 // Rings: four grooves, one after another, spreading and fading.
-                for i in 0..<4 {
+                for i in 0..<(rings && !reduceMotion ? 4 : 0) {
                     let p = (e - Double(i) * 0.18) / 1.3
                     guard p > 0, p < 1 else { continue }
                     let rx = (14 + 170 * p) * s, ry = rx * 0.38
@@ -36,7 +41,8 @@ struct GrooveDrop: View {
                                lineWidth: (4 - 2.5 * p) * s)
                 }
                 // Notes: up out of the cup, outward, a little sway; pop in, fade near the end.
-                for i in 0..<14 {
+                let noteColors = palette ?? Self.colors
+                for i in 0..<(reduceMotion ? 0 : 14) {
                     let t0 = Self.r(i, 1) * 0.35
                     let u = e - t0
                     guard u > 0 else { continue }
@@ -54,22 +60,22 @@ struct GrooveDrop: View {
                     c.scaleBy(x: pop, y: pop)
                     let size = (24 + 16 * Self.r(i, 4)) * s
                     c.draw(Text(Self.notes[i % Self.notes.count]).font(.system(size: size, weight: .bold))
-                            .foregroundStyle(Self.colors[i % Self.colors.count]), at: .zero)
+                            .foregroundStyle(noteColors[i % noteColors.count]), at: .zero)
                 }
                 // Title: springs in, then fades at the end.
                 let ti = e - 0.25
                 if ti > 0 {
-                    let spring = 1 + 0.25 * exp(-ti * 6) * sin(ti * 18)
-                    let k = min(ti / 0.25, 1) * spring
+                    let spring = reduceMotion ? 1 : 1 + 0.25 * exp(-ti * 6) * sin(ti * 18)
+                    let k = reduceMotion ? 1 : min(ti / 0.25, 1) * spring
                     var c = ctx
                     c.opacity = max(0, min(1, (PuttLabModel.celebrationS - e) / 0.5))
                     // Above the cup, or below it when the cup is high on screen (under the replay banner).
                     let above = at.y - 95 * s
                     c.translateBy(x: at.x, y: titleDY.map { at.y + $0 * s } ?? (above > 150 ? above : at.y + 80 * s))
                     c.scaleBy(x: k, y: k)
-                    let title = Text("IN THE GROOVE!").font(.system(size: 34, weight: .black, design: .rounded))
+                    let title = Text("In the groove!").font(.system(size: 34, weight: .black, design: .rounded))
                     c.draw(title.foregroundStyle(.black.opacity(0.35)), at: CGPoint(x: 2, y: 3))
-                    c.draw(title.foregroundStyle(LinearGradient(colors: [.yellow, .orange, .pink],
+                    c.draw(title.foregroundStyle(LinearGradient(colors: titleColors,
                                                                 startPoint: .leading, endPoint: .trailing)), at: .zero)
                 }
             }

@@ -122,7 +122,8 @@ final class PuttLabModel: ObservableObject {
     @Published private(set) var virtualPutt: VirtualPutt?
     @Published private(set) var lifecyclePhase: PuttPhase = .ready {
         didSet {   // the replay, a moment after the result shows (however the phase got there)
-            guard lifecyclePhase == .result, oldValue != .result, let vp = virtualPutt else { return }
+            // Made putts celebrate live (Saturday Floor), so they get no automatic replay (the Replay button still works).
+            guard lifecyclePhase == .result, oldValue != .result, let vp = virtualPutt, !vp.holed else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + Self.replayDelayS) { [weak self] in
                 guard let self, self.canReplay, self.lastPutt?.id == vp.id, self.replay == nil else { return }
                 self.replayLast()
@@ -140,7 +141,7 @@ final class PuttLabModel: ObservableObject {
     /// Back to ready (new hole, green, severity or mode): no putt in flight.
     func resetPutt() {
         lifecycle.reset(now: Self.clock()); virtualPutt = nil; pendingArrival = nil; lifecyclePhase = .ready
-        replay = nil; lastPutt = nil
+        replay = nil; lastPutt = nil; liveCelebration = nil
     }
 
     private func tickLifecycle() {
@@ -177,7 +178,7 @@ final class PuttLabModel: ObservableObject {
 
     /// After a course putt has been shown (rearmed, replay over): the view moves behind the ball, aim straight.
     private func syncCourseView() {
-        guard inCourse, !course.synced, replay == nil, lifecycle.phase == .ready else { return }
+        guard inCourse, !course.synced, replay == nil, liveCelebration == nil, lifecycle.phase == .ready else { return }
         course.syncView(); aimRad = 0; lastPutt = nil; virtualPutt = nil
         checkReadyPing()
     }
@@ -218,6 +219,8 @@ final class PuttLabModel: ObservableObject {
         virtualPutt = vp
         lastPutt = vp
         replay = nil                       // a new putt: any replay stops
+        liveCelebration = nil              // ... and any celebration
+        if vp.holed { celebrateLive(vp) }
         lifecyclePhase = lifecycle.phase
         return vp
     }
@@ -298,22 +301,57 @@ final class PuttLabModel: ObservableObject {
     @Published private(set) var lastPutt: VirtualPutt?
     private var replayCount = 0
     static let replayDelayS = 1.0
-    /// Holed replays: the "Groove Drop" celebration at the cup (zoom in, rings, notes) lasts this long after the drop.
-    static let celebrationS = 4.0
-    /// The disco party after a made putt, at `e` s after the ball reaches the cup: 0...1 (fades in, holds, fades out).
-    static func partyLevel(_ e: Double) -> Double {
-        func smooth(_ u: Double) -> Double { let c = min(max(u, 0), 1); return c * c * (3 - 2 * c) }
-        return smooth(e / 0.35) * (1 - smooth((e - (celebrationS - 0.7)) / 0.7))
-    }
+    /// Made putts: the Saturday Floor celebration at the cup lasts this long after the drop (SaturdayFloor.swift).
+    static let celebrationS = SaturdayFloor.length
+    /// The party after a made putt, at `e` s after the ball reaches the cup: 0...1 (fades in, holds, fades out).
+    static func partyLevel(_ e: Double) -> Double { SaturdayFloor.level(e) }
     /// The disco flag turning into the disco ball once it is down (0 flag, 1 ball), and back before it goes up.
     static func discoMorph(_ e: Double) -> Double {
         func smooth(_ u: Double) -> Double { let c = min(max(u, 0), 1); return c * c * (3 - 2 * c) }
         return smooth((e - 0.6) / 0.4) * (1 - smooth((e - (celebrationS - 1.3)) / 0.4))
     }
     /// How far the disco flag (then ball) has come down the flagstick toward the cup (0 at the top, 1 hanging over the cup).
-    static func discoLower(_ e: Double) -> Double {
-        func smooth(_ u: Double) -> Double { let c = min(max(u, 0), 1); return c * c * (3 - 2 * c) }
-        return smooth(e / 0.8) * (1 - smooth((e - (celebrationS - 0.9)) / 0.8))
+    static func discoLower(_ e: Double) -> Double { SaturdayFloor.ballLower(e) }
+
+    // MARK: live celebration (Saturday Floor, 2026-12-29)
+
+    /// When the live (just putted) ball dropped, while its celebration plays; nil otherwise. Same celebration as a replay.
+    @Published private(set) var liveCelebration: Date?
+    /// A celebration is on screen or about to start (live or a holed replay): the course waits for it.
+    var celebrating: Bool { liveCelebration != nil || replay?.putt.holed == true }
+
+    private func celebrateLive(_ vp: VirtualPutt) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + vp.duration) { [weak self] in
+            guard let self, self.lastPutt?.id == vp.id, self.replay == nil else { return }
+            let start = Date()
+            self.liveCelebration = start
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.celebrationS) { [weak self] in
+                guard let self, self.liveCelebration == start else { return }
+                self.liveCelebration = nil
+                self.logCelebration("live")
+                self.syncCourseView()
+            }
+        }
+    }
+
+    /// Phone measurement: render frame rate and memory over the celebration just shown (Documents/live/celebrations.csv).
+    private func logCelebration(_ source: String) {
+        guard greenShowing else { return }
+        let stats = RenderStats.shared.summary(lastSeconds: Self.celebrationS)
+        let url = Self.liveFolder.appendingPathComponent("celebrations.csv")
+        try? FileManager.default.createDirectory(at: Self.liveFolder, withIntermediateDirectories: true)
+        if !FileManager.default.fileExists(atPath: url.path) {
+            try? "wall_time,source,green_view,render_fps_median,render_fps_low,memory_mb,thermal_state,reduce_motion,celebration_s\n"
+                .write(to: url, atomically: true, encoding: .utf8)
+        }
+        let f = { (v: Double?) in v.map { String(format: "%.1f", $0) } ?? "" }
+        let thermal = ["nominal", "fair", "serious", "critical"][min(ProcessInfo.processInfo.thermalState.rawValue, 3)]
+        let line = [ISO8601DateFormatter().string(from: Date()), source,
+                    UserDefaults.standard.bool(forKey: "green3D") ? "3d" : "2d",
+                    f(stats?.median), f(stats?.low), f(RenderStats.memoryMB()), thermal,
+                    UIAccessibility.isReduceMotionEnabled ? "yes" : "no", String(format: "%.1f", Self.celebrationS)]
+            .joined(separator: ",")
+        if let h = try? FileHandle(forWritingTo: url) { h.seekToEndOfFile(); h.write((line + "\n").data(using: .utf8)!); try? h.close() }
     }
     /// Replay time (s from its start) when it ends.
     static func replayEndS(_ vp: VirtualPutt) -> Double {
@@ -335,6 +373,7 @@ final class PuttLabModel: ObservableObject {
         replayCount += 1
         let r = Replay(putt: vp, startedAt: Date(), id: replayCount)
         replay = r
+        liveCelebration = nil
         if vp.holed {   // the cup knock and the Perfect Pitch chord again as the replay ball drops
             DispatchQueue.main.asyncAfter(deadline: .now() + vp.duration) { [weak self] in
                 guard let self, self.replay?.id == r.id, self.soundsOn else { return }
@@ -345,7 +384,11 @@ final class PuttLabModel: ObservableObject {
 
     private func endReplayIfDone() {
         guard let r = replay else { return }
-        if Date().timeIntervalSince(r.startedAt) > Self.replayEndS(r.putt) { replay = nil; syncCourseView() }
+        if Date().timeIntervalSince(r.startedAt) > Self.replayEndS(r.putt) {
+            replay = nil
+            if r.putt.holed { logCelebration("replay") }
+            syncCourseView()
+        }
     }
     /// Live green (Milestone 11): the real ball's position on the mat, for display only.
     let live = LiveBall()

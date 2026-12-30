@@ -22,6 +22,7 @@ struct Green3DView: View {
     var celebrationStart: Date? = nil
     let onAim: (Double) -> Void
     @State private var scene = Green3DScene()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geo in
@@ -36,6 +37,8 @@ struct Green3DView: View {
                 scene.ballAt = ballAt
                 scene.zoomAt = zoomAt
                 scene.partyStart = celebrationStart
+                scene.reduceMotion = reduceMotion
+                scene.viewSize = geo.size
                 scene.dotsAt = dotsAt
                 scene.showDots = showDots
                 scene.configure(.init(surface: surface, targetFt: targetFt, showMap: showMap, boost: boost))
@@ -49,7 +52,12 @@ struct Green3DView: View {
                 if let start = celebrationStart {
                     TimelineView(.animation) { tl in
                         if let h = scene.holeOnScreen(size: geo.size) {
-                            GrooveDrop(start: start, at: h, scale: 1 + 0.4 * zoomAt(tl.date), titleDY: -45)
+                            // Saturday Floor: no rings (the floor is the show), notes in the floor's colours, and
+                            // "In the groove!" low in the view, under the floor and clear of the info panels.
+                            let k = 1 + 0.4 * zoomAt(tl.date)
+                            GrooveDrop(start: start, at: h, scale: k, titleDY: (geo.size.height - 64 - h.y) / k,
+                                       rings: false, palette: SaturdayFloor.tileColors.map { Color(uiColor: $0) },
+                                       titleColors: [Color(uiColor: SaturdayFloor.cream), Color(uiColor: SaturdayFloor.amber)])
                         }
                     }
                     .allowsHitTesting(false)
@@ -85,10 +93,19 @@ final class Green3DScene {
     private var ballTint = UIColor(white: 0.96, alpha: 1)
     private var dotPool: [ModelEntity] = []
     private var disco: Entity?                     // the disco ball (made-putt party only)
-    private var flag: Entity?                      // the disco flag: sequins that catch the light
+    private var flag: Entity?                      // the flag (normal cloth); fades out during the celebration
+    private var stick: Entity?
     private var flagTopY: Float = 0
     private var discoTopY: Float = 0, holeY: Float = 0, cupZ: Float = 0, discoSpin: Float = 0
-    private var floorTiles: [ModelEntity] = []      // dance floor: four groups of tiles that flash in turn
+    /// Saturday Floor: square tiles around the cup, grouped [ring][colour slot] (ring 1 next to the cup); `floor`
+    /// fades them as one. Materials are made once and handed out when a ring lights or the beat moves on.
+    private let floor = Entity()
+    private var floorGroups: [[ModelEntity]] = []
+    private var floorState: [[Int]] = []
+    private var tileLit: [UnlitMaterial] = [], tileDim: [UnlitMaterial] = [], tileFlash = UnlitMaterial(color: .white)
+    private var gridEntity: Entity?, holeRings: Entity?
+    var reduceMotion = false
+    var viewSize = CGSize(width: 1, height: 1)
     private let party = Entity()                    // spots and beams (built once; placed each frame)
     private var spots: [ModelEntity] = [], beams: [ModelEntity] = []
     private var partyMats: [UnlitMaterial] = []     // white lights: bright, warm, cool
@@ -174,7 +191,12 @@ final class Green3DScene {
         night.isEnabled = false
         root.addChild(night)
         var spotWhite = UnlitMaterial(color: .white); spotWhite.blending = .transparent(opacity: 0.85)
-        var beamMat = UnlitMaterial(color: .white); beamMat.blending = .transparent(opacity: 0.12)
+        tileLit = SaturdayFloor.tileColors.map { UnlitMaterial(color: $0) }
+        tileDim = SaturdayFloor.tileColors.map { UnlitMaterial(color: $0.scaled(SaturdayFloor.unlitBrightness)) }
+        tileFlash = UnlitMaterial(color: SaturdayFloor.cream)
+        let beamMats = SaturdayFloor.tileColors.map { c -> UnlitMaterial in
+            var m = UnlitMaterial(color: c); m.blending = .transparent(opacity: .init(floatLiteral: SaturdayFloor.beamOpacity)); return m
+        }
         let beamMesh = MeshResource.generateCylinder(height: 1, radius: 0.004)
         for i in 0..<40 {
             let d = Float(0.035 + 0.03 * GrooveDrop.rand(i, 4))
@@ -183,7 +205,7 @@ final class Green3DScene {
             e.components.set(DynamicLightShadowComponent(castsShadow: false))
             party.addChild(e); spots.append(e)
             if i % 3 == 0 {
-                let b = ModelEntity(mesh: beamMesh, materials: [beamMat])
+                let b = ModelEntity(mesh: beamMesh, materials: [beamMats[(i / 3) % beamMats.count]])
                 b.components.set(DynamicLightShadowComponent(castsShadow: false))
                 party.addChild(b); beams.append(b)
             }
@@ -295,7 +317,8 @@ final class Green3DScene {
         for gz in stride(from: ((pm - pl) / ft).rounded(.up), through: (pm + pl) / ft, by: 1) {
             addLine(stride(from: -pw, through: pw, by: 0.05).map { ($0, gz * ft) })
         }
-        if let e = overlay(grid, color: .white, opacity: c.showMap ? 0.35 : 0.22) { ground.addChild(e) }
+        gridEntity = nil
+        if let e = overlay(grid, color: .white, opacity: c.showMap ? 0.35 : 0.22) { ground.addChild(e); gridEntity = e }
         var rings = GreenMesh()
         for r in [0.5, 1.0, 2.0] {
             rings.append(GreenMesh.ribbon(surface: s, boost: b, points: (0...96).map { i in
@@ -303,7 +326,8 @@ final class Green3DScene {
                 return (r * ft * cos(q), cz + r * ft * sin(q))
             }, width: 0.007, lift: 0.0018))
         }
-        if let e = overlay(rings, color: .white, opacity: 0.5) { ground.addChild(e) }
+        holeRings = nil
+        if let e = overlay(rings, color: .white, opacity: 0.5) { ground.addChild(e); holeRings = e }
 
         buildCupAndFlag(s, b, cz)
         buildTrees(s, b, cz)
@@ -346,6 +370,7 @@ final class Green3DScene {
         let stick = ModelEntity(mesh: .generateCylinder(height: stickH, radius: 0.0064), materials: [sm])
         stick.position = SIMD3(0, Float(hc - depth) + stickH / 2, Float(-cz))
         lit(stick); ground.addChild(stick)
+        self.stick = stick
         // Disco flag on top (Jonathan, 2026-12-28): a waving flag covered in mirror sequins. After a made putt it drops
         // down the stick and turns into the disco ball (the ball is hidden until then).
         holeY = Float(hc); cupZ = Float(-cz)
@@ -354,17 +379,12 @@ final class Green3DScene {
         var mirror = PhysicallyBasedMaterial()
         mirror.baseColor = .init(tint: .init(white: 0.92, alpha: 1)); mirror.metallic = 1.0; mirror.roughness = 0.06
         var core = PhysicallyBasedMaterial(); core.baseColor = .init(tint: .init(white: 0.12, alpha: 1)); core.roughness = 0.8
+        // A normal flag (Jonathan, 2026-12-29): plain yellow cloth on the waving shape; it fades out during the celebration.
+        var cloth = PhysicallyBasedMaterial(); cloth.baseColor = .init(tint: SaturdayFloor.flagColor); cloth.roughness = 0.85
+        cloth.metallic = 0.0
         let pivot = Entity()
-        let sequins = Self.sequinFlag()
-        for (mesh, mat) in [(sequins.front, mirror), (sequins.back, mirror)] {
-            if let res = try? MeshResource.generate(from: [Self.descriptor(mesh)]) {
-                let e = ModelEntity(mesh: res, materials: [mat])
-                e.components.set(ImageBasedLightReceiverComponent(imageBasedLight: discoLight))
-                e.position = SIMD3(0.006, 0, 0); pivot.addChild(e)
-            }
-        }
-        if let res = try? MeshResource.generate(from: [Self.descriptor(sequins.backing)]) {
-            let e = ModelEntity(mesh: res, materials: [core]); lit(e)
+        if let res = try? MeshResource.generate(from: [Self.descriptor(Self.sequinFlag().backing)]) {
+            let e = ModelEntity(mesh: res, materials: [cloth]); lit(e)
             e.position = SIMD3(0.006, 0, 0); pivot.addChild(e)
         }
         pivot.position = SIMD3(0, flagTopY, cupZ)
@@ -378,50 +398,65 @@ final class Green3DScene {
         }
         let coreE = ModelEntity(mesh: .generateSphere(radius: Float(Self.discoR) * 0.95), materials: [core])
         lit(coreE); ball.addChild(coreE)
-        ball.position = SIMD3(0, discoTopY, cupZ)
+        ball.position = SIMD3(0, holeY + SaturdayFloor.ballStartM, cupZ)
         ball.isEnabled = false
         ground.addChild(ball)
         disco = ball
-        // Dance floor: 1 ft tiles draped on the green out to ~1.9 m around the cup (the cup in the middle of the
-        // centre tile, which is left out), in four groups that light up in turn. Hidden until a made-putt replay.
-        floorTiles = []
-        let tile = Self.ft, gap = 0.012
-        var groups = [GreenMesh](repeating: GreenMesh(), count: 4)
-        for j in -6...6 {
-            for i in -6...6 where !(i == 0 && j == 0) {
-                let xc = Double(i) * tile, zc = cz + Double(j) * tile
-                guard (xc * xc + (zc - cz) * (zc - cz)).squareRoot() <= 1.9 else { continue }
-                let g = ((i % 4) + 4 + (j * 3 % 4) + 4) % 4
-                var m = groups[g]
-                let base = UInt32(m.positions.count), n = 3
-                for v in 0...n {
-                    for u in 0...n {
-                        let x = xc + (Double(u) / Double(n) - 0.5) * (tile - 2 * gap)
-                        let z = zc + (Double(v) / Double(n) - 0.5) * (tile - 2 * gap)
-                        m.positions.append(SIMD3(Float(x), Float(s.height(x, z) * b + 0.004), Float(-z)))
+        buildFloor(s, b, cz)
+    }
+
+    /// Saturday Floor tiles: 1 ft squares draped on the green (they follow its slope, `tileLift` above it) out to
+    /// `floorRadius` around the cup, the cup's own tile left open. Grouped by ring (distance from the cup, in tiles)
+    /// and colour slot; neighbours never share a slot. Built once per green.
+    private func buildFloor(_ s: GreenSurface, _ b: Double, _ cz: Double) {
+        floor.children.removeAll(); floorGroups = []; floorState = []
+        let tile = SaturdayFloor.tileSize, gap = SaturdayFloor.tileGap, n = Int(SaturdayFloor.floorRadius / tile) + 1
+        var meshes: [Int: [GreenMesh]] = [:]
+        for j in -n...n {
+            for i in -n...n where !(i == 0 && j == 0) {
+                let xc = Double(i) * tile, zc = cz + Double(j) * tile, d = hypot(xc, zc - cz)
+                guard d <= SaturdayFloor.floorRadius else { continue }
+                let ring = max(1, Int((d / tile).rounded()))
+                let slot = ((i + 2 * j) % 4 + 4) % 4
+                var m = GreenMesh()
+                let k = 3
+                for v in 0...k {
+                    for u in 0...k {
+                        let x = xc + (Double(u) / Double(k) - 0.5) * (tile - 2 * gap)
+                        let z = zc + (Double(v) / Double(k) - 0.5) * (tile - 2 * gap)
+                        m.positions.append(SIMD3(Float(x), Float(s.height(x, z) * b + SaturdayFloor.tileLift), Float(-z)))
                         m.normals.append(SIMD3(0, 1, 0)); m.uvs.append(.zero)
                     }
                 }
-                let row = UInt32(n + 1)
-                for v in 0..<UInt32(n) {
-                    for u in 0..<UInt32(n) {
-                        let p = base + v * row + u, q = p + 1, r2 = p + row, s2 = r2 + 1
+                let row = UInt32(k + 1)
+                for v in 0..<UInt32(k) {
+                    for u in 0..<UInt32(k) {
+                        let p = v * row + u, q = p + 1, r2 = p + row, s2 = r2 + 1
                         m.indices += [p, q, r2, q, s2, r2, p, r2, q, q, r2, s2]
                     }
                 }
-                groups[g] = m
+                var groups = meshes[ring] ?? [GreenMesh](repeating: GreenMesh(), count: 4)
+                groups[slot].append(m)
+                meshes[ring] = groups
             }
         }
-        for m in groups {
-            guard let res = try? MeshResource.generate(from: [Self.descriptor(m)]) else { continue }
-            let e = ModelEntity(mesh: res, materials: [partyMats.first ?? UnlitMaterial(color: .magenta)])
-            e.components.set(DynamicLightShadowComponent(castsShadow: false))
-            e.isEnabled = false
-            ground.addChild(e); floorTiles.append(e)
+        for ring in meshes.keys.sorted() {
+            var row: [ModelEntity] = []
+            for (slot, m) in meshes[ring]!.enumerated() {
+                guard !m.indices.isEmpty, let res = try? MeshResource.generate(from: [Self.descriptor(m)]) else {
+                    row.append(ModelEntity()); continue
+                }
+                let e = ModelEntity(mesh: res, materials: [tileDim[slot]])
+                e.components.set(DynamicLightShadowComponent(castsShadow: false))
+                floor.addChild(e); row.append(e)
+            }
+            floorGroups.append(row)
+            floorState.append([Int](repeating: -99, count: 4))
         }
+        floor.isEnabled = false
+        ground.addChild(floor)
     }
 
-    /// Trees well beyond the green, on the same ground: crowns made of many leaf clumps, a few shades of green.
     private func buildTrees(_ s: GreenSurface, _ b: Double, _ cz: Double) {
         var rng = SplitMix64(seed: s.seed &+ 0x7EE5)
         let clump = MeshResource.generateSphere(radius: 1), trunk = MeshResource.generateCylinder(height: 1, radius: 1)
@@ -506,9 +541,20 @@ final class Green3DScene {
         } else {
             camera.look(at: camLook!, from: camEye!, relativeTo: nil)
         }
+        // Saturday Floor: during the celebration, pull back and up so the whole floor fills most of the view's width,
+        // with room below it for the text. Reduce Motion: the camera stays put (the floor only fades in).
+        let party = Float(SaturdayFloor.level(partyE(now)))
+        if party > 0.001 && !reduceMotion {
+            let f = floorFrame(c)
+            let eye0 = camera.position(relativeTo: nil)
+            let fwd0 = camera.orientation(relativeTo: nil).act(SIMD3<Float>(0, 0, -1))
+            let look0 = eye0 + fwd0 * simd_length(f.look - eye0)
+            camera.look(at: look0 + (f.look - look0) * party, from: eye0 + (f.eye - eye0) * party, relativeTo: nil)
+        }
 
         // Dots ride the grid lines (same FlowDots as the 2D view).
-        let dots = showDots ? (dotsAt?(now) ?? []) : []
+        let celebrating = SaturdayFloor.level(partyE(now)) > 0.01
+        let dots = showDots && !celebrating ? (dotsAt?(now) ?? []) : []
         for (i, e) in dotPool.enumerated() {
             guard i < dots.count else { e.isEnabled = false; continue }
             let d = dots[i], x = d.x * ft, z = d.z * ft
@@ -571,24 +617,32 @@ final class Green3DScene {
 
     /// The disco ball (always turning) and, after a made putt, the party: ball down the stick over the cup, flashing
     /// floor tiles, turning light spots and beams, the sun dimmed.
+    /// Seconds since the ball dropped (Saturday Floor), or -1 when there is no celebration.
+    private func partyE(_ now: Date) -> Double { partyStart.map { now.timeIntervalSince($0) } ?? -1 }
+
     private func framePart(_ c: Config, now: Date, dt: Double) {
-        let e = partyStart.map { now.timeIntervalSince($0) } ?? -1
-        let level = e >= 0 ? Float(PuttLabModel.partyLevel(e)) : 0, lower = e >= 0 ? Float(PuttLabModel.discoLower(e)) : 0
-        let morph = e >= 0 ? Float(PuttLabModel.discoMorph(e)) : 0
-        discoSpin += Float(dt) * (0.6 + 2.4 * level)
-        // The flag drops down the stick; once down it twirls and shrinks while the disco ball grows in its place.
-        let ballY = discoTopY + (holeY + 0.36 - discoTopY) * lower
-        let flagY = ballY + Float(Self.flagH) / 2
-        flag?.isEnabled = morph < 0.99
-        flag?.position = SIMD3(0, flagY, cupZ)
-        flag?.scale = SIMD3(repeating: max(1 - morph, 0.001))
-        flag?.orientation = simd_quatf(angle: Float(0.35 + 0.12 * sin(t * 1.3) + 0.05 * sin(t * 3.1)) + morph * 4 * .pi,
-                                       axis: SIMD3(0, 1, 0))
-        disco?.isEnabled = morph > 0.01
+        let e = partyE(now)
+        let level = Float(SaturdayFloor.level(e))
+        // Reduce Motion: a still, lit version: nothing moves, the floor and ball only fade.
+        let lower = reduceMotion ? (level > 0 ? 1 : 0) : Float(SaturdayFloor.ballLower(e))
+        discoSpin += reduceMotion ? 0 : Float(dt) * (0.6 + 1.6 * level)
+        // Mirror ball: lowers in over the cup as the flag fades out (crossfade, no pop); back up as it ends.
+        let hang = holeY + SaturdayFloor.ballHangM, top = holeY + SaturdayFloor.ballStartM
+        let ballY = top + (hang - top) * lower
+        disco?.isEnabled = level > 0.01
         disco?.position = SIMD3(0, ballY, cupZ)
-        disco?.scale = SIMD3(repeating: max(morph, 0.001))
+        disco?.scale = SIMD3(repeating: 1)
         disco?.orientation = simd_quatf(angle: discoSpin, axis: SIMD3(0, 1, 0))
-        // Lights down: sun and sky light to ~10%, a dark veil over the sky; the floor, spots and beams are unlit, so they glow.
+        disco?.components.set(OpacityComponent(opacity: level))
+        let flagShown = 1 - level
+        flag?.isEnabled = flagShown > 0.01
+        stick?.isEnabled = flagShown > 0.01
+        flag?.components.set(OpacityComponent(opacity: flagShown))
+        stick?.components.set(OpacityComponent(opacity: flagShown))
+        flag?.position = SIMD3(0, flagTopY, cupZ)
+        flag?.orientation = simd_quatf(angle: reduceMotion ? 0.35 : Float(0.35 + 0.12 * sin(t * 1.3) + 0.05 * sin(t * 3.1)),
+                                       axis: SIMD3(0, 1, 0))
+        // Lights down: sun and sky light to ~10%, a dark veil over the sky; the floor and beams are unlit, so they glow.
         sun.light.intensity = 4200 * (1 - 0.9 * level)
         if abs(level - lastLevel) > 0.005 || (level == 0 && lastLevel != 0) {
             lastLevel = level
@@ -598,30 +652,38 @@ final class Green3DScene {
         }
         let on = level > 0.01
         party.isEnabled = on
-        guard on else {
-            if lastBeat != -1 { floorTiles.forEach { $0.isEnabled = false }; lastBeat = -1 }
-            return
-        }
+        floor.isEnabled = on
+        gridEntity?.isEnabled = !on                 // the slope grid steps aside, and comes back as it was
+        holeRings?.isEnabled = !on
+        guard on else { return }
         party.components.set(OpacityComponent(opacity: level))
-        let beat = Int(max(e, 0) / 0.3)
-        if beat != lastBeat {
-            lastBeat = beat
-            for (g, tileGroup) in floorTiles.enumerated() {
-                tileGroup.isEnabled = (g + beat) % 4 != 0
-                let k = (g + beat) % 4      // 0 dark; 2 bright; 1 and 3 soft
-                tileGroup.model?.materials = [k == 2 ? partyMats[(g + beat) % partyMats.count] : dimMat[(g + beat) % dimMat.count]]
+        floor.components.set(OpacityComponent(opacity: level))
+        // Tiles: rings light outward from the cup (a cream flash as each lights), then every beat each tile moves on
+        // one colour. Materials change only when a group's state changes: never faster than the 0.6 s beat.
+        let beat = reduceMotion ? 0 : Int(max(e, 0) / SaturdayFloor.beatS)
+        let nRings = floorGroups.count
+        for (k, row) in floorGroups.enumerated() {
+            let litAt = reduceMotion ? 0 : SaturdayFloor.ringLightsAt(k + 1, of: nRings)
+            for (slot, g) in row.enumerated() {
+                let state: Int
+                if e < litAt { state = -1 }                                              // not lit yet
+                else if !reduceMotion && e < litAt + SaturdayFloor.flashS { state = -2 }  // the leading ring's flash
+                else { state = (slot + beat) % 4 }
+                guard state != floorState[k][slot] else { continue }
+                floorState[k][slot] = state
+                g.model?.materials = [state == -1 ? tileDim[slot] : state == -2 ? tileFlash : tileLit[state]]
             }
         }
-        for tileGroup in floorTiles { tileGroup.components.set(OpacityComponent(opacity: level)) }
         let s = c.surface, b = c.boost, hz = Double(-cupZ)
         let from = SIMD3<Float>(0, ballY, cupZ)
         var k = 0
         for (i, spot) in spots.enumerated() {
-            let r = 0.2 + 1.6 * GrooveDrop.rand(i, 1)
+            let r = 0.2 + (SaturdayFloor.floorRadius - 0.2) * GrooveDrop.rand(i, 1)
             let a = GrooveDrop.rand(i, 2) * 2 * .pi + Double(discoSpin) * (0.5 + 0.3 * GrooveDrop.rand(i, 3))
             let x = r * cos(a), z = hz + r * sin(a)
             let p = SIMD3(Float(x), Float(s.height(x, z) * b + 0.006), Float(-z))
             spot.position = p
+            spot.isEnabled = false                     // the tiles are the light now; beams still land here
             if i % 3 == 0, k < beams.count {
                 let d = p - from, len = simd_length(d)
                 beams[k].position = from + d / 2
@@ -630,6 +692,22 @@ final class Green3DScene {
                 k += 1
             }
         }
+    }
+
+    /// Celebration camera: on the start-to-hole line, looking down at the floor from `cameraElevationDeg`, far enough
+    /// that the floor fills `widthFill` of the view's width, the floor a little high to leave room for the text.
+    private func floorFrame(_ c: Config) -> (eye: SIMD3<Float>, look: SIMD3<Float>) {
+        let R = SaturdayFloor.floorRadius, cz = c.targetFt * Self.ft
+        let aspect = max(Double(viewSize.width / max(viewSize.height, 1)), 0.3)
+        let tv = tan(Double(Self.fovY) / 2 * .pi / 180), th = tv * aspect
+        let el = SaturdayFloor.cameraElevationDeg * .pi / 180
+        let dW = R / (SaturdayFloor.widthFill * th)
+        let dH = R * sin(el) / ((1 - SaturdayFloor.textRoom) * tv)
+        let d = max(dW, dH) * 1.08 + R * cos(el) * 0.3          // perspective: the near edge looks bigger
+        let centre = SIMD3<Float>(0, holeY, Float(-cz))
+        let look = centre + SIMD3<Float>(0, Float(R * 0.25), Float(R * SaturdayFloor.textRoom * 1.6))
+        let eye = centre + SIMD3<Float>(0, Float(d * sin(el)), Float(d * cos(el)))
+        return (eye, look)
     }
 
     /// A disco ball's mirror tiles: latitude bands of flat square-ish facets with small gaps (flat normals, so each

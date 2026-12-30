@@ -544,7 +544,15 @@ struct UndulationView: View {
             }
         }
         .overlay(alignment: .topLeading) { caption }
-        .overlay(alignment: .bottomTrailing) { if showMap || showDots { legend } }
+        .overlay(alignment: .bottomTrailing) {
+            // The slope legend steps aside during the celebration, and comes back as it was.
+            if showMap || showDots {
+                TimelineView(.periodic(from: .now, by: 0.1)) { tl in
+                    let e = celebrationStart.map { tl.date.timeIntervalSince($0) } ?? -1
+                    legend.opacity(e >= 0 && e < PuttLabModel.celebrationS ? 0 : 1)
+                }
+            }
+        }
         .background(Color(red: 0.05, green: 0.07, blue: 0.12))
         .onAppear {
             putt.greenShowing = true
@@ -575,7 +583,7 @@ struct UndulationView: View {
         .overlay { if putt.greenMode == .course { CourseGate(putt: putt, course: putt.course) } }
         .overlay(alignment: .top) { if let r = putt.replay { replayBadge(r) } }
         .overlay(alignment: .bottom) {
-            if putt.canReplay && putt.replay == nil {
+            if putt.canReplay && putt.replay == nil && putt.liveCelebration == nil {   // not over the celebration text
                 Button { putt.replayLast() } label: {
                     Label("Replay", systemImage: "arrow.counterclockwise.circle.fill").font(.callout.bold())
                 }
@@ -674,7 +682,7 @@ struct UndulationView: View {
 
     /// Made-putt replay: when the Groove Drop starts (the replay ball reaching the cup), nil otherwise.
     private var celebrationStart: Date? {
-        guard let r = putt.replay, r.putt.holed else { return nil }
+        guard let r = putt.replay, r.putt.holed else { return putt.liveCelebration }   // the live make (Saturday Floor)
         return r.startedAt.addingTimeInterval(r.putt.duration)
     }
 

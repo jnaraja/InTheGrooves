@@ -798,6 +798,23 @@
   Player 2 (pink ball, stroke 1, 19.6 ft); full round to "Tie: Player 1 & Player 2 on 4"; 2-player Set 1 round
   started fine (hole 1 played by both; the rest not recorded: Simulator slowed by a build). Phone build OK.
   Not done: phone; the 2D green still draws a white ball. Status: Implemented (Simulator).
+- 2026-12-29: main fast-forwarded to course mode C1-C4 (local, not pushed). The Saturday Wax record (branch
+  feature/saturday-wax, 084e9b4) is parked, not merged: Jonathan chose "Saturday Floor" instead.
+- 2026-12-29: Saturday Floor made-putt celebration (branch feature/saturday-floor, from main). Plan approved: normal
+  yellow flag that crossfades out while the mirror ball lowers in over the cup; square 1 ft tiles around the cup
+  (to 1.25 m, following the green's slope) in #ffb21a / #ff5a1f / #e0218a / #7a2cc9, lighting outward ring by ring
+  over 0.6 s with a cream (#ffe7b0) flash on the leading ring, then every tile one colour on per 0.6 s beat (100
+  BPM; materials only change on a state change); fade in 0.35 s, hold to 4.1 s, out 0.9 s (5.0 s). The live make
+  celebrates (no automatic replay for makes; Replay still shows it). Slope dots, grid, distance rings and legend
+  hidden during it and restored; "In the groove!" low in the view (Replay button hidden meanwhile); notes in the
+  floor colours, no rings. Camera pulls back to frame the floor. Reduce Motion: still, lit floor, no camera move,
+  no notes, fades only. Course waits for the celebration before moving the view or showing the hole card. All
+  colours, times and sizes in SaturdayFloor.swift. Phone measurement: Documents/live/celebrations.csv (render fps
+  median and low over the celebration, memory, thermal, Reduce Motion). Simulator: live make (colours swap, ball
+  over the cup, legend and grid hidden, flag back after), Reduce Motion run, course hole holed in 2 then the round
+  card. The ring sweep fell between recorded Simulator frames (not seen). Phone build OK; GrooveCore 80/80.
+  Not measured: any frame rate on the phone. The 2D green keeps its old celebration (with the new timing).
+  Status: Implemented (Simulator).
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

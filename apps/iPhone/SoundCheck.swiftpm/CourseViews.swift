@@ -31,7 +31,7 @@ struct CourseGate: View {
                         Button("Undo last putt") { putt.courseUndo() }.font(.caption.weight(.bold)).foregroundStyle(Groove.dim)
                     }
                 }
-            } else if course.holeComplete && putt.replay == nil && putt.lifecyclePhase == .ready {   // after the replay
+            } else if course.holeComplete && !putt.celebrating && putt.replay == nil && putt.lifecyclePhase == .ready {   // after the replay
                 if course.finished {
                     card(width: 420) {
                         GrooveLabel(text: "Round complete")
