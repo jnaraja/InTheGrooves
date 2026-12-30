@@ -419,7 +419,7 @@ private struct StillGreen: View, Equatable {
             let rod = Path(CGRect(x: base.x - pw / 2, y: top.y, width: pw, height: base.y - top.y))
             ctx.fill(rod, with: .linearGradient(Gradient(colors: [Color(white: 0.62), .white, Color(white: 0.95), Color(white: 0.55)]),
                                                 startPoint: CGPoint(x: base.x - pw / 2, y: 0), endPoint: CGPoint(x: base.x + pw / 2, y: 0)))
-            // The disco ball on top is drawn with the moving things (it turns; it comes down after a made putt).
+            // The disco flag is drawn with the moving things (it twinkles; it comes down after a made putt).
             // Soft vignette.
             ctx.fill(Path(CGRect(x: 0, y: 0, width: w, height: h)),
                      with: .radialGradient(Gradient(colors: [.clear, .clear, .black.opacity(0.28)]),
@@ -595,18 +595,21 @@ struct UndulationView: View {
         return (s.x / 0.3048, s.z / 0.3048, drop)
     }
 
-    /// The disco ball on the flagstick, and after a made putt (replay) the dance floor: the green around the cup turns
-    /// into flashing 1 ft tiles, the light dims, the ball comes down the stick and throws turning light spots around.
+    /// The disco flag on the flagstick, and after a made putt (replay) the dance floor: the green around the cup turns
+    /// into flashing 1 ft tiles, the light dims, the flag drops down the stick and turns into a disco ball that throws turning light spots around.
     /// Display only.
     private func drawDisco(_ ctx: inout GraphicsContext, _ L: GreenLayout, _ cam: GreenCam, _ size: CGSize, now: Date) {
         let target = putt.targetFt, yh = L.y(0, target), sc = cam.scale(target)
         let e = celebrationStart.map { now.timeIntervalSince($0) } ?? -1
         let party = e >= 0 ? PuttLabModel.partyLevel(e) : 0, lower = e >= 0 ? PuttLabModel.discoLower(e) : 0
+        let morph = e >= 0 ? PuttLabModel.discoMorph(e) : 0
         let t = now.timeIntervalSinceReferenceDate
         let spin = t.truncatingRemainder(dividingBy: 1000) * 0.6 + max(e, 0) * 2.4 * party
         let r = max(3, sc * 0.4)
-        let topY = yh + 3.8 + 0.4, lowY = yh + 1.05
-        let center = cam.p(0, target, topY + (lowY - topY) * lower)
+        let fl = sc * 1.4, fh = sc * 0.85                       // flag size (as the old flag)
+        let topY = yh + 3.8, lowY = yh + 1.05 + 0.85 / 2       // flag top; the ball sits at the flag's middle
+        let attach = cam.p(0, target, topY + (lowY - topY) * lower)
+        let center = CGPoint(x: attach.x, y: attach.y + fh / 2)
         if party > 0.01 {
             ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(red: 0.01, green: 0.01, blue: 0.05).opacity(0.72 * party)))
             // Dance floor: 1 ft tiles out to ~6 ft around the cup, the cup in the middle of the centre tile.
@@ -647,7 +650,13 @@ struct UndulationView: View {
                          with: .color(col.opacity(0.9 * party)))
             }
         }
-        DiscoBall.draw(&ctx, at: center, r: r * (1 + 0.5 * lower), spin: spin, party: party)
+        // The flag; after a made putt, once down the stick, it twirls narrower and the disco ball grows in its place.
+        let pw = max(2, sc * 0.05)
+        DiscoFlag.draw(&ctx, attach: CGPoint(x: attach.x + pw / 2, y: attach.y + pw * 0.3), length: fl, height: fh,
+                       time: t.truncatingRemainder(dividingBy: 1000), squash: abs(cos(morph * 2 * .pi)) * (1 - morph))
+        if morph > 0.01 {
+            DiscoBall.draw(&ctx, at: center, r: r * (1 + 0.5 * lower) * morph, spin: spin, party: party)
+        }
     }
 
     /// Made-putt replay: when the Groove Drop starts (the replay ball reaching the cup), nil otherwise.

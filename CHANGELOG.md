@@ -729,6 +729,10 @@
 - 2026-12-28: Party lights down (Jonathan): white lights instead of colours (floor tiles in bright / soft white,
   white spots and beams); the scene dims (sun and sky light to ~10%, a dark veil over the sky in 3D, a dark wash in
   2D). The 3D disco ball has its own sky light so it stays bright. Simulator: seen in 3D and 2D; clips 10/11 redone.
+- 2026-12-28: Disco flag (Jonathan): the flag is back, covered in mirror sequins (3D: flat sequins tilted at random
+  on both faces of a dark cloth, catching the light as it swings; 2D and Flat: twinkling sequin grid). After a made
+  putt the flag drops down the stick, twirls and shrinks while the disco ball grows in its place (GrooveDrop
+  discoMorph), and turns back into the flag before rising at the end. Simulator: seen in 3D and 2D; clips 10/11 redone.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

@@ -250,7 +250,12 @@ final class PuttLabModel: ObservableObject {
         func smooth(_ u: Double) -> Double { let c = min(max(u, 0), 1); return c * c * (3 - 2 * c) }
         return smooth(e / 0.35) * (1 - smooth((e - (celebrationS - 0.7)) / 0.7))
     }
-    /// How far the disco ball has come down the flagstick toward the cup (0 at the top, 1 hanging over the cup).
+    /// The disco flag turning into the disco ball once it is down (0 flag, 1 ball), and back before it goes up.
+    static func discoMorph(_ e: Double) -> Double {
+        func smooth(_ u: Double) -> Double { let c = min(max(u, 0), 1); return c * c * (3 - 2 * c) }
+        return smooth((e - 0.6) / 0.4) * (1 - smooth((e - (celebrationS - 1.3)) / 0.4))
+    }
+    /// How far the disco flag (then ball) has come down the flagstick toward the cup (0 at the top, 1 hanging over the cup).
     static func discoLower(_ e: Double) -> Double {
         func smooth(_ u: Double) -> Double { let c = min(max(u, 0), 1); return c * c * (3 - 2 * c) }
         return smooth(e / 0.8) * (1 - smooth((e - (celebrationS - 0.9)) / 0.8))

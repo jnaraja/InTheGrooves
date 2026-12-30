@@ -79,7 +79,9 @@ final class Green3DScene {
     private let sun = DirectionalLight()
     private var ball = ModelEntity()
     private var dotPool: [ModelEntity] = []
-    private var disco: Entity?                     // the disco ball on the flagstick (in place of the flag)
+    private var disco: Entity?                     // the disco ball (made-putt party only)
+    private var flag: Entity?                      // the disco flag: sequins that catch the light
+    private var flagTopY: Float = 0
     private var discoTopY: Float = 0, holeY: Float = 0, cupZ: Float = 0, discoSpin: Float = 0
     private var floorTiles: [ModelEntity] = []      // dance floor: four groups of tiles that flash in turn
     private let party = Entity()                    // spots and beams (built once; placed each frame)
@@ -324,27 +326,47 @@ final class Green3DScene {
         var dm = PhysicallyBasedMaterial(); dm.baseColor = .init(tint: .init(white: 0.08, alpha: 1)); dm.roughness = 1.0
         add(bottom, material: dm)
 
-        // Flagstick standing in the cup, the disco ball on top. Shorter than a real 7 ft stick (about 4 ft, like the 2D
-        // drawing) so the ball is in view from the golfer's eye: a real stick's top is above the picture.
+        // Flagstick standing in the cup, the disco flag on top. Shorter than a real 7 ft stick (about 4 ft, like the 2D
+        // drawing) so the flag is in view from the golfer's eye: a real stick's top is above the picture.
         let stickH: Float = 1.15 + Float(depth)
         var sm = PhysicallyBasedMaterial(); sm.baseColor = .init(tint: .init(white: 0.97, alpha: 1)); sm.roughness = 0.35
         let stick = ModelEntity(mesh: .generateCylinder(height: stickH, radius: 0.0064), materials: [sm])
         stick.position = SIMD3(0, Float(hc - depth) + stickH / 2, Float(-cz))
         lit(stick); ground.addChild(stick)
-        // Disco ball on top (Jonathan, 2026-12-28: in place of the flag): mirror tiles on a dark core, turning.
-        holeY = Float(hc); cupZ = Float(-cz); discoTopY = Float(hc - depth) + stickH + Float(Self.discoR) * 0.7
-        let ball = Entity()
+        // Disco flag on top (Jonathan, 2026-12-28): a waving flag covered in mirror sequins. After a made putt it drops
+        // down the stick and turns into the disco ball (the ball is hidden until then).
+        holeY = Float(hc); cupZ = Float(-cz)
+        flagTopY = Float(hc - depth) + stickH - 0.02
+        discoTopY = flagTopY - Float(Self.flagH) / 2
         var mirror = PhysicallyBasedMaterial()
         mirror.baseColor = .init(tint: .init(white: 0.92, alpha: 1)); mirror.metallic = 1.0; mirror.roughness = 0.06
+        var core = PhysicallyBasedMaterial(); core.baseColor = .init(tint: .init(white: 0.12, alpha: 1)); core.roughness = 0.8
+        let pivot = Entity()
+        let sequins = Self.sequinFlag()
+        for (mesh, mat) in [(sequins.front, mirror), (sequins.back, mirror)] {
+            if let res = try? MeshResource.generate(from: [Self.descriptor(mesh)]) {
+                let e = ModelEntity(mesh: res, materials: [mat])
+                e.components.set(ImageBasedLightReceiverComponent(imageBasedLight: discoLight))
+                e.position = SIMD3(0.006, 0, 0); pivot.addChild(e)
+            }
+        }
+        if let res = try? MeshResource.generate(from: [Self.descriptor(sequins.backing)]) {
+            let e = ModelEntity(mesh: res, materials: [core]); lit(e)
+            e.position = SIMD3(0.006, 0, 0); pivot.addChild(e)
+        }
+        pivot.position = SIMD3(0, flagTopY, cupZ)
+        ground.addChild(pivot)
+        flag = pivot
+        let ball = Entity()
         if let mesh = try? MeshResource.generate(from: [Self.descriptor(Self.discoMesh(radius: Self.discoR))]) {
             let e = ModelEntity(mesh: mesh, materials: [mirror])
             e.components.set(ImageBasedLightReceiverComponent(imageBasedLight: discoLight))
             ball.addChild(e)
         }
-        var core = PhysicallyBasedMaterial(); core.baseColor = .init(tint: .init(white: 0.12, alpha: 1)); core.roughness = 0.8
         let coreE = ModelEntity(mesh: .generateSphere(radius: Float(Self.discoR) * 0.95), materials: [core])
         lit(coreE); ball.addChild(coreE)
         ball.position = SIMD3(0, discoTopY, cupZ)
+        ball.isEnabled = false
         ground.addChild(ball)
         disco = ball
         // Dance floor: 1 ft tiles draped on the green out to ~1.9 m around the cup (the cup in the middle of the
@@ -486,15 +508,72 @@ final class Green3DScene {
     }
 
     static let discoR = 0.14            // m: bigger than a real one, to read from the golfer's view
+    static let flagW = 0.5, flagH = 0.34 // m
+
+    /// The disco flag: mirror sequins in rows on both faces of a dark waving cloth. Each sequin is flat and tilted a
+    /// little at random, so they catch the light one by one as the flag swings.
+    static func sequinFlag() -> (front: GreenMesh, back: GreenMesh, backing: GreenMesh) {
+        func surf(_ u: Double, _ v: Double) -> SIMD3<Double> {
+            SIMD3(u * flagW, -v * flagH - u * 0.04, 0.03 * u * sin(u * 7 + v * 1.5))
+        }
+        var front = GreenMesh(), back = GreenMesh(), backing = GreenMesh()
+        let cols = 18, rows = 12
+        for j in 0..<rows {
+            for i in 0..<cols {
+                let u0 = Double(i) / Double(cols), u1 = Double(i + 1) / Double(cols)
+                let v0 = Double(j) / Double(rows), v1 = Double(j + 1) / Double(rows)
+                let um = (u0 + u1) / 2, vm = (v0 + v1) / 2, c = surf(um, vm)
+                let tu = surf(um + 0.01, vm) - surf(um - 0.01, vm), tv = surf(um, vm + 0.01) - surf(um, vm - 0.01)
+                var n = simd_normalize(simd_cross(tv, tu))
+                let k = Double(j * cols + i)
+                n = simd_normalize(n + SIMD3(0.3 * sin(k * 12.9898), 0.3 * sin(k * 78.233), 0))
+                for (mesh, side) in [(0, 1.0), (1, -1.0)] {
+                    var m = mesh == 0 ? front : back
+                    let base = UInt32(m.positions.count)
+                    for (u, v) in [(u0, v0), (u1, v0), (u1, v1), (u0, v1)] {
+                        let p = c + (surf(u, v) - c) * 0.84 + n * 0.0015 * side
+                        m.positions.append(SIMD3<Float>(p)); m.normals.append(SIMD3<Float>(n * side)); m.uvs.append(.zero)
+                    }
+                    m.indices += [base, base + 1, base + 2, base, base + 2, base + 3, base, base + 2, base + 1, base, base + 3, base + 2]
+                    if mesh == 0 { front = m } else { back = m }
+                }
+            }
+        }
+        let bc = 16, br = 8
+        for j in 0...br {
+            for i in 0...bc {
+                let u = Double(i) / Double(bc), v = Double(j) / Double(br)
+                backing.positions.append(SIMD3<Float>(surf(u, v))); backing.normals.append(SIMD3(0, 0, 1)); backing.uvs.append(.zero)
+            }
+        }
+        let rw = UInt32(bc + 1)
+        for j in 0..<UInt32(br) {
+            for i in 0..<UInt32(bc) {
+                let p = j * rw + i, q = p + 1, r2 = p + rw, s2 = r2 + 1
+                backing.indices += [p, r2, q, q, r2, s2, p, q, r2, q, s2, r2]
+            }
+        }
+        return (front, back, backing)
+    }
 
     /// The disco ball (always turning) and, after a made putt, the party: ball down the stick over the cup, flashing
     /// floor tiles, turning light spots and beams, the sun dimmed.
     private func framePart(_ c: Config, now: Date, dt: Double) {
         let e = partyStart.map { now.timeIntervalSince($0) } ?? -1
         let level = e >= 0 ? Float(PuttLabModel.partyLevel(e)) : 0, lower = e >= 0 ? Float(PuttLabModel.discoLower(e)) : 0
+        let morph = e >= 0 ? Float(PuttLabModel.discoMorph(e)) : 0
         discoSpin += Float(dt) * (0.6 + 2.4 * level)
+        // The flag drops down the stick; once down it twirls and shrinks while the disco ball grows in its place.
         let ballY = discoTopY + (holeY + 0.36 - discoTopY) * lower
+        let flagY = ballY + Float(Self.flagH) / 2
+        flag?.isEnabled = morph < 0.99
+        flag?.position = SIMD3(0, flagY, cupZ)
+        flag?.scale = SIMD3(repeating: max(1 - morph, 0.001))
+        flag?.orientation = simd_quatf(angle: Float(0.35 + 0.12 * sin(t * 1.3) + 0.05 * sin(t * 3.1)) + morph * 4 * .pi,
+                                       axis: SIMD3(0, 1, 0))
+        disco?.isEnabled = morph > 0.01
         disco?.position = SIMD3(0, ballY, cupZ)
+        disco?.scale = SIMD3(repeating: max(morph, 0.001))
         disco?.orientation = simd_quatf(angle: discoSpin, axis: SIMD3(0, 1, 0))
         // Lights down: sun and sky light to ~10%, a dark veil over the sky; the floor, spots and beams are unlit, so they glow.
         sun.light.intensity = 4200 * (1 - 0.9 * level)

@@ -131,3 +131,42 @@ enum DiscoBall {
         return x - floor(x)
     }
 }
+
+/// The disco flag (2026-12-28, Jonathan): the flag covered in mirror sequins that twinkle. `attach` is the top of the
+/// flagstick; `squash` (0...1) narrows it for the twirl when it turns into the disco ball.
+enum DiscoFlag {
+    static func draw(_ ctx: inout GraphicsContext, attach top: CGPoint, length fl: Double, height fh: Double,
+                     time t: Double, squash: Double = 1) {
+        guard fl > 2, squash > 0.02 else { return }
+        let fx = top.x, fy = top.y
+        var flag = Path()   // cloth: wavy top and bottom edges, the free end hanging a little lower
+        flag.move(to: CGPoint(x: fx, y: fy))
+        flag.addCurve(to: CGPoint(x: fx + fl, y: fy + fh * 0.12),
+                      control1: CGPoint(x: fx + fl * 0.33, y: fy - fh * 0.14), control2: CGPoint(x: fx + fl * 0.66, y: fy + fh * 0.22))
+        flag.addCurve(to: CGPoint(x: fx + fl * 0.98, y: fy + fh * 1.02),
+                      control1: CGPoint(x: fx + fl * 1.04, y: fy + fh * 0.45), control2: CGPoint(x: fx + fl * 0.95, y: fy + fh * 0.75))
+        flag.addCurve(to: CGPoint(x: fx, y: fy + fh),
+                      control1: CGPoint(x: fx + fl * 0.66, y: fy + fh * 1.1), control2: CGPoint(x: fx + fl * 0.33, y: fy + fh * 0.76))
+        flag.closeSubpath()
+        var c = ctx
+        c.translateBy(x: fx, y: 0); c.scaleBy(x: squash, y: 1); c.translateBy(x: -fx, y: 0)
+        c.fill(flag, with: .color(Color(white: 0.18)))
+        c.clip(to: flag)
+        let cols = max(4, min(14, Int(fl / 3))), rows = max(3, cols * 2 / 3)
+        let w = fl * 1.05 / Double(cols), h = fh * 1.15 / Double(rows)
+        for j in 0..<rows {
+            for i in 0..<cols {
+                let k = Double(j * cols + i)
+                let hsh = { (a: Double) -> Double in let x = sin(k * a) * 43758.5453; return x - floor(x) }
+                let wave = sin(Double(i) * 0.9 - t * 2.2) * fh * 0.06                   // follows the cloth's ripple
+                let x = fx + Double(i) * w, y = fy - fh * 0.08 + Double(j) * h + wave * Double(i) / Double(cols)
+                let tw = 0.5 + 0.5 * sin(t * 3 + hsh(12.9898) * 6.28)              // twinkle
+                let shade = Double(i) / Double(cols)                                // light from the stick side
+                var b = 0.45 + 0.35 * hsh(78.233) - 0.15 * shade
+                if tw > 0.93 { b = 1 }
+                c.fill(Path(CGRect(x: x + w * 0.08, y: y + h * 0.08, width: w * 0.84, height: h * 0.84)),
+                       with: .color(Color(white: min(b, 1))))
+            }
+        }
+    }
+}

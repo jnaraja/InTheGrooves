@@ -221,14 +221,13 @@ struct GreenView: View {
             ctx.stroke(ellipse(cam, z: target, r: r), with: .color(.white.opacity(op)), lineWidth: 1.5)
         }
 
-        // Hole, then the flagstick with the disco ball on top.
+        // Hole, then the flagstick with the disco flag.
         ctx.fill(ellipse(cam, z: target, r: Self.holeR), with: .color(Color(white: 0.06)))
         let base = cam.p(0, target), top = cam.p(0, target, 3.8)  // just under eye height: flag top near the horizon
         var pole = Path(); pole.move(to: base); pole.addLine(to: top)
         ctx.stroke(pole, with: .color(.white.opacity(0.9)), lineWidth: max(1.5, cam.scale(target) * 0.04))
-        let br = max(3, cam.scale(target) * 0.32)
-        DiscoBall.draw(&ctx, at: CGPoint(x: top.x, y: top.y - br * 0.6), r: br,
-                       spin: now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1000) * 0.6)
+        DiscoFlag.draw(&ctx, attach: top, length: cam.scale(target) * 1.4, height: cam.scale(target) * 0.9,
+                       time: now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1000))
 
         // Ball: rolled path, shadow, ball. Before the first putt it waits at the start.
         var z = current(now).z
