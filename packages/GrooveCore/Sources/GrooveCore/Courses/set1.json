@@ -1,0 +1,82 @@
+{
+  "id": "set1",
+  "name": "Set 1",
+  "holes": [
+    {
+      "id": "set1-1",
+      "name": "Needle Drop",
+      "par": 3,
+      "stimpFt": 11,
+      "start": { "u": 0.0, "w": -2.2 },
+      "cup": { "u": 0.0, "w": 1.46 },
+      "green": {
+        "halfU": 6.0,
+        "halfW": 7.5,
+        "outline": [ { "k": 2, "amp": 0.04, "phase": 1.1 } ],
+        "shapes": [ { "type": "plane", "acrossPct": 0.0, "backPct": 1.0 } ]
+      }
+    },
+    {
+      "id": "set1-2",
+      "name": "Opening Act",
+      "par": 3,
+      "stimpFt": 11,
+      "start": { "u": 1.0, "w": -2.5 },
+      "cup": { "u": -0.6, "w": 1.47 },
+      "green": {
+        "halfU": 6.5,
+        "halfW": 8.0,
+        "outline": [ { "k": 3, "amp": 0.04, "phase": 0.4 } ],
+        "shapes": [ { "type": "plane", "acrossPct": -1.0, "backPct": 0.5 } ]
+      }
+    },
+    {
+      "id": "set1-3",
+      "name": "Bassline",
+      "par": 3,
+      "stimpFt": 11,
+      "start": { "u": -0.5, "w": -2.8 },
+      "cup": { "u": 0.7, "w": 1.6 },
+      "green": {
+        "halfU": 6.5,
+        "halfW": 8.5,
+        "outline": [ { "k": 2, "amp": 0.05, "phase": 2.3 }, { "k": 3, "amp": 0.03, "phase": 0.9 } ],
+        "shapes": [
+          { "type": "plane", "acrossPct": 0.5, "backPct": -0.6 },
+          { "type": "ridge", "u": 0.0, "w": -0.5, "heightM": 0.015, "lengthM": 4.0, "widthM": 1.2, "angleDeg": 0 }
+        ]
+      }
+    },
+    {
+      "id": "set1-4",
+      "name": "Slow Groove",
+      "par": 3,
+      "stimpFt": 11,
+      "start": { "u": 0.8, "w": -3.0 },
+      "cup": { "u": -0.4, "w": 2.05 },
+      "green": {
+        "halfU": 7.0,
+        "halfW": 9.0,
+        "outline": [ { "k": 2, "amp": 0.05, "phase": 0.2 } ],
+        "shapes": [ { "type": "plane", "acrossPct": 0.8, "backPct": -0.6 } ]
+      }
+    },
+    {
+      "id": "set1-5",
+      "name": "B-Side",
+      "par": 3,
+      "stimpFt": 11,
+      "start": { "u": -1.2, "w": -3.2 },
+      "cup": { "u": 0.6, "w": 2.3 },
+      "green": {
+        "halfU": 7.5,
+        "halfW": 9.5,
+        "outline": [ { "k": 2, "amp": 0.04, "phase": 1.7 }, { "k": 4, "amp": 0.03, "phase": 0.5 } ],
+        "shapes": [
+          { "type": "plane", "acrossPct": -0.4, "backPct": 0.9 },
+          { "type": "ridge", "u": 0.2, "w": -0.4, "heightM": -0.012, "lengthM": 5.0, "widthM": 2.0, "angleDeg": 20 }
+        ]
+      }
+    }
+  ]
+}

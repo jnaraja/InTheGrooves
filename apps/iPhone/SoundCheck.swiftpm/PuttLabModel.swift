@@ -84,7 +84,6 @@ final class PuttLabModel: ObservableObject {
     @Published var greenMode = GreenMode(rawValue: UserDefaults.standard.string(forKey: "greenMode") ?? "") ?? .flat {
         didSet {
             UserDefaults.standard.set(greenMode.rawValue, forKey: "greenMode"); resetPutt()
-            if greenMode == .course && course.round == nil { course.start() }   // course: a round to play at once
         }
     }
     @Published var severity = GreenSurface.Severity(rawValue: UserDefaults.standard.string(forKey: "greenSeverity") ?? "") ?? .medium {
@@ -170,7 +169,7 @@ final class PuttLabModel: ObservableObject {
     private var lastBallPts = 0.0
     /// The app will take a putt now (Undulation: lifecycle ready; Flat: the live ball not rolling).
     private var appTakesPutt: Bool {
-        sloped ? lifecycle.phase == .ready && (!inCourse || course.takesPutt) : !live.rolling
+        sloped ? lifecycle.phase == .ready && (greenMode != .course || course.takesPutt) : !live.rolling
     }
 
     // MARK: course mode (C2)
@@ -187,7 +186,9 @@ final class PuttLabModel: ObservableObject {
         let v = course.puttFinished(path: vp.path, holed: vp.holed, cupEvents: vp.cupEvents)
         row.course = v.map(CourseModel.note) ?? "not taken"
     }
-    func courseStart() { course.start(); resetPutt(); aimRad = 0 }
+    func courseStart(_ mode: CourseMode) { course.start(mode); resetPutt(); aimRad = 0 }
+    func coursePlayAgain() { course.playAgain(); resetPutt(); aimRad = 0 }
+    func courseNextHole() { course.nextHole(); resetPutt(); aimRad = 0 }
     func courseReady() { course.ready(); checkReadyPing() }
     var canCourseUndo: Bool {
         inCourse && course.canUndo && [.ready, .detecting, .result, .rearming].contains(lifecyclePhase)
@@ -202,7 +203,7 @@ final class PuttLabModel: ObservableObject {
 
     /// Launch the virtual putt from a speed at 3 ft (m/s). Returns it, or nil if a putt is already active.
     private func launch(speed3Mps v: Double?, estimateM m: Double, crossingS: Double?, source: String) -> VirtualPutt? {
-        if inCourse && !course.takesPutt { return nil }      // course: only after Ready, from the ball's real spot
+        if greenMode == .course && !course.takesPutt { return nil }   // course: only in a round, after Ready, from the ball's real spot
         let a = RollEstimate.deceleration(stimpFt: puttStimpFt), holeM = puttTargetFt * RollEstimate.metersPerFoot
         let sim = PuttSim.roll(on: surface, speed: (2 * a * m).squareRoot(), aim: aimRad, rollDecel: a, holeM: holeM)
         let now = Date()
@@ -369,8 +370,11 @@ final class PuttLabModel: ObservableObject {
         courseSink = course.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         #if targetEnvironment(simulator)
         if UserDefaults.standard.bool(forKey: "courseFresh") { course.quit() }   // Simulator checks: a new round each run
+        // `-courseRound quick1|practice`: start that round at once (no picker), for flow checks.
+        if let m = UserDefaults.standard.string(forKey: "courseRound"), course.round == nil {
+            course.start(m == "practice" ? .practice : .quickSet(Int(m.dropFirst(5)) ?? 1))
+        }
         #endif
-        if greenMode == .course && course.round == nil { course.start() }
         timer.onState = { [weak self] s in DispatchQueue.main.async { self?.show(s) } }
         timer.onGatePutt = { [weak self] r in DispatchQueue.main.async { self?.record(r) } }
         timer.onLastGateSpeed = { [weak self] v, tc in

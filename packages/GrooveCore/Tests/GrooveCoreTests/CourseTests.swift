@@ -121,7 +121,7 @@ final class CourseTests: XCTestCase {
     /// Every hole in every shipped course: start and cup on the green, a fair cup area, a putt length that suits par
     /// 3, and at least one simulated putt from the start that drops.
     func testShippedHolesArePlayable() throws {
-        for name in ["practice"] {
+        for name in ["practice", "set1"] {
             let c = try Course.bundled(name)
             XCTAssertFalse(c.holes.isEmpty)
             for h in c.holes {
@@ -133,6 +133,70 @@ final class CourseTests: XCTestCase {
                 XCTAssertTrue(holeable(h), "\(h.name): no simulated putt from the start drops")
             }
         }
+    }
+
+    // MARK: sets and modes (2026-12-29 plan)
+
+    /// Set 1 is the warm-up. Rule set before the holes were designed: 5 par-3 holes on Stimp 11, 12-20 ft, the cup
+    /// area at most 1.5 % steep, nowhere steeper than 2 % along the straight line from the start to the cup.
+    func testSet1IsAWarmUp() throws {
+        let c = try Course.bundled("set1")
+        XCTAssertEqual(c.holes.count, 5)
+        XCTAssertEqual(c.par, 15)
+        XCTAssertEqual(Set(c.holes.map(\.id)).count, 5)
+        for h in c.holes {
+            XCTAssertEqual(h.stimpFt, 11, h.name)
+            XCTAssertGreaterThanOrEqual(h.lengthM / ft, 12, h.name); XCTAssertLessThanOrEqual(h.lengthM / ft, 20, h.name)
+            XCTAssertLessThanOrEqual(h.green.steepestNear(h.cup), 0.015, "\(h.name): cup area")
+            var worst = 0.0
+            for i in 0...40 {
+                let t = Double(i) / 40
+                let p = CoursePoint(u: h.start.u + (h.cup.u - h.start.u) * t, w: h.start.w + (h.cup.w - h.start.w) * t)
+                worst = max(worst, h.green.steepestNear(p))
+            }
+            XCTAssertLessThanOrEqual(worst, 0.02, "\(h.name): line")
+        }
+    }
+
+    /// Sets are stored once: Quick Set plays one, The 45 joins them in order with one section each; par is added up.
+    func testModesShareTheSets() throws {
+        let q = try CourseMode.quickSet(1).course()
+        XCTAssertEqual(q.holes, try Course.bundled("set1").holes)
+        XCTAssertEqual(q.sections, [CourseSection(name: "Set 1", holeCount: 5)])
+        XCTAssertEqual(q.par, 15)
+        XCTAssertNoThrow(try CourseMode.practice.course())
+        // Not shipped yet: Sets 2 and 3, Groove 9 (and so The 45).
+        XCTAssertFalse(CourseMode.quickSet(2).isAvailable)
+        XCTAssertFalse(CourseMode.the45.isAvailable)
+        XCTAssertFalse(CourseMode.groove9.isAvailable)
+        // Joining: holes in order, sections and par per section.
+        let a = course(2), b = course(3)
+        let j = Course.joined(id: "j", name: "J", [a, b])
+        XCTAssertEqual(j.holes.count, 5); XCTAssertEqual(j.par, 15)
+        XCTAssertEqual(j.holes(inSection: 1), 2..<5)
+        XCTAssertEqual(j.section(ofHole: 1), 0); XCTAssertEqual(j.section(ofHole: 2), 1)
+        XCTAssertEqual(j.par(ofSection: 0), 6)
+        // A course file without sections is one section; sections survive saving.
+        XCTAssertEqual(try Course.decode(JSONEncoder().encode(j)), j)
+    }
+
+    /// Set scorecards: the round knows when a set ends and adds up each set.
+    func testSetTotals() throws {
+        var r = try CourseRound(course: Course.joined(id: "j", name: "J", [course(2), course(2)]), players: players(1))
+        func hole(_ putts: Int) {
+            r.ready()
+            for _ in 1..<putts { r.putt(miss(r.hole)); if case .nextUp = r.step { r.ready() } }
+            r.putt(holed)
+        }
+        hole(2); XCTAssertFalse(r.endsSection); r.nextHole()
+        hole(3); XCTAssertTrue(r.endsSection)
+        XCTAssertEqual(r.sectionTotal(player: 0, section: 0).strokes, 5)
+        XCTAssertEqual(r.sectionTotal(player: 0, section: 0).toPar, -1)
+        r.nextHole(); hole(4); r.nextHole(); hole(3)
+        XCTAssertTrue(r.endsSection)
+        XCTAssertEqual(r.sectionTotal(player: 0, section: 1).toPar, 1)
+        XCTAssertEqual(r.total(player: 0), 12); XCTAssertEqual(r.toPar(player: 0), 0)
+        r.nextHole(); XCTAssertEqual(r.step, .finished)
     }
 
     func holeable(_ h: CourseHole) -> Bool {

@@ -94,12 +94,52 @@ public struct CourseHole: Codable, Equatable, Identifiable {
     }
 }
 
+/// A named run of holes inside a course (a set of The 45), for its own scorecard.
+public struct CourseSection: Codable, Equatable {
+    public var name: String
+    public var holeCount: Int
+    public init(name: String, holeCount: Int) { self.name = name; self.holeCount = holeCount }
+}
+
 public struct Course: Codable, Equatable, Identifiable {
     public var id: String
     public var name: String
     public var holes: [CourseHole]
-    public init(id: String, name: String, holes: [CourseHole]) { self.id = id; self.name = name; self.holes = holes }
+    /// The course's parts in order (sets); a course file without them is one part holding every hole.
+    public var sections: [CourseSection]
+    public init(id: String, name: String, holes: [CourseHole], sections: [CourseSection]? = nil) {
+        self.id = id; self.name = name; self.holes = holes
+        self.sections = sections ?? [CourseSection(name: name, holeCount: holes.count)]
+    }
+    /// Par from the hole data (never written down separately).
     public var par: Int { holes.reduce(0) { $0 + $1.par } }
+
+    private enum Key: String, CodingKey { case id, name, holes, sections }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Key.self)
+        self.init(id: try c.decode(String.self, forKey: .id), name: try c.decode(String.self, forKey: .name),
+                  holes: try c.decode([CourseHole].self, forKey: .holes),
+                  sections: try c.decodeIfPresent([CourseSection].self, forKey: .sections))
+    }
+
+    /// Courses played one after another as one round (The 45 = Sets 1, 2 and 3); each keeps its own section.
+    public static func joined(id: String, name: String, _ parts: [Course]) -> Course {
+        Course(id: id, name: name, holes: parts.flatMap(\.holes),
+               sections: parts.map { CourseSection(name: $0.name, holeCount: $0.holes.count) })
+    }
+
+    /// Hole indexes of section `s`.
+    public func holes(inSection s: Int) -> Range<Int> {
+        let start = sections.prefix(s).reduce(0) { $0 + $1.holeCount }
+        return start..<(start + sections[s].holeCount)
+    }
+    /// The section hole `h` belongs to.
+    public func section(ofHole h: Int) -> Int {
+        var end = 0
+        for (i, sec) in sections.enumerated() { end += sec.holeCount; if h < end { return i } }
+        return max(sections.count - 1, 0)
+    }
+    public func par(ofSection s: Int) -> Int { holes(inSection: s).reduce(0) { $0 + holes[$1].par } }
 
     public static func decode(_ data: Data) throws -> Course { try JSONDecoder().decode(Course.self, from: data) }
 
@@ -110,6 +150,45 @@ public struct Course: Codable, Equatable, Identifiable {
         }
         return try decode(Data(contentsOf: url))
     }
+}
+
+/// The ways to play (2026-12-29 plan, Jonathan). Every hole is par 3; par is always added up from the holes.
+///   Quick Set: one of Set 1 / 2 / 3 (5 holes each). The 45: Sets 1, 2 and 3 in order (15 holes).
+///   Groove 9: its own 9 holes. The sets are stored once (set1.json ...) and shared by Quick Set and The 45.
+public enum CourseMode: Codable, Equatable, Hashable {
+    case practice
+    case quickSet(Int)
+    case groove9
+    case the45
+
+    public var title: String {
+        switch self {
+        case .practice: return "Practice hole"
+        case .quickSet(let n): return "Quick Set · Set \(n)"
+        case .groove9: return "Groove 9"
+        case .the45: return "The 45"
+        }
+    }
+    /// The course files this mode plays, in order.
+    public var files: [String] {
+        switch self {
+        case .practice: return ["practice"]
+        case .quickSet(let n): return ["set\(n)"]
+        case .groove9: return ["groove9"]
+        case .the45: return ["set1", "set2", "set3"]
+        }
+    }
+    /// The course to play; throws if a file is not shipped yet.
+    public func course() throws -> Course {
+        let parts = try files.map { try Course.bundled($0) }
+        switch self {
+        case .the45: return Course.joined(id: "the45", name: title, parts)
+        case .quickSet: return Course(id: parts[0].id, name: title, holes: parts[0].holes,
+                                      sections: [CourseSection(name: parts[0].name, holeCount: parts[0].holes.count)])
+        default: return parts[0]
+        }
+    }
+    public var isAvailable: Bool { (try? course()) != nil }
 }
 
 /// Shapes in course files, written to be read and edited by hand:

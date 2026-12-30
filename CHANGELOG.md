@@ -774,6 +774,19 @@
   1 ft inside", next putt stroke 3; Undo -> back to stroke 1 at 19.6 ft. Flat and Undulation unchanged (same demo
   result). Phone build OK. Not done: any phone or real-putt test. Holes over ~1.6 m/s putt speed are unvalidated
   (fast-putt check pending). Undone putts stay in the Last putt card / Tracklist. Status: Implemented (Simulator).
+- 2026-12-29: Course mode milestone C3, Set 1 as a Quick Set (branch feature/course-quickset). GrooveCore: sets stored
+  once (Courses/set1.json), CourseMode (practice, Quick Set 1/2/3, Groove 9, The 45 = Sets 1-3 joined), Course
+  sections (one per set; old files = one section), par per section always added up from the holes, round knows
+  when a set ends and adds up each set (for The 45's set scorecards later). Set 1 "warm-up" rule written before the
+  holes: 5 par-3 holes, Stimp 11, 12-20 ft, cup area <= 1.5 %, start-to-cup line <= 2 %, each holeable in the
+  simulation. Holes: Needle Drop 12.0, Opening Act 14.0, Bassline 15.0, Slow Groove 17.0, B-Side 19.0 ft (two greens
+  softened after a first failing run; the rule unchanged). Tests: CourseTests 25, full suite 80/80. App: round picker
+  (Quick Set, Set 1 / 2 / 3, unshipped sets "Coming soon", practice hole) over the green and in the panel, no round
+  starts by itself any more; no putt taken in Course mode without a round; Next hole; "Round so far"; end-of-round
+  scorecard (per hole, total, vs par; Play again / New round); New round asks first. Simulator: full Set 1 demo
+  round (made-up putts) played through to the scorecard (18, +3). Flat and Undulation unchanged. Phone build OK.
+  Note: an incremental build left set1.json out of the app once (Clean Build Folder fixes it). Status: Implemented
+  (Simulator); nothing on the phone yet.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

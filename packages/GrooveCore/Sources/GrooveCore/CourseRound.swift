@@ -142,6 +142,15 @@ public struct CourseRound: Codable, Equatable {
         total(player: player) - course.holes.prefix(completedHoles).reduce(0) { $0 + $1.par }
     }
 
+    /// The current hole is the last of its section (a set's scorecard follows it).
+    public var endsSection: Bool { holeIndex == course.holes(inSection: course.section(ofHole: holeIndex)).upperBound - 1 }
+    /// A player's total over section `s` (holes they have finished), and that against those holes' par.
+    public func sectionTotal(player: Int, section s: Int) -> (strokes: Int, toPar: Int) {
+        var t = 0, p = 0
+        for h in course.holes(inSection: s) { if let sc = score(player: player, hole: h) { t += sc; p += course.holes[h].par } }
+        return (t, t - p)
+    }
+
     public struct Standing: Equatable {
         public let player: Int, total: Int, toPar: Int
         /// 1 for the lowest total; equal totals share a place (1, 2, 2, 4).

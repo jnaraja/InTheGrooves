@@ -60,11 +60,34 @@ final class CourseModel: ObservableObject {
 
     // MARK: events
 
-    func start(courseID: String = "practice", players: [CoursePlayer] = [CoursePlayer(name: "Player 1", color: .white)]) {
-        guard let c = try? Course.bundled(courseID), let r = try? CourseRound(course: c, players: players) else { return }
-        round = r; viewBall = Self.ball(of: r); lastNote = nil
+    static let soloPlayer = [CoursePlayer(name: "Player 1", color: .white)]
+
+    /// A new round of `mode` (Quick Set, practice, ...). False if that mode's holes are not shipped.
+    @discardableResult
+    func start(_ mode: CourseMode, players: [CoursePlayer] = soloPlayer) -> Bool {
+        guard let c = try? mode.course() else { return false }
+        return begin(c, players)
+    }
+    /// The same course and players again from hole 1.
+    func playAgain() {
+        guard let r = round else { return }
+        begin(r.course, r.players)
+    }
+    @discardableResult private func begin(_ c: Course, _ players: [CoursePlayer]) -> Bool {
+        guard let r = try? CourseRound(course: c, players: players) else { return false }
+        round = r; viewBall = Self.ball(of: r); lastNote = nil; shownStroke = 1
+        save()
+        return true
+    }
+
+    /// From the hole result to the next hole (or to the end-of-round scorecard).
+    func nextHole() {
+        guard var r = round, r.nextHole() else { return }
+        round = r; lastNote = nil
+        if r.step != .finished { viewBall = Self.ball(of: r); shownStroke = 1 }
         save()
     }
+    var finished: Bool { round?.step == .finished }
 
     func ready() {
         guard var r = round, r.ready() else { return }

@@ -270,19 +270,21 @@ struct DanceFloorPanel: View {
                     HStack(spacing: 8) {
                         PillButton(title: "Undo last putt", icon: "arrow.uturn.backward") { putt.courseUndo() }
                             .disabled(!putt.canCourseUndo).opacity(putt.canCourseUndo ? 1 : 0.4)
-                        PillButton(title: c.holeComplete ? "Play again" : "Restart hole", icon: "arrow.counterclockwise") { putt.courseStart() }
+                        PillButton(title: "New round", icon: "square.grid.2x2") { confirmNewRound = true }
                     }
                     Text("Putt straight down your mat; the aim on screen sets the start line on the green.")
                         .font(.caption2).foregroundStyle(Groove.dim)
                 }
             } else {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Course").font(.system(.title3, design: .rounded).weight(.bold))
-                    PillButton(title: "Start the practice hole", icon: "flag.fill") { putt.courseStart() }
-                }
+                CoursePicker(putt: putt)
             }
         }
+        .confirmationDialog("End this round and choose a new one?", isPresented: $confirmNewRound, titleVisibility: .visible) {
+            Button("End round", role: .destructive) { putt.courseQuit() }
+        }
     }
+
+    @State private var confirmNewRound = false
 
     /// Aim: tap the green, or nudge here (0.5 degrees a tap), or back to straight at the cup.
     private var aimTuner: some View {

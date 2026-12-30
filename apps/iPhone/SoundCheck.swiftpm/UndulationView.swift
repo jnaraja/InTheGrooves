@@ -571,7 +571,7 @@ struct UndulationView: View {
         }
         .onDisappear { putt.greenShowing = false }
         .overlay(alignment: .bottomLeading) { if physicsDebug { debugPanel } }
-        .overlay { if putt.inCourse { CourseGate(putt: putt, course: putt.course) } }
+        .overlay { if putt.greenMode == .course { CourseGate(putt: putt, course: putt.course) } }
         .overlay(alignment: .top) { if let r = putt.replay { replayBadge(r) } }
         .overlay(alignment: .bottom) {
             if putt.canReplay && putt.replay == nil {
