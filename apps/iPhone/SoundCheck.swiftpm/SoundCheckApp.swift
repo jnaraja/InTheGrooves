@@ -22,6 +22,10 @@ struct ContentView: View {
     @AppStorage("previewMirrored") private var previewMirrored = false
 
     private var smallPreview: Bool { danceFloor && !cameraBig }
+    /// The small camera window steps aside during the celebration and while the Round complete card is open.
+    private var previewSteppedAside: Bool {
+        putt.celebrating || (putt.greenMode == .course && putt.course.finished)
+    }
     /// A quarter-turned view is taller than wide: the small window follows.
     private var previewTall: Bool { previewRotation % 180 == 90 }
     /// Simulator only (no camera there; the small preview is an empty black box): `-hideCameraPreview YES` hides it
@@ -78,9 +82,9 @@ struct ContentView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                     // The small window also steps aside during the made-putt celebration (it covered the text);
                     // only its opacity changes, so the camera's preview layer stays as it is.
-                    .opacity(smallPreview && (hidePreview || putt.celebrating) ? 0 : 1)
-                    .animation(.easeInOut(duration: 0.3), value: putt.celebrating)
-                    .allowsHitTesting(!(smallPreview && (hidePreview || putt.celebrating)))
+                    .opacity(smallPreview && (hidePreview || previewSteppedAside) ? 0 : 1)
+                    .animation(.easeInOut(duration: 0.3), value: previewSteppedAside)
+                    .allowsHitTesting(!(smallPreview && (hidePreview || previewSteppedAside)))
                 if model.isRunning && !danceFloor {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(String(format: "%.2f fps", model.liveFPS)).font(.title3.monospacedDigit().bold())
@@ -110,7 +114,7 @@ struct ContentView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .topTrailing) {
-                if danceFloor {
+                if danceFloor && !putt.celebrating {
                     Button {
                         withAnimation(.easeInOut(duration: 0.25)) { panelHidden.toggle() }
                     } label: {
@@ -125,7 +129,12 @@ struct ContentView: View {
 
             if danceFloor {
                 if !panelHidden {
+                    // During the made-putt celebration the panel slides away so the floor fills the screen, then comes
+                    // back as it was. It stays in the view tree (only moved), so nothing in it is reset.
                     DanceFloorPanel(model: model, putt: putt) { danceFloor = false }
+                        .frame(width: putt.celebrating ? 0 : nil, alignment: .leading)
+                        .offset(x: putt.celebrating ? 400 : 0)
+                        .animation(.easeInOut(duration: 0.35), value: putt.celebrating)
                         .transition(.move(edge: .trailing))
                 }
             } else {

@@ -17,8 +17,7 @@ enum SaturdayFloor {
     static let cream = UIColor(hex: 0xffe7b0)
     /// A tile not lit yet: its colour at this brightness.
     static let unlitBrightness: CGFloat = 0.18
-    /// The normal flag (classic yellow) and how much the beams show.
-    static let flagColor = UIColor(red: 1.0, green: 0.86, blue: 0.1, alpha: 1)
+    /// How much the beams show.
     static let beamOpacity: Float = 0.06
 
     /// Tile centres: each tile colour mixed this far toward cream (the soft glow in the middle of a tile).

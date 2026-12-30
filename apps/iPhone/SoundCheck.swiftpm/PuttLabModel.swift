@@ -335,6 +335,15 @@ final class PuttLabModel: ObservableObject {
         }
     }
 
+    /// The player tapped the celebration: end it now (the course card then shows). Logged as "live_skipped" (its
+    /// frame-rate numbers then also cover a little of the time before the drop).
+    func skipCelebration() {
+        guard liveCelebration != nil else { return }
+        liveCelebration = nil
+        logCelebration("live_skipped")
+        syncCourseView()
+    }
+
     /// Phone measurement: render frame rate and memory over the celebration just shown (Documents/live/celebrations.csv).
     private func logCelebration(_ source: String) {
         guard greenShowing else { return }

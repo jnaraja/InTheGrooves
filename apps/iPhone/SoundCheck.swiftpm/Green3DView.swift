@@ -482,12 +482,19 @@ final class Green3DScene {
         var mirror = PhysicallyBasedMaterial()
         mirror.baseColor = .init(tint: .init(white: 0.92, alpha: 1)); mirror.metallic = 1.0; mirror.roughness = 0.06
         var core = PhysicallyBasedMaterial(); core.baseColor = .init(tint: .init(white: 0.12, alpha: 1)); core.roughness = 0.8
-        // A normal flag (Jonathan, 2026-12-29): plain yellow cloth on the waving shape; it fades out during the celebration.
-        var cloth = PhysicallyBasedMaterial(); cloth.baseColor = .init(tint: SaturdayFloor.flagColor); cloth.roughness = 0.85
-        cloth.metallic = 0.0
+        // The black-and-silver mirror-tile flag is back (Jonathan, 2026-12-30; the plain yellow one read as olive):
+        // mirror sequins on both faces of a dark cloth. It fades out during the celebration.
         let pivot = Entity()
-        if let res = try? MeshResource.generate(from: [Self.descriptor(Self.sequinFlag().backing)]) {
-            let e = ModelEntity(mesh: res, materials: [cloth]); lit(e)
+        let sequins = Self.sequinFlag()
+        for (mesh, mat) in [(sequins.front, mirror), (sequins.back, mirror)] {
+            if let res = try? MeshResource.generate(from: [Self.descriptor(mesh)]) {
+                let e = ModelEntity(mesh: res, materials: [mat])
+                e.components.set(ImageBasedLightReceiverComponent(imageBasedLight: discoLight))
+                e.position = SIMD3(0.006, 0, 0); pivot.addChild(e)
+            }
+        }
+        if let res = try? MeshResource.generate(from: [Self.descriptor(sequins.backing)]) {
+            let e = ModelEntity(mesh: res, materials: [core]); lit(e)
             e.position = SIMD3(0.006, 0, 0); pivot.addChild(e)
         }
         pivot.position = SIMD3(0, flagTopY, cupZ)
@@ -661,36 +668,50 @@ final class Green3DScene {
         return m
     }
 
+    /// Trees, softer and farther (2026-12-30: they read as dark floating blobs): farther out, crowns that start on
+    /// the trunk and overlap, lighter leaves, and a haze that grows with distance (the far ones fade toward the sky).
     private func buildTrees(_ s: GreenSurface, _ b: Double, _ cz: Double) {
         var rng = SplitMix64(seed: s.seed &+ 0x7EE5)
         let clump = MeshResource.generateSphere(radius: 1), trunk = MeshResource.generateCylinder(height: 1, radius: 1)
         let leafTex = texture("leaves", GrassTextures.leaves)
         let shades: [UIColor] = [UIColor(red: 0.85, green: 1.0, blue: 0.85, alpha: 1), UIColor(red: 1.0, green: 1.0, blue: 0.8, alpha: 1),
                                  UIColor(red: 0.75, green: 0.9, blue: 0.85, alpha: 1)]
-        let leaves = shades.map { tint -> PhysicallyBasedMaterial in
+        let haze = UIColor(red: 0.78, green: 0.86, blue: 0.92, alpha: 1)
+        let hazeLevels: [CGFloat] = [0.3, 0.5, 0.7]
+        // [haze level][shade]
+        let leaves = hazeLevels.map { hz in shades.map { tint -> PhysicallyBasedMaterial in
             var m = PhysicallyBasedMaterial()
-            m.baseColor = leafTex.map { .init(tint: tint, texture: Self.repeatTex($0)) } ?? .init(tint: tint)
+            let t = tint.mixed(with: haze, by: hz)
+            m.baseColor = leafTex.map { .init(tint: t, texture: Self.repeatTex($0)) } ?? .init(tint: t)
+            m.emissiveColor = .init(color: haze.scaled(0.5 * hz))   // haze glows a little: far trees don't go black
             m.roughness = 0.95
             return m
+        } }
+        let barks = hazeLevels.map { hz -> PhysicallyBasedMaterial in
+            var m = PhysicallyBasedMaterial()
+            m.baseColor = .init(tint: UIColor(red: 0.28, green: 0.21, blue: 0.15, alpha: 1).mixed(with: haze, by: hz)); m.roughness = 1.0
+            return m
         }
-        var bark = PhysicallyBasedMaterial(); bark.baseColor = .init(tint: UIColor(red: 0.28, green: 0.21, blue: 0.15, alpha: 1)); bark.roughness = 1.0
         let tree = Entity()
+        let near = 60.0, far = 150.0
         for _ in 0..<80 {
-            let a = rng.uniform(0...(2 * .pi)), r = rng.uniform(38...110)
+            let a = rng.uniform(0...(2 * .pi)), r = rng.uniform(near...far)
+            let hzIdx = min(2, Int((r - near) / (far - near) * 3))
             let x = r * cos(a), z = cz + r * sin(a)
             let y = Float(s.height(x, z) * b)
             let h = Float(rng.uniform(3...6)), w = Float(rng.uniform(0.2...0.35))
-            let tr = ModelEntity(mesh: trunk, materials: [bark])
+            let tr = ModelEntity(mesh: trunk, materials: [barks[hzIdx]])
             tr.scale = SIMD3(w, h, w); tr.position = SIMD3(Float(x), y + h / 2, Float(-z))
             tree.addChild(tr)
-            let crownR = Float(rng.uniform(2.5...4.5)), crownH = Float(rng.uniform(3.5...7))
-            let mat = leaves[Int(rng.next() % UInt64(leaves.count))]
-            for _ in 0..<9 {
+            let crownR = Float(rng.uniform(2.5...4.5)), crownH = Float(rng.uniform(3.5...6))
+            let mat = leaves[hzIdx][Int(rng.next() % UInt64(shades.count))]
+            for _ in 0..<12 {
                 let cr = ModelEntity(mesh: clump, materials: [mat])
                 let u = Float(rng.uniform(-1...1)), v = Float(rng.uniform(0...1)), q = Float(rng.uniform(-1...1))
-                let sc = crownR * Float(rng.uniform(0.35...0.6)) * (1 - 0.35 * v)
-                cr.scale = SIMD3(sc, sc * 0.85, sc)
-                cr.position = SIMD3(Float(x) + u * crownR * 0.6, y + h + v * crownH, Float(-z) + q * crownR * 0.6)
+                let sc = crownR * Float(rng.uniform(0.4...0.65)) * (1 - 0.3 * v)
+                cr.scale = SIMD3(sc, sc * 0.9, sc)
+                // Crowns start down on the trunk (no gap under them) and overlap.
+                cr.position = SIMD3(Float(x) + u * crownR * 0.5, y + h * 0.7 + v * crownH, Float(-z) + q * crownR * 0.5)
                 tree.addChild(cr)
             }
         }

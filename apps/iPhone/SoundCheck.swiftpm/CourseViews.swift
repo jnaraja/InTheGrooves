@@ -34,9 +34,12 @@ struct CourseGate: View {
                 }
             } else if course.holeComplete && !putt.celebrating && putt.replay == nil && putt.lifecyclePhase == .ready {   // after the replay
                 if course.finished {
+                    ZStack {
+                    Color.black.opacity(0.55).ignoresSafeArea()   // the card sits on a dimmed scene
                     card(width: 420) {
                         GrooveLabel(text: "Round complete")
                         Text(r.course.name).font(.system(.title2, design: .rounded).weight(.heavy))
+                        lastHoleNames(r)
                         if r.players.count > 1, let best = r.standings.first {
                             let winners = r.standings.filter { $0.place == 1 }.map { r.players[$0.player].name }
                             Text(winners.count > 1 ? "Tie: \(winners.joined(separator: " & ")) on \(best.total)"
@@ -49,12 +52,18 @@ struct CourseGate: View {
                             bigButton("New round", "square.grid.2x2") { putt.courseQuit() }
                         }
                     }
+                    }
                 } else {
                     card {
                         GrooveLabel(text: "Hole \(r.holeIndex + 1) complete")
                         Text(h.name).font(.system(.title, design: .rounded).weight(.heavy))
                         ForEach(r.players.indices, id: \.self) { p in
                             if let s = r.score(player: p, hole: r.holeIndex) {
+                                if let name = Self.resultName(strokes: s, par: h.par) {   // beat par: by name, above the score
+                                    Text(r.players.count > 1 ? "\(name) · \(r.players[p].name)" : name)
+                                        .font(.system(.title3, design: .rounded).weight(.heavy)).foregroundStyle(Groove.ready)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
                                 HStack {
                                     BallDot(color: r.players[p].color, size: 12)
                                     Text(r.players[p].name).font(.headline).lineLimit(1)
@@ -75,6 +84,28 @@ struct CourseGate: View {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /// A score under par by name ("Birdie", "Eagle"...); nil at par or over.
+    static func resultName(strokes: Int, par: Int) -> String? {
+        if strokes == 1 { return "Hole in one!" }
+        switch strokes - par {
+        case -1: return "Birdie!"
+        case -2: return "Eagle!"
+        case ..<(-2): return "Albatross!"
+        default: return nil
+        }
+    }
+
+    /// Round complete: who beat par on the last hole, by name, above the scorecard.
+    @ViewBuilder private func lastHoleNames(_ r: CourseRound) -> some View {
+        let last = r.course.holes.count - 1
+        ForEach(r.players.indices, id: \.self) { p in
+            if let s = r.score(player: p, hole: last), let name = Self.resultName(strokes: s, par: r.course.holes[last].par) {
+                Text(r.players.count > 1 ? "\(name) · \(r.players[p].name)" : name)
+                    .font(.system(.title3, design: .rounded).weight(.heavy)).foregroundStyle(Groove.ready)
             }
         }
     }

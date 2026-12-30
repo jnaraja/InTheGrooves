@@ -545,13 +545,17 @@ struct UndulationView: View {
                 .gesture(SpatialTapGesture().onEnded { v in aim(at: v.location, size: geo.size) })
             }
         }
-        .overlay(alignment: .topLeading) { caption }
+        .overlay(alignment: .topLeading) {
+            // The info card steps aside during the celebration (the floor fills the view), and comes back.
+            TimelineView(.periodic(from: .now, by: 0.1)) { tl in
+                caption.opacity(partyOn(tl.date) ? 0 : 1).animation(.easeInOut(duration: 0.3), value: partyOn(tl.date))
+            }
+        }
         .overlay(alignment: .bottomTrailing) {
-            // The slope legend steps aside during the celebration, and comes back as it was.
+            // The slope legend steps aside during the celebration and while the round's scorecard is open.
             if showMap || showDots {
                 TimelineView(.periodic(from: .now, by: 0.1)) { tl in
-                    let e = celebrationStart.map { tl.date.timeIntervalSince($0) } ?? -1
-                    legend.opacity(e >= 0 && e < PuttLabModel.celebrationS ? 0 : 1)
+                    legend.opacity(partyOn(tl.date) || roundCardOpen ? 0 : 1)
                 }
             }
         }
@@ -582,6 +586,8 @@ struct UndulationView: View {
         }
         .onDisappear { putt.greenShowing = false }
         .overlay(alignment: .bottomLeading) { if physicsDebug { debugPanel } }
+        // Tap to skip the celebration (the course card follows at once).
+        .overlay { if putt.liveCelebration != nil { Color.clear.contentShape(Rectangle()).onTapGesture { putt.skipCelebration() } } }
         .overlay { if putt.greenMode == .course { CourseGate(putt: putt, course: putt.course) } }
         .overlay(alignment: .top) { if let r = putt.replay { replayBadge(r) } }
         .overlay(alignment: .bottom) {
@@ -594,6 +600,13 @@ struct UndulationView: View {
             }
         }
     }
+
+    /// The made-putt celebration is on screen.
+    private func partyOn(_ now: Date) -> Bool {
+        celebrationStart.map { let e = now.timeIntervalSince($0); return e >= 0 && e < PuttLabModel.celebrationS } ?? false
+    }
+    /// Course: the Round complete card is open.
+    private var roundCardOpen: Bool { putt.greenMode == .course && putt.course.finished && !putt.celebrating }
 
     // MARK: aim
 

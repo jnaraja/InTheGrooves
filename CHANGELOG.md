@@ -855,6 +855,18 @@
   ball, string, coloured facets, faint beams, text in its strip (first try at 12% beam opacity looked solid; 6%
   kept); Reduce Motion still (ball hung, no twinkle, beams still). GrooveCore 81/81; phone build OK. Status: In
   development.
+- 2026-12-30: Saturday Floor restyle, stage 4 of 4 (screen, scorecard, flag, trees). During the celebration the side
+  panel slides away (kept in the view tree, only moved, so nothing in it resets) and comes back; the info card,
+  "Hide panel" and the small camera window step aside too. Tap the view to skip the live celebration (logged as
+  live_skipped). Round complete card (already waited for the celebration) now sits on a dimmed scene, the slope
+  legend and camera window hidden while it is open. Beat par: "Birdie!" / "Eagle!" / "Albatross!" / "Hole in one!"
+  above the score on the hole card (with the player's name in multiplayer) and on the Round complete card for the
+  last hole. Flag: the black-and-silver mirror-tile flag is back (replaces the 2026-12-29 plain yellow flag).
+  Trees: 60-150 m away (was 38-110), crowns start on the trunk and overlap, haze toward the sky with distance.
+  Simulator: practice hole holed in 2 (panel away, floor full width, panel back, "Birdie!" on the dimmed Round
+  complete card, legend and camera window hidden); flag and trees on a medium green. Not seen: tap to skip (no taps
+  in the Simulator recordings), the hole card's name line on a multi-hole round. GrooveCore 81/81; phone build OK.
+  Status: Implemented (Simulator); phone not run.
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.
