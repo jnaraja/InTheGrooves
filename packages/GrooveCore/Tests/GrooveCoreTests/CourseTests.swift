@@ -121,7 +121,7 @@ final class CourseTests: XCTestCase {
     /// Every hole in every shipped course: start and cup on the green, a fair cup area, a putt length that suits par
     /// 3, and at least one simulated putt from the start that drops.
     func testShippedHolesArePlayable() throws {
-        for name in ["practice", "set1"] {
+        for name in ["practice", "set1", "groove9"] {
             let c = try Course.bundled(name)
             XCTAssertFalse(c.holes.isEmpty)
             for h in c.holes {
@@ -158,6 +158,37 @@ final class CourseTests: XCTestCase {
         }
     }
 
+    /// Groove 9 is its own round. Rules set before the holes were designed (2026-12-30): 9 par-3 holes (par 27) on
+    /// Stimp 11, 12-30 ft, getting longer on the whole (the back four average longer than the front four); the cup
+    /// area at most 2 % steep; at least two holes with a tier and three with a ridge or hollow; breaks both ways
+    /// (at least two holes break each way across the start-to-cup line); and every hole holeable (checked above).
+    func testGroove9IsAFullRound() throws {
+        let c = try CourseMode.groove9.course()
+        XCTAssertEqual(c.holes.count, 9)
+        XCTAssertEqual(c.par, 27)
+        XCTAssertEqual(Set(c.holes.map(\.id)).count, 9)
+        XCTAssertEqual(c.sections, [CourseSection(name: "Groove 9", holeCount: 9)])
+        let ft = (c.holes.map(\.lengthM)).map { $0 / self.ft }
+        for (h, l) in zip(c.holes, ft) {
+            XCTAssertEqual(h.stimpFt, 11, h.name)
+            XCTAssertGreaterThanOrEqual(l, 12, h.name); XCTAssertLessThanOrEqual(l, 30, h.name)
+            XCTAssertLessThanOrEqual(h.green.steepestNear(h.cup), 0.02, "\(h.name): cup area")
+        }
+        XCTAssertGreaterThan(ft.suffix(4).reduce(0, +) / 4, ft.prefix(4).reduce(0, +) / 4, "longer toward the end")
+        let tiers = c.holes.filter { $0.green.shapes.contains { if case .tier = $0 { return true } else { return false } } }
+        let ridges = c.holes.filter { $0.green.shapes.contains { if case .ridge = $0 { return true } else { return false } } }
+        XCTAssertGreaterThanOrEqual(tiers.count, 2); XCTAssertGreaterThanOrEqual(ridges.count, 3)
+        // Break: the slope across the line halfway from start to cup, sign = which way the ball falls.
+        var left = 0, right = 0
+        for h in c.holes {
+            let mid = CoursePoint(u: (h.start.u + h.cup.u) / 2, w: (h.start.w + h.cup.w) / 2)
+            let s = h.surface(from: h.start), p = s.puttPoint(mid.u, mid.w)
+            let e = 0.05, across = s.height(p.x + e, p.z) - s.height(p.x - e, p.z)
+            if across > 0.0005 { left += 1 } else if across < -0.0005 { right += 1 }
+        }
+        XCTAssertGreaterThanOrEqual(left, 2, "holes breaking left"); XCTAssertGreaterThanOrEqual(right, 2, "holes breaking right")
+    }
+
     /// Sets are stored once: Quick Set plays one, The 45 joins them in order with one section each; par is added up.
     func testModesShareTheSets() throws {
         let q = try CourseMode.quickSet(1).course()
@@ -165,10 +196,10 @@ final class CourseTests: XCTestCase {
         XCTAssertEqual(q.sections, [CourseSection(name: "Set 1", holeCount: 5)])
         XCTAssertEqual(q.par, 15)
         XCTAssertNoThrow(try CourseMode.practice.course())
-        // Not shipped yet: Sets 2 and 3, Groove 9 (and so The 45).
+        // Not shipped yet: Sets 2 and 3 (and so The 45). Groove 9 shipped 2026-12-30.
         XCTAssertFalse(CourseMode.quickSet(2).isAvailable)
         XCTAssertFalse(CourseMode.the45.isAvailable)
-        XCTAssertFalse(CourseMode.groove9.isAvailable)
+        XCTAssertTrue(CourseMode.groove9.isAvailable)
         // Joining: holes in order, sections and par per section.
         let a = course(2), b = course(3)
         let j = Course.joined(id: "j", name: "J", [a, b])

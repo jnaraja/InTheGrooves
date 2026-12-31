@@ -867,6 +867,16 @@
   complete card, legend and camera window hidden); flag and trees on a medium green. Not seen: tap to skip (no taps
   in the Simulator recordings), the hole card's name line on a multi-hole round. GrooveCore 81/81; phone build OK.
   Status: Implemented (Simulator); phone not run.
+- 2026-12-30: Course mode, Groove 9 (branch feature/groove9). Rules written into CourseTests.testGroove9IsAFullRound
+  before the holes were designed: 9 par-3 holes (par 27), Stimp 11, 12-30 ft, longer on the whole toward the end, cup
+  area <= 2 %, >= 2 holes with a tier and >= 3 with a ridge or hollow, >= 2 holes breaking each way, every hole
+  holeable. Holes (Courses/groove9.json): Count-In 13 ft, Downbeat 16, Backbeat 19 (ridge), Syncopation 22 (ridge),
+  Bridge 25 (tier up), The Drop 14 (downhill), Key Change 28 (hollow), Encore 20 (two ridges), Last Call 26 (tier
+  down). Passed on the first design. Picker: Quick Set / Groove 9 choice (par line from the course); the small camera
+  window steps aside while the picker is open (it covered Start). GrooveCore 82/82; phone build OK (groove9.json in
+  the app; an incremental Simulator build had left it out). Simulator: Groove 9 from the picker, holes 1-4 played
+  (made-up demo putts). Not seen: holes 5-9 in 3D (tiers), a full 9-hole round, the phone. Status: Implemented
+  (Simulator).
 - 2026-12-20: Swift steady frame times (GrooveCore FrameTiming.swift: steadyTimes, a port of frametiming.steady_times;
   SteadyClock for live use) + frametiming-check + lab/frametiming_parity.py, on all 39 clips with frame stamps.
   Rules set before: whole clip within 0.01 ms of Python; live (1 s of later frames, 20 s history) within 0.3 ms.

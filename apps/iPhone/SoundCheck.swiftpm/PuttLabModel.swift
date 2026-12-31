@@ -427,10 +427,10 @@ final class PuttLabModel: ObservableObject {
         courseSink = course.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         #if targetEnvironment(simulator)
         if UserDefaults.standard.bool(forKey: "courseFresh") { course.quit() }   // Simulator checks: a new round each run
-        // `-courseRound quick1|practice`: start that round at once (no picker), for flow checks.
+        // `-courseRound quick1|groove9|practice`: start that round at once (no picker), for flow checks.
         if let m = UserDefaults.standard.string(forKey: "courseRound"), course.round == nil {
             let n = max(1, min(4, UserDefaults.standard.integer(forKey: "coursePlayers")))   // `-coursePlayers 2`
-            course.start(m == "practice" ? .practice : .quickSet(Int(m.dropFirst(5)) ?? 1),
+            course.start(m == "practice" ? .practice : m == "groove9" ? .groove9 : .quickSet(Int(m.dropFirst(5)) ?? 1),
                          players: Array(CoursePlayers.defaults.prefix(n)))
         }
         #endif

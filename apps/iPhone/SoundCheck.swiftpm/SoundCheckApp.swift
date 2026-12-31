@@ -22,9 +22,10 @@ struct ContentView: View {
     @AppStorage("previewMirrored") private var previewMirrored = false
 
     private var smallPreview: Bool { danceFloor && !cameraBig }
-    /// The small camera window steps aside during the celebration and while the Round complete card is open.
+    /// The small camera window steps aside during the celebration and while the round picker or the Round complete
+    /// card is open (it covered their buttons).
     private var previewSteppedAside: Bool {
-        putt.celebrating || (putt.greenMode == .course && putt.course.finished)
+        putt.celebrating || (putt.greenMode == .course && (putt.course.finished || putt.course.round == nil))
     }
     /// A quarter-turned view is taller than wide: the small window follows.
     private var previewTall: Bool { previewRotation % 180 == 90 }

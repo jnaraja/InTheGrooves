@@ -143,11 +143,14 @@ struct CourseGate: View {
     }
 }
 
-/// Choose a round: Quick Set (Set 1 / 2 / 3; only shipped sets can be picked) or the practice hole. One player for
-/// now (multiplayer is the next milestone). Shown over the green and in the panel.
+/// Choose a round: Quick Set (Set 1 / 2 / 3; only shipped sets can be picked), Groove 9, or the practice hole; then
+/// 1-4 players. Shown over the green and in the panel.
 struct CoursePicker: View {
     @ObservedObject var putt: PuttLabModel
     @State private var set = 1
+    /// Quick Set (false) or Groove 9 (true).
+    @State private var groove9 = false
+    private var mode: CourseMode { groove9 ? .groove9 : .quickSet(set) }
     @State private var players = CoursePlayers.load()
 
     /// Over the green: the choices scroll inside this height and the Start button stays in view. nil: no limit.
@@ -160,12 +163,12 @@ struct CoursePicker: View {
             } else {
                 form
             }
-            Button { CoursePlayers.save(&players); putt.courseStart(.quickSet(set), players: players) } label: {
-                Label("Start Set \(set)", systemImage: "flag.fill").font(.headline.weight(.heavy))
+            Button { CoursePlayers.save(&players); putt.courseStart(mode, players: players) } label: {
+                Label(groove9 ? "Start Groove 9" : "Start Set \(set)", systemImage: "flag.fill").font(.headline.weight(.heavy))
                     .frame(maxWidth: .infinity, minHeight: 48).foregroundStyle(.black)
                     .background(Groove.gradient, in: Capsule())
             }
-            .buttonStyle(.plain).disabled(!CourseMode.quickSet(set).isAvailable)
+            .buttonStyle(.plain).disabled(!mode.isAvailable)
             Button("Practice hole") { CoursePlayers.save(&players); putt.courseStart(.practice, players: players) }
                 .font(.caption.weight(.bold)).foregroundStyle(Groove.dim)
         }
@@ -174,8 +177,13 @@ struct CoursePicker: View {
     private var form: some View {
         VStack(spacing: 10) {
             GrooveLabel(text: "Choose a round")
-            Text("Quick Set").font(.system(.title2, design: .rounded).weight(.heavy))
+            HStack(spacing: 6) {
+                roundChoice("Quick Set", "5 holes", on: !groove9) { groove9 = false }
+                roundChoice("Groove 9", "9 holes", on: groove9) { groove9 = true }
+                    .disabled(!CourseMode.groove9.isAvailable).opacity(CourseMode.groove9.isAvailable ? 1 : 0.4)
+            }
             Text(parLine).font(.caption).foregroundStyle(Groove.dim)
+            if !groove9 {
             HStack(spacing: 6) {
                 ForEach(1...3, id: \.self) { n in
                     let ok = CourseMode.quickSet(n).isAvailable
@@ -192,13 +200,29 @@ struct CoursePicker: View {
                     .buttonStyle(.plain).disabled(!ok).opacity(ok ? 1 : 0.4)
                 }
             }
+            }
             playerSetup
         }
     }
 
     private var parLine: String {
-        let par = (try? CourseMode.quickSet(set).course())?.par
-        return "5 holes · every hole par 3" + (par.map { " · par \($0)" } ?? "")
+        let c = try? mode.course()
+        return "\(c?.holes.count ?? 5) holes · every hole par 3" + (c.map { " · par \($0.par)" } ?? "")
+    }
+
+    /// Quick Set or Groove 9.
+    private func roundChoice(_ title: String, _ sub: String, on: Bool, _ pick: @escaping () -> Void) -> some View {
+        Button(action: pick) {
+            VStack(spacing: 1) {
+                Text(title).font(.system(.headline, design: .rounded).weight(.heavy))
+                Text(sub).font(.caption2)
+            }
+            .frame(maxWidth: .infinity, minHeight: 46)
+            .foregroundStyle(on ? .black : .white)
+            .background(on ? AnyShapeStyle(Groove.gradient) : AnyShapeStyle(Color.white.opacity(0.08)),
+                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
     }
 }
 

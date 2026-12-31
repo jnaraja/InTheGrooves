@@ -1,0 +1,88 @@
+{
+  "id": "groove9",
+  "name": "Groove 9",
+  "holes": [
+    {
+      "id": "groove9-1", "name": "Count-In", "par": 3, "stimpFt": 11,
+      "start": { "u": 0.0, "w": -2.0 }, "cup": { "u": 0.3, "w": 1.95 },
+      "green": { "halfU": 6.0, "halfW": 7.5,
+        "outline": [ { "k": 2, "amp": 0.04, "phase": 0.7 } ],
+        "shapes": [ { "type": "plane", "acrossPct": 0.6, "backPct": 1.0 } ] }
+    },
+    {
+      "id": "groove9-2", "name": "Downbeat", "par": 3, "stimpFt": 11,
+      "start": { "u": -1.0, "w": -2.5 }, "cup": { "u": 0.2, "w": 2.23 },
+      "green": { "halfU": 6.5, "halfW": 8.0,
+        "outline": [ { "k": 3, "amp": 0.04, "phase": 1.9 } ],
+        "shapes": [ { "type": "plane", "acrossPct": -1.2, "backPct": 0.6 } ] }
+    },
+    {
+      "id": "groove9-3", "name": "Backbeat", "par": 3, "stimpFt": 11,
+      "start": { "u": 0.5, "w": -3.0 }, "cup": { "u": -0.5, "w": 2.7 },
+      "green": { "halfU": 6.5, "halfW": 8.5,
+        "outline": [ { "k": 2, "amp": 0.05, "phase": 2.8 } ],
+        "shapes": [
+          { "type": "plane", "acrossPct": 1.0, "backPct": -0.4 },
+          { "type": "ridge", "u": -0.6, "w": -0.4, "heightM": 0.018, "lengthM": 4.0, "widthM": 1.4, "angleDeg": 70 }
+        ] }
+    },
+    {
+      "id": "groove9-4", "name": "Syncopation", "par": 3, "stimpFt": 11,
+      "start": { "u": -1.0, "w": -3.4 }, "cup": { "u": 0.8, "w": 3.06 },
+      "green": { "halfU": 7.0, "halfW": 9.0,
+        "outline": [ { "k": 2, "amp": 0.05, "phase": 0.3 }, { "k": 3, "amp": 0.03, "phase": 1.2 } ],
+        "shapes": [
+          { "type": "plane", "acrossPct": -0.6, "backPct": 0.8 },
+          { "type": "ridge", "u": 0.0, "w": -0.2, "heightM": 0.02, "lengthM": 5.0, "widthM": 1.6, "angleDeg": 40 }
+        ] }
+    },
+    {
+      "id": "groove9-5", "name": "Bridge", "par": 3, "stimpFt": 11,
+      "start": { "u": 0.0, "w": -3.8 }, "cup": { "u": 0.5, "w": 3.8 },
+      "green": { "halfU": 7.0, "halfW": 9.5,
+        "outline": [ { "k": 2, "amp": 0.04, "phase": 1.5 } ],
+        "shapes": [
+          { "type": "plane", "acrossPct": 0.5, "backPct": 0.3 },
+          { "type": "tier", "angleDeg": 0, "offsetM": 0.5, "heightM": 0.12, "widthM": 1.2 }
+        ] }
+    },
+    {
+      "id": "groove9-6", "name": "The Drop", "par": 3, "stimpFt": 11,
+      "start": { "u": 0.0, "w": -2.1 }, "cup": { "u": 0.6, "w": 2.13 },
+      "green": { "halfU": 6.5, "halfW": 8.0,
+        "outline": [ { "k": 3, "amp": 0.04, "phase": 0.8 } ],
+        "shapes": [ { "type": "plane", "acrossPct": -0.7, "backPct": -1.4 } ] }
+    },
+    {
+      "id": "groove9-7", "name": "Key Change", "par": 3, "stimpFt": 11,
+      "start": { "u": -1.5, "w": -4.2 }, "cup": { "u": 1.0, "w": 4.0 },
+      "green": { "halfU": 7.5, "halfW": 10.0,
+        "outline": [ { "k": 2, "amp": 0.05, "phase": 2.1 }, { "k": 4, "amp": 0.02, "phase": 0.4 } ],
+        "shapes": [
+          { "type": "plane", "acrossPct": 0.8, "backPct": 0.5 },
+          { "type": "ridge", "u": 0.3, "w": 0.2, "heightM": -0.02, "lengthM": 6.0, "widthM": 2.0, "angleDeg": 25 }
+        ] }
+    },
+    {
+      "id": "groove9-8", "name": "Encore", "par": 3, "stimpFt": 11,
+      "start": { "u": 1.2, "w": -3.0 }, "cup": { "u": -0.8, "w": 2.76 },
+      "green": { "halfU": 7.0, "halfW": 9.0,
+        "outline": [ { "k": 2, "amp": 0.04, "phase": 0.9 } ],
+        "shapes": [
+          { "type": "plane", "acrossPct": -0.9, "backPct": 0.4 },
+          { "type": "ridge", "u": 0.6, "w": -0.8, "heightM": 0.015, "lengthM": 4.0, "widthM": 1.2, "angleDeg": 80 },
+          { "type": "ridge", "u": -0.4, "w": 1.0, "heightM": -0.012, "lengthM": 3.5, "widthM": 1.4, "angleDeg": 10 }
+        ] }
+    },
+    {
+      "id": "groove9-9", "name": "Last Call", "par": 3, "stimpFt": 11,
+      "start": { "u": 0.0, "w": -3.9 }, "cup": { "u": 0.0, "w": 4.02 },
+      "green": { "halfU": 7.0, "halfW": 10.0,
+        "outline": [ { "k": 2, "amp": 0.05, "phase": 2.6 }, { "k": 3, "amp": 0.03, "phase": 1.0 } ],
+        "shapes": [
+          { "type": "plane", "acrossPct": 0.7, "backPct": 0.2 },
+          { "type": "tier", "angleDeg": 15, "offsetM": 0.0, "heightM": -0.10, "widthM": 1.3 }
+        ] }
+    }
+  ]
+}
